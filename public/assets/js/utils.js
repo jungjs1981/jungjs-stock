@@ -240,8 +240,8 @@
       const sellReasons = [];
 
       if (ma5[i] != null && ma20[i] != null && ma5[i - 1] != null && ma20[i - 1] != null) {
-        if (ma5[i - 1] <= ma20[i - 1] && ma5[i] > ma20[i]) buyReasons.push(`5·20 ${unitKo} 골든크로스`);
-        if (ma5[i - 1] >= ma20[i - 1] && ma5[i] < ma20[i]) sellReasons.push(`5·20 ${unitKo} 데드크로스`);
+        if (ma5[i - 1] <= ma20[i - 1] && ma5[i] > ma20[i]) buyReasons.push(`5·20${unitKo} 골든크로스`);
+        if (ma5[i - 1] >= ma20[i - 1] && ma5[i] < ma20[i]) sellReasons.push(`5·20${unitKo} 데드크로스`);
       }
       if (rsiVals[i] != null && rsiVals[i - 1] != null) {
         if (rsiVals[i - 1] <= 30 && rsiVals[i] > 30) buyReasons.push('RSI 30 반등');
