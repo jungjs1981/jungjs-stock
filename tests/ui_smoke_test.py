@@ -105,6 +105,98 @@ def main() -> int:
         page.click('#rangeSeg button[data-range="1y"]')
         page.wait_for_timeout(700)
 
+        # 3-1) 매수·매도 신호: 배지 · 미니 점 · 차트 마커 · 토글 · 계산 로직
+        badge_level = page.locator("#signalBadge .sb-level").inner_text()
+        badge_reason = page.locator("#signalBadge .sb-reason").inner_text()
+        check("신호 배지 표시", page.locator("#signalBadge").is_visible() and badge_level in ("매수 우위", "중립", "매도 주의"), badge_level)
+        check("신호 배지 근거 한 줄", "RSI" in badge_reason and "·" in badge_reason, badge_reason)
+        check("관심종목 신호 점", page.locator(".watch-item .w-sig").count() == page.locator(".watch-item").count(),
+              f"{page.locator('.watch-item .w-sig').count()}/{page.locator('.watch-item').count()}")
+        dots_ok = page.evaluate("""() => {
+          return Array.from(document.querySelectorAll('.watch-item')).every((li) => {
+            const st = window.Data.get(li.dataset.symbol);
+            const dot = li.querySelector('.w-sig');
+            if (!st || !st.candles || !st.candles.length) return !dot;
+            return !!dot && dot.classList.contains(window.U.signalState(st.candles).level);
+          });
+        }""")
+        check("관심종목 신호 점이 상태와 일치", dots_ok)
+        colors = page.evaluate("""() => {
+          const box = document.querySelector('#signalBadge');
+          const lvl = box.classList.contains('is-buy') ? 'buy' : box.classList.contains('is-sell') ? 'sell' : 'neutral';
+          const want = { buy: 'rgb(240, 68, 82)', sell: 'rgb(49, 130, 246)' }[lvl];
+          return { level: lvl, color: getComputedStyle(box.querySelector('.sb-level')).color, want: want || null };
+        }""")
+        check("신호 배지 색상(매수=빨강/매도=파랑)", colors["want"] is None or colors["color"] == colors["want"], json.dumps(colors, ensure_ascii=False))
+        sig_on = page.evaluate("window.Charts._debug().signals")
+        check("차트 신호 마커 표시", bool(sig_on) and sig_on["total"] > 0, json.dumps(sig_on, ensure_ascii=False))
+        check("신호 토글 기본 ON", page.get_attribute("#signalToggle", "aria-pressed") == "true")
+        page.locator(".chart-card").screenshot(path=os.path.join(SHOTS, "05-signals.png"))
+        page.locator(".stock-head").screenshot(path=os.path.join(SHOTS, "06-signal-badge.png"))
+
+        page.click("#signalToggle")
+        page.wait_for_timeout(500)
+        sig_off = page.evaluate("window.Charts._debug().signals")
+        check("신호 토글 OFF 시 마커 숨김", bool(sig_off) and sig_off["total"] == 0 and sig_off["computed"] > 0, json.dumps(sig_off, ensure_ascii=False))
+        check("신호 토글 OFF 상태 표시", page.get_attribute("#signalToggle", "aria-pressed") == "false")
+        page.click("#signalToggle")
+        page.wait_for_timeout(500)
+        sig_back = page.evaluate("window.Charts._debug().signals")
+        check("신호 토글 ON 복원", bool(sig_back) and sig_back["total"] == sig_on["total"], json.dumps(sig_back, ensure_ascii=False))
+
+        logic = page.evaluate("""() => {
+          const U = window.U;
+          const mk = (closes) => closes.map((c, i) => {
+            const d = new Date(Date.UTC(2024, 0, 1 + i));
+            return { t: d.toISOString().slice(0, 10), o: c, h: c + 1, l: c - 1, c: c, v: 1000 };
+          });
+          const downThenUp = [];
+          for (let i = 0; i < 40; i++) downThenUp.push(100 - i);
+          for (let i = 1; i <= 40; i++) downThenUp.push(60 + i * 1.5);
+          const upThenDown = [];
+          for (let i = 0; i < 40; i++) upThenDown.push(100 + i);
+          for (let i = 1; i <= 40; i++) upThenDown.push(140 - i * 1.5);
+          const up = U.computeSignals(mk(downThenUp));
+          const down = U.computeSignals(mk(upThenDown));
+          const spyBars = window.Data.get('005930.KS').candles;
+          const spy = U.computeSignals(spyBars);
+          const gapOk = ['buy', 'sell'].every((type) => {
+            const idx = spy.events.filter((e) => e.type === type).map((e) => e.index);
+            return idx.every((v, i) => i === 0 || v - idx[i - 1] >= 5);
+          });
+          const reasonsOk = spy.events.every((e) => e.reasons.length > 0 && e.reasons.every((r) => /골든크로스|데드크로스|RSI/.test(r)));
+          const colorsOk = spy.markers.every((m) => m.color === (m.shape === 'arrowUp' ? '#f04452' : '#3182f6') && (m.shape === 'arrowUp' ? m.position === 'belowBar' : m.position === 'aboveBar'));
+          const st = U.signalState(spyBars);
+          const scoreOk = st.level === (st.score >= 2 ? 'buy' : st.score <= -2 ? 'sell' : 'neutral');
+          return {
+            buyDetected: up.counts.buy > 0,
+            sellDetected: down.counts.sell > 0,
+            upReasons: up.events.map((e) => e.reasons.join('/')),
+            downReasons: down.events.map((e) => e.reasons.join('/')),
+            gapOk, reasonsOk, colorsOk, scoreOk,
+            state: { level: st.level, reason: st.reason, score: st.score },
+            markerText: Array.from(new Set(spy.markers.map((m) => m.text))).sort(),
+            counts: spy.counts,
+          };
+        }""")
+        check("신호 로직: 매수(골든크로스·RSI 반등) 감지", logic["buyDetected"], json.dumps(logic["upReasons"], ensure_ascii=False))
+        check("신호 로직: 매도(데드크로스·RSI 이탈) 감지", logic["sellDetected"], json.dumps(logic["downReasons"], ensure_ascii=False))
+        check("신호 중복 억제(5봉)", logic["gapOk"])
+        check("신호 근거·색상(매수 빨강/매도 파랑)", logic["reasonsOk"] and logic["colorsOk"], json.dumps(logic, ensure_ascii=False))
+        check("신호 점수와 배지 일치", logic["scoreOk"], json.dumps(logic["state"], ensure_ascii=False))
+        check("신호 마커 텍스트", logic["markerText"] == ["매도", "매수"], str(logic["markerText"]))
+        check("신호 안내 문구(투자 권유 아님)", "투자 권유가 아닙니다" in page.locator("body").inner_text())
+
+        # 주봉에서도 신호가 주 단위로 계산되는지
+        page.click('#intervalSeg button[data-interval="w"]')
+        page.wait_for_timeout(700)
+        sig_w = page.evaluate("window.Charts._debug().signals")
+        check("주봉 신호 계산", bool(sig_w) and sig_w["unit"] == "w" and sig_w["total"] > 0, json.dumps(sig_w, ensure_ascii=False))
+        badge_w = page.locator("#signalBadge .sb-reason").inner_text()
+        check("주봉에서 배지도 주 단위", "주" in badge_w, badge_w)
+        page.click('#intervalSeg button[data-interval="d"]')
+        page.wait_for_timeout(600)
+
         # 4) 테마
         page.click("#themeBtn")
         page.wait_for_timeout(600)

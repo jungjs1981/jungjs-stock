@@ -24,6 +24,7 @@
   let interval = 'd';
   let lastApplied = null;
   let lastOpts = null;
+  let lastSignals = null; // 마지막으로 계산한 신호(테스트/디버깅용)
 
   function css(name, fallback) {
     const v = getComputedStyle(document.documentElement).getPropertyValue(name);
@@ -253,7 +254,7 @@
    * @param {{range?:string, interval?:string, ma?:object}} opts
    */
   function render(stock, opts) {
-    const o = Object.assign({ range: '1y', interval: 'd', ma: { 5: true, 20: true, 60: true } }, opts || {});
+    const o = Object.assign({ range: '1y', interval: 'd', signals: true, ma: { 5: true, 20: true, 60: true } }, opts || {});
     lastOpts = o;
     interval = o.interval;
     currency = stock.currency || 'KRW';
@@ -306,6 +307,20 @@
     );
     const rsiLast = rsiVals.length ? rsiVals[rsiVals.length - 1] : null;
 
+    // 매수(▲)/매도(▼) 신호 마커 — 표시 중인 봉(일/주) 기준으로 계산한다.
+    lastSignals = global.U.computeSignals
+      ? global.U.computeSignals(bars, {
+          unit: o.interval === 'w' ? 'w' : 'd',
+          colors: { buy: COLORS.up, sell: COLORS.down },
+        })
+      : null;
+    const signalsOn = o.signals !== false;
+    try {
+      s.candles.setMarkers(signalsOn && lastSignals ? lastSignals.markers : []);
+    } catch (e) {
+      s.candles.setMarkers([]);
+    }
+
     const n = Math.min(RANGE_BARS[o.interval][o.range] || 252, bars.length);
     const from = Math.max(0, bars.length - n);
     // setData 과정에서 각 차트가 기본 범위를 서로 밀어낼 수 있으므로,
@@ -316,11 +331,25 @@
     const vol20 = bars.slice(-20);
     const avgVolume = vol20.length ? vol20.reduce((a, b) => a + (b.v || 0), 0) / vol20.length : null;
 
-    return { rsiLast, avgVolume, barCount: bars.length };
+    return {
+      rsiLast,
+      avgVolume,
+      barCount: bars.length,
+      signal: lastSignals && global.U.signalState ? global.U.signalState(bars, { unit: o.interval === 'w' ? 'w' : 'd' }) : null,
+      signals: lastSignals && {
+        on: signalsOn,
+        buy: lastSignals.counts.buy,
+        sell: lastSignals.counts.sell,
+        total: signalsOn ? lastSignals.markers.length : 0,
+        computed: lastSignals.markers.length,
+      },
+    };
   }
 
   function reset() {
     if (!priceChart) return;
+    lastSignals = null;
+    try { s.candles.setMarkers([]); } catch (e) {}
     [s.candles, s.volume, s.rsi, s.rsiBase, s.ma[5], s.ma[20], s.ma[60]].forEach((x) => {
       try { x.setData([]); } catch (e) {}
     });
@@ -332,5 +361,14 @@
     price: priceChart && { width: priceChart.timeScale().width(), axis: priceChart.priceScale('right').width(), range: priceChart.timeScale().getVisibleRange() },
     volume: volumeChart && { width: volumeChart.timeScale().width(), axis: volumeChart.priceScale('right').width(), range: volumeChart.timeScale().getVisibleRange() },
     rsi: rsiChart && { width: rsiChart.timeScale().width(), axis: rsiChart.priceScale('right').width(), range: rsiChart.timeScale().getVisibleRange() },
+    signals: lastSignals && {
+      on: !!(lastOpts && lastOpts.signals !== false),
+      computed: lastSignals.markers.length,
+      buy: lastSignals.counts.buy,
+      sell: lastSignals.counts.sell,
+      total: lastOpts && lastOpts.signals !== false ? lastSignals.markers.length : 0,
+      minGap: lastSignals.minGap,
+      unit: lastSignals.unit,
+    },
   });
 })(window);

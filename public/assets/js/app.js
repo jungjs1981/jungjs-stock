@@ -13,6 +13,7 @@
     range: '1y',
     interval: 'd',
     ma: { 5: true, 20: true, 60: true },
+    signals: true,
     theme: 'dark',
     searchResults: [],
     searchIndex: -1,
@@ -52,6 +53,7 @@
     state.interval = Store.setting('interval', 'd');
     const ma = Store.setting('ma', null);
     if (ma && typeof ma === 'object') state.ma = { 5: ma[5] !== false, 20: ma[20] !== false, 60: ma[60] !== false };
+    state.signals = Store.setting('signals', true) !== false;
     syncToolbar();
 
     Data.loadCatalog();
@@ -82,7 +84,8 @@
       'watchlist', 'watchCount', 'watchEmpty', 'addBtn', 'exportBtn', 'importBtn', 'importFile',
       'emptyState', 'stockView', 'mainPanel',
       'stockName', 'stockTicker', 'stockMarket', 'stockSource', 'stockPrice', 'stockChange', 'stockSub',
-      'metrics', 'rangeSeg', 'intervalSeg', 'maSeg', 'priceChart', 'volumeChart', 'rsiChart', 'chartStack', 'chartNotice',
+      'metrics', 'rangeSeg', 'intervalSeg', 'maSeg', 'signalSeg', 'signalToggle', 'signalBadge',
+      'priceChart', 'volumeChart', 'rsiChart', 'chartStack', 'chartNotice',
       'rsiValue', 'volumeNote', 'chartFallback', 'memo', 'memoStatus', 'memoMeta', 'memoCount', 'sourceNote',
       'toast',
     ].forEach((id) => { els[id] = $(id); });
@@ -163,6 +166,14 @@
       renderChart();
     });
 
+    els.signalToggle.addEventListener('click', () => {
+      state.signals = !state.signals;
+      Store.setSetting('signals', state.signals);
+      syncToolbar();
+      renderChart();
+      toast(state.signals ? '매수·매도 신호를 표시합니다.' : '신호 표시를 꺼습니다.');
+    });
+
     els.searchResults.addEventListener('mousedown', (e) => e.preventDefault());
 
     els.memo.addEventListener('input', onMemoInput);
@@ -189,6 +200,10 @@
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', String(on));
     });
+    if (els.signalToggle) {
+      els.signalToggle.classList.toggle('active', state.signals);
+      els.signalToggle.setAttribute('aria-pressed', String(!!state.signals));
+    }
   }
 
   /* ─────────────────────────── 관심종목 ─────────────────────────── */
@@ -208,6 +223,8 @@
       const price = st ? U.fmtPriceShort(st.price, st.currency) : '—';
       const chg = st ? U.fmtPercent(st.changePercent) : '';
       const meta = st ? `${st.ticker} · ${U.marketLabel(st)}` : symbol;
+      const sig = st && st.candles && st.candles.length ? U.signalState(st.candles) : null;
+      const sigTip = sig ? `${sig.label} — ${sig.reason} (참고용, 투자 권유 아님)` : '';
 
       const li = document.createElement('li');
       li.className = 'watch-item' + active;
@@ -216,7 +233,9 @@
       li.setAttribute('role', 'button');
       li.setAttribute('aria-label', `${name} ${price} ${chg}`);
       li.innerHTML =
-        `<div class="w-name">${U.escapeHtml(name)}</div>` +
+        `<div class="w-name">` +
+        (sig ? `<span class="w-sig ${sig.level}" title="${U.escapeHtml(sigTip)}" aria-label="${U.escapeHtml(sigTip)}"></span>` : '') +
+        `${U.escapeHtml(name)}</div>` +
         `<div class="w-price ${cls}">${U.escapeHtml(price)}</div>` +
         `<div class="w-code">${U.escapeHtml(meta)}</div>` +
         `<div class="w-chg ${cls}">${U.escapeHtml(chg)}</div>` +
@@ -530,6 +549,29 @@
     }
   }
 
+  /** 헤더 종합 신호 배지 — 화면에 보이는 봉(일/주) 기준 최근 상태를 점수화해 표시한다. */
+  function renderSignalBadge(stock, computed) {
+    const box = els.signalBadge;
+    if (!box) return;
+    const hasBars = !!(stock && stock.candles && stock.candles.length);
+    const sig = computed || (hasBars ? U.signalState(stock.candles) : null);
+    if (!sig) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    const unitKo = sig.unit === 'w' ? '주봉' : '일봉';
+    box.hidden = false;
+    box.className = 'signal-badge is-' + sig.level;
+    box.innerHTML =
+      `<span class="sb-dot" aria-hidden="true"></span>` +
+      `<span class="sb-level">${U.escapeHtml(sig.label)}</span>` +
+      `<span class="sb-reason">${U.escapeHtml(sig.reason)}</span>`;
+    const tip = `${sig.label} — ${sig.reason}\n${unitKo}·이동평균·RSI 기반 참고용 기술적 지표이며 투자 권유가 아닙니다.`;
+    box.title = tip;
+    box.setAttribute('aria-label', `기술적 신호 ${sig.label}. ${sig.reason}. ${unitKo} 참고용 지표이며 투자 권유가 아닙니다.`);
+  }
+
   function renderChart() {
     const stock = state.selected ? Data.get(state.selected) : null;
     if (!stock) return;
@@ -539,15 +581,18 @@
     if (!hasCandles) {
       els.chartNotice.textContent = '차트 데이터를 불러오는 중입니다…';
       if (global.Charts) global.Charts.reset();
+      renderSignalBadge(stock, null);
       return;
     }
     if (!global.Charts || !global.Charts.isAvailable()) {
       els.chartFallback.hidden = false;
+      renderSignalBadge(stock, null);
       return;
     }
     els.chartFallback.hidden = true;
 
-    const res = global.Charts.render(stock, { range: state.range, interval: state.interval, ma: state.ma });
+    const res = global.Charts.render(stock, { range: state.range, interval: state.interval, ma: state.ma, signals: state.signals });
+    renderSignalBadge(stock, res.signal || null);
 
     // RSI 표시
     const rsi = res.rsiLast;

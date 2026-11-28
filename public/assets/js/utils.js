@@ -191,6 +191,170 @@
     return out;
   }
 
+  /* ---------- 참고용 매수·매도 신호 ----------
+     · 매수(▲): 5일선이 20일선을 상향 돌파(골든크로스) 또는 RSI(14) 30 이하 → 30 위 회복
+     · 매도(▼): 5일선이 20일선을 하향 이탈(데드크로스) 또는 RSI(14) 70 이상 → 70 아래 이탈
+     · 같은 방향 신호가 너무 잦지 않도록 최근 SIGNAL_MIN_GAP봉 내 중복은 버린다.
+     이 값은 정보 제공용 기술적 지표이며 투자 권유가 아니다. */
+  const SIGNAL_MIN_GAP = 5;
+  const SIGNAL_COLORS = { buy: '#f04452', sell: '#3182f6' };
+
+  function maLayout(ma5, ma20) {
+    if (ma5 == null || ma20 == null) return null;
+    if (ma5 > ma20) return 'above';
+    if (ma5 < ma20) return 'below';
+    return 'equal';
+  }
+
+  function rsiZone(v) {
+    if (v == null) return null;
+    if (v >= 70) return 'over';
+    if (v <= 30) return 'under';
+    return 'neutral';
+  }
+
+  /**
+   * 봉 배열에서 매수/매도 신호 이벤트와 차트 마커를 계산한다.
+   * @param {Array} candles [{t,o,h,l,c,v}] — 일봉 또는 주봉
+   * @param {{unit?:'d'|'w', minGap?:number, colors?:{buy:string, sell:string}}} opts
+   * @returns {{events:Array, markers:Array, counts:{buy:number, sell:number}, minGap:number, unit:string}}
+   */
+  function computeSignals(candles, opts) {
+    const o = opts || {};
+    const unit = o.unit === 'w' ? 'w' : 'd';
+    const unitKo = unit === 'w' ? '주' : '일';
+    const gap = o.minGap == null ? SIGNAL_MIN_GAP : o.minGap;
+    const colors = Object.assign({}, SIGNAL_COLORS, o.colors || {});
+    const bars = (candles || []).filter((c) => c && Number.isFinite(Number(c.c)));
+    const closes = bars.map((c) => Number(c.c));
+    const ma5 = sma(closes, 5);
+    const ma20 = sma(closes, 20);
+    const rsiVals = rsi(closes, 14);
+
+    const events = [];
+    const counts = { buy: 0, sell: 0 };
+    const lastAt = { buy: -Infinity, sell: -Infinity };
+
+    for (let i = 1; i < bars.length; i++) {
+      const buyReasons = [];
+      const sellReasons = [];
+
+      if (ma5[i] != null && ma20[i] != null && ma5[i - 1] != null && ma20[i - 1] != null) {
+        if (ma5[i - 1] <= ma20[i - 1] && ma5[i] > ma20[i]) buyReasons.push(`5·20 ${unitKo} 골든크로스`);
+        if (ma5[i - 1] >= ma20[i - 1] && ma5[i] < ma20[i]) sellReasons.push(`5·20 ${unitKo} 데드크로스`);
+      }
+      if (rsiVals[i] != null && rsiVals[i - 1] != null) {
+        if (rsiVals[i - 1] <= 30 && rsiVals[i] > 30) buyReasons.push('RSI 30 반등');
+        if (rsiVals[i - 1] >= 70 && rsiVals[i] < 70) sellReasons.push('RSI 70 이탈');
+      }
+
+      // 같은 봉에서 상반된 조건이 동시에 나오면 방향을 단정하지 않고 넘어간다.
+      if (buyReasons.length && sellReasons.length) continue;
+      const type = buyReasons.length ? 'buy' : sellReasons.length ? 'sell' : null;
+      if (!type) continue;
+      // 최근 gap봉 안의 같은 방향 중복 신호는 표시하지 않는다.
+      if (i - lastAt[type] < gap) continue;
+      lastAt[type] = i;
+      counts[type]++;
+      events.push({
+        index: i,
+        time: bars[i].t,
+        type: type,
+        reasons: type === 'buy' ? buyReasons : sellReasons,
+        rsi: rsiVals[i],
+        ma5: ma5[i],
+        ma20: ma20[i],
+      });
+    }
+
+    const markers = events.map((e) => ({
+      time: e.time,
+      position: e.type === 'buy' ? 'belowBar' : 'aboveBar',
+      color: e.type === 'buy' ? colors.buy : colors.sell,
+      shape: e.type === 'buy' ? 'arrowUp' : 'arrowDown',
+      text: e.type === 'buy' ? '매수' : '매도',
+    }));
+
+    return { events, markers, counts, minGap: gap, unit };
+  }
+
+  /**
+   * 최근 봉 기준 종합 신호 상태를 점수화한다.
+   *  + 5일선 > 20일선, + 현재가 > 60일선, + RSI 30 이하(과매도) / − RSI 70 이상(과매수)
+   * @returns {{level:'buy'|'neutral'|'sell', label:string, score:number, reason:string, ...}|null}
+   */
+  function signalState(candles, opts) {
+    const o = opts || {};
+    const unit = o.unit === 'w' ? 'w' : 'd';
+    const unitKo = unit === 'w' ? '주' : '일';
+    const list = (candles || []).filter((c) => c && Number.isFinite(Number(c.c)));
+    if (!list.length) return null;
+
+    const closes = list.map((c) => Number(c.c));
+    const n = closes.length - 1;
+    const price = closes[n];
+    const ma5 = sma(closes, 5)[n];
+    const ma20 = sma(closes, 20)[n];
+    const ma60 = sma(closes, 60)[n];
+    const rv = rsi(closes, 14)[n];
+
+    let score = 0;
+    const parts = [];
+
+    const layout = maLayout(ma5, ma20);
+    if (layout === 'above') {
+      score += 1;
+      parts.push(`5·20${unitKo} 정배열`);
+    } else if (layout === 'below') {
+      score -= 1;
+      parts.push(`5·20${unitKo} 역배열`);
+    } else if (layout === 'equal') {
+      parts.push(`5·20${unitKo} 일치`);
+    } else {
+      parts.push(`5·20${unitKo} 확인 중`);
+    }
+
+    if (ma60 != null) {
+      if (price > ma60) {
+        score += 1;
+        parts.push(`60${unitKo}선 위`);
+      } else if (price < ma60) {
+        score -= 1;
+        parts.push(`60${unitKo}선 아래`);
+      }
+    }
+
+    const zone = rsiZone(rv);
+    if (zone === 'over') {
+      score -= 1;
+      parts.push(`RSI ${fmtNum(rv, 1)} 과매수`);
+    } else if (zone === 'under') {
+      score += 1;
+      parts.push(`RSI ${fmtNum(rv, 1)} 과매도`);
+    } else if (zone === 'neutral') {
+      parts.push(`RSI ${fmtNum(rv, 1)} 중립`);
+    }
+
+    let level = 'neutral';
+    if (score >= 2) level = 'buy';
+    else if (score <= -2) level = 'sell';
+    const labels = { buy: '매수 우위', neutral: '중립', sell: '매도 주의' };
+
+    return {
+      level,
+      label: labels[level],
+      score,
+      reason: parts.join(' · '),
+      price,
+      ma5,
+      ma20,
+      ma60,
+      rsi: rv,
+      unit,
+      bars: list.length,
+    };
+  }
+
   /** 일봉 → 주봉 (월요일 시작 주 단위) */
   function toWeekly(candles) {
     if (!candles || !candles.length) return [];
@@ -277,6 +441,7 @@
     fmtNum, fmtPrice, fmtPriceShort, fmtMarketCap, fmtVolume, fmtVolumeAxis, fmtPercent, fmtChange, fmtRatio, dirClass,
     parseDate, isoDate, fmtDateTime, fmtRelative,
     sma, rsi, toWeekly,
+    computeSignals, signalState, maLayout, rsiZone, SIGNAL_MIN_GAP, SIGNAL_COLORS,
     el, debounce, escapeHtml, sparkline,
     KR_MARKETS,
   };

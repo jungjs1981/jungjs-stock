@@ -94,6 +94,11 @@
               <span id="stockMarket" class="badge">—</span>
               <span id="stockSource" class="src"></span>
             </div>
+            <div id="signalBadge" class="signal-badge is-neutral" title="참고용 기술적 지표이며 투자 권유가 아닙니다." hidden>
+              <span class="sb-dot" aria-hidden="true"></span>
+              <span class="sb-level">—</span>
+              <span class="sb-reason"></span>
+            </div>
           </div>
           <div class="stock-quote">
             <div class="quote-price" id="stockPrice">—</div>
@@ -113,6 +118,9 @@
               <button type="button" data-range="2y">2년</button>
             </div>
             <div class="toolbar-right">
+              <div class="seg sm" id="signalSeg" role="group" aria-label="매수·매도 신호 표시">
+                <button type="button" id="signalToggle" class="active" aria-pressed="true" title="차트에 매수(▲)·매도(▼) 참고 신호 표시">신호</button>
+              </div>
               <div class="seg sm" id="intervalSeg" role="group" aria-label="봉 주기">
                 <button type="button" data-interval="d" class="active">일봉</button>
                 <button type="button" data-interval="w">주봉</button>
@@ -135,6 +143,7 @@
               <span><i style="--c:#eab308"></i>MA5</span>
               <span><i style="--c:#14b8a6"></i>MA20</span>
               <span><i style="--c:#a78bfa"></i>MA60</span>
+              <span class="legend-signal"><b class="up">▲</b> 매수 · <b class="down">▼</b> 매도 — 참고용 기술적 신호</span>
               <span class="legend-right">상승 <b class="up">■</b> · 하락 <b class="down">■</b> · RSI 70↑ 과매수 / 30↓ 과매도</span>
             </div>
           </div>
@@ -159,7 +168,7 @@
         <footer class="page-foot">
           <p id="sourceNote" class="muted">—</p>
           <p class="muted disclaimer">
-            표시되는 시세는 지연될 수 있으며, 투자 판단의 근거로 사용하기 전에 증권사 공식 시세를 확인하세요. 이 앱은 정보 제공 목적의 개인용 도구이며 투자 권유가 아닙니다.
+            표시되는 시세는 지연될 수 있으며, 투자 판단의 근거로 사용하기 전에 증권사 공식 시세를 확인하세요. 매수·매도 신호는 이동평균·RSI 기반 참고용 기술적 지표이며 투자 권유가 아닙니다. 이 앱은 정보 제공 목적의 개인용 도구입니다.
           </p>
           <p class="muted credits">
             차트: TradingView Lightweight Charts™ (Apache 2.0) · 관심종목·메모는 이 브라우저에만 저장됩니다.
