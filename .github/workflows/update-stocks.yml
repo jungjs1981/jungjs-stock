@@ -1,0 +1,71 @@
+name: 시세 갱신 + Firebase Hosting 자동 배포
+
+# 평일 한국 장 마감 후(KST 16:10) / 미국 장 마감 반영(KST 07:10) / 수동 실행 시
+#   1) scripts/fetch_stocks.py 로 public/data 갱신
+#   2) 변경분 자동 커밋·푸시
+#   3) firebase deploy --only hosting 으로 jungjs-stock 호스팅 배포
+#
+# 필요한 저장소 시크릿: FIREBASE_SERVICE_ACCOUNT (서비스 계정 JSON 전체)
+# 저장소 Settings → Actions → General 의 Workflow permissions 은
+# "Read and write permissions" 여야 커밋·푸시가 됩니다.
+
+on:
+  schedule:
+    - cron: '10 7 * * 1-5'    # 16:10 KST (한국 장 마감 후)
+    - cron: '10 22 * * 1-5'   # 07:10 KST 다음날 (미국 장 마감 반영)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-stocks-deploy
+  cancel-in-progress: false
+
+jobs:
+  update-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: 파이썬 설정
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 시세 수집 (표준 라이브러리만 사용, 의존성 없음)
+        run: python scripts/fetch_stocks.py
+
+      - name: 변경분 커밋 및 푸시
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -z "$(git status --porcelain public/data)" ]; then
+            echo "변경 사항 없음 - 커밋 생략"
+            exit 0
+          fi
+          git add public/data
+          git commit -m "chore(data): 주식 시세 갱신 $(date -u +'%Y-%m-%d %H:%M UTC')"
+          git push
+
+      - name: Node 설정
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: firebase-tools 설치
+        run: npm install -g firebase-tools
+
+      - name: Firebase Hosting 배포
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT 시크릿이 없습니다."
+            exit 1
+          fi
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          firebase deploy --only hosting --non-interactive --project jungjs-stock
