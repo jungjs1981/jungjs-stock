@@ -33,7 +33,7 @@
     bindEvents();
 
     Store.init();
-    if (Store.watchlist.length === 0) Store.seed(CFG.defaultWatchlist || ['005930.KS', 'AAPL']);
+    initWatchlist();
 
     // (선택) Firestore 동기화 — config.js의 firebase.enabled=true 일 때만 동작
     if (CFG.firebase && CFG.firebase.enabled) {
@@ -42,7 +42,7 @@
         global.firebase.initializeApp(CFG.firebase.config);
         const adapter = await StoreAdapters.FirestoreAdapter.init(global.firebase);
         await Store.setAdapter(adapter);
-        if (Store.watchlist.length === 0) Store.seed(CFG.defaultWatchlist || ['005930.KS', 'AAPL']);
+        initWatchlist();
       } catch (e) {
         console.warn('Firestore 초기화 실패 — 이 브라우저 저장소를 사용합니다.', e);
       }
@@ -76,6 +76,39 @@
     else showEmpty();
 
     if (CFG.autoRefreshOnLoad) refreshSelected({ silent: true });
+  }
+
+  /* ─────────────────────── 관심종목 초기값 ─────────────────────── */
+  const FALLBACK_DEFAULTS = ['005930.KS', '000660.KS', 'AAPL', 'NVDA', 'TSLA'];
+  const FALLBACK_QUANTUM = ['IONQ', 'RGTI', 'QBTS', 'QUBT', 'ARQQ', 'QTUM', 'IBM',
+    '046970.KQ', '115500.KQ', '356680.KQ', '056360.KQ', '203650.KQ', '158430.KQ', '123010.KQ', '062970.KQ'];
+  const MIGRATION_KEY = 'jungjs_quantum_v1_merged';
+
+  /**
+   * 관심종목 초기값.
+   *  - 저장된 목록이 없으면 기본 20종목(기본 5 + 양자 15)으로 시작한다.
+   *  - 이미 목록이 있으면(예전 5종목만 저장된 경우) 양자 15종목을 1회만 뒤에 붙인다.
+   *    병합 플래그를 localStorage에 남기므로, 사용자가 직접 삭제한 뒤에는 다시 붙지 않는다.
+   */
+  function initWatchlist() {
+    const defaults = CFG.defaultWatchlist || FALLBACK_DEFAULTS;
+    const quantum = CFG.quantumSymbols || FALLBACK_QUANTUM;
+    const key = CFG.watchlistMigrationKey || MIGRATION_KEY;
+
+    let merged = false;
+    try { merged = localStorage.getItem(key) === '1'; } catch (e) {}
+
+    if (Store.watchlist.length === 0) {
+      Store.seed(defaults);
+      try { localStorage.setItem(key, '1'); } catch (e) {}
+      return;
+    }
+    if (!merged) {
+      const before = Store.watchlist.length;
+      Store.seed(quantum);
+      try { localStorage.setItem(key, '1'); } catch (e) {}
+      if (Store.watchlist.length > before) toast('양자 관련주 15종목을 관심종목에 추가했습니다.');
+    }
   }
 
   function cacheEls() {
@@ -357,6 +390,11 @@
       const t = document.createElement('div');
       t.className = 'group-title';
       t.textContent = '추천 종목';
+      box.appendChild(t);
+    } else if (Data.keywordSymbols(query).length) {
+      const t = document.createElement('div');
+      t.className = 'group-title';
+      t.textContent = `‘${query}’ 관련 종목 ${items.length}개`;
       box.appendChild(t);
     }
     items.forEach((it, i) => {

@@ -382,15 +382,40 @@
   }
 
   /* ---------------- 검색 ---------------- */
+  /** 검색 비교용 정규화 — 소문자, 공백·가운뎃점 제거 */
+  function normQuery(v) {
+    return String(v || '').toLowerCase().replace(/[\s·.\-_]/g, '');
+  }
+
+  /** 한글 키워드가 설정의 키와 정확히 같으면 그 그룹 종목 목록을 돌려준다 */
+  function keywordSymbols(query) {
+    const n = normQuery(query);
+    if (n.length < 2) return [];
+    const groups = CFG.searchKeywords || {};
+    const keys = Object.keys(groups);
+    for (let i = 0; i < keys.length; i++) {
+      if (normQuery(keys[i]) === n) return (groups[keys[i]] || []).slice();
+    }
+    return [];
+  }
+
+  /** 종목별 한글 별칭 목록 (설정 searchAliases) */
+  function aliasesOf(symbol) {
+    const map = CFG.searchAliases || {};
+    return map[String(symbol || '').toUpperCase()] || [];
+  }
+
   function search(query, limit) {
     const q = String(query || '').trim();
     const lim = limit || 8;
     if (!q) return [];
     const up = q.toUpperCase();
+    const nq = normQuery(q);
     const scored = [];
     const seen = new Set();
+    const keyword = keywordSymbols(q);
 
-    const score = (item, name, symbol) => {
+    const score = (name, symbol) => {
       const nm = String(name || '').toUpperCase();
       const sym = String(symbol || '').toUpperCase();
       if (sym === up) return 0;
@@ -399,11 +424,18 @@
       if (nm.startsWith(up)) return 3;
       if (nm.includes(up)) return 4;
       if (sym.includes(up)) return 5;
+      // 한글 별칭 (아이온큐 → IONQ 등)
+      const aliases = aliasesOf(symbol).map(normQuery);
+      if (nq.length >= 2) {
+        if (aliases.indexOf(nq) >= 0) return 6;
+        if (aliases.some((a) => a.startsWith(nq))) return 7;
+        if (aliases.some((a) => a.includes(nq))) return 8;
+      }
       return 99;
     };
 
     const consider = (item, name, symbol, market) => {
-      const s = score(item, name, symbol);
+      const s = score(name, symbol);
       if (s >= 99) return;
       const key = String(symbol).toUpperCase();
       if (seen.has(key)) return;
@@ -417,8 +449,25 @@
       consider({ name: st.name, market: st.market, hasData: true }, st.name, k, st.market);
     });
 
+    // 키워드 그룹('양자' 등)은 그룹에 속한 종목을 모두 보여준다 (설정에 적힌 순서 유지)
+    const results = [];
+    const picked = new Set();
+    keyword.forEach((sym) => {
+      const key = String(sym).toUpperCase();
+      if (picked.has(key)) return;
+      const st = state.live[key] || state.stocks[key] || null;
+      picked.add(key);
+      results.push({ symbol: key, name: st ? st.name : key, market: st ? st.market : (/\.(KS|KQ)$/.test(key) ? 'KR' : 'US') });
+    });
+
     scored.sort((a, b) => a.s - b.s);
-    const results = scored.slice(0, lim).map((r) => r.item);
+    const room = Math.max(lim, keyword.length);
+    for (let i = 0; i < scored.length && results.length < room; i++) {
+      const item = scored[i].item;
+      if (picked.has(item.symbol)) continue;
+      picked.add(item.symbol);
+      results.push(item);
+    }
 
     // 카탈로그에 없더라도 티커 형태면 '직접 추가' 후보를 제시
     const direct = normalizeInput(q);
@@ -447,6 +496,7 @@
   global.Data = {
     loadBundled, loadCatalog, loadIndex, loadSymbolFile, ensureFull,
     fetchLive, get, has, hasFull, allSymbols, search, normalizeInput, resolveKorean,
+    keywordSymbols, aliasesOf,
     state,
     get generatedAt() { return state.generatedAt; },
     get source() { return state.source; },

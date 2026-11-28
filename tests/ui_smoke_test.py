@@ -32,6 +32,12 @@ except ImportError:  # pragma: no cover
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public")
 SHOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "screenshots")
 PORT = 8151
+
+QUANTUM_SYMBOLS = [
+    "IONQ", "RGTI", "QBTS", "QUBT", "ARQQ", "QTUM", "IBM",
+    "046970.KQ", "115500.KQ", "356680.KQ", "056360.KQ", "203650.KQ", "158430.KQ", "123010.KQ", "062970.KQ",
+]
+DEFAULT_WATCHLIST = ["005930.KS", "000660.KS", "AAPL", "NVDA", "TSLA"] + QUANTUM_SYMBOLS
 checks: list[tuple[str, bool, str]] = []
 
 
@@ -74,7 +80,11 @@ def main() -> int:
         page.goto(base, wait_until="networkidle")
         page.wait_for_timeout(2500)
         check("페이지 로드", page.title().startswith("주식 분석"), page.title())
-        check("관심종목 5개 기본 표시", page.locator(".watch-item").count() == 5, str(page.locator(".watch-item").count()))
+        check("관심종목 20종목 기본 표시", page.locator(".watch-item").count() == 20, str(page.locator(".watch-item").count()))
+        symbols_now = page.evaluate("window.Store.watchlist.map((w) => w.symbol)")
+        missing_defaults = [s for s in DEFAULT_WATCHLIST if s not in symbols_now]
+        check("기본 5 + 양자 15종목 모두 포함", not missing_defaults, ",".join(missing_defaults))
+        check("관심종목 개수 배지 20", page.locator("#watchCount").inner_text() == "20", page.locator("#watchCount").inner_text())
         check("종목명 표시", page.locator("#stockName").inner_text() == "삼성전자", page.locator("#stockName").inner_text())
         check("현재가 표시", "원" in page.locator("#stockPrice").inner_text(), page.locator("#stockPrice").inner_text())
         check("지표 카드 8개", page.locator(".metric").count() == 8, str(page.locator(".metric").count()))
@@ -206,6 +216,32 @@ def main() -> int:
         page.click("#themeBtn")
         page.wait_for_timeout(400)
 
+        # 4-1) 한글 키워드·별칭 검색
+        page.click("#searchInput")
+        page.fill("#searchInput", "양자")
+        page.wait_for_timeout(600)
+        kw_symbols = page.evaluate("Array.from(document.querySelectorAll('.search-item')).map((b) => b.dataset.symbol)")
+        check("‘양자’ 키워드 검색: 양자 15종목 노출",
+              all(s in kw_symbols for s in QUANTUM_SYMBOLS),
+              json.dumps(kw_symbols, ensure_ascii=False))
+        check("‘양자’ 검색 결과 15건 이상", len(kw_symbols) >= 15, str(len(kw_symbols)))
+        check("‘양자’ 검색 그룹 안내", "관련 종목" in page.locator("#searchResults .group-title").inner_text(),
+              page.locator("#searchResults .group-title").inner_text())
+        page.screenshot(path=os.path.join(SHOTS, "07-search-quantum.png"))
+
+        alias_cases = [("아이온큐", "IONQ"), ("리게티", "RGTI"), ("디웨이브", "QBTS"),
+                       ("퀀텀컴퓨팅", "QUBT"), ("아르킷", "ARQQ"), ("디파이언스", "QTUM"),
+                       ("양자ETF", "QTUM"), ("아이비엠", "IBM")]
+        for word, want in alias_cases:
+            page.fill("#searchInput", word)
+            page.wait_for_timeout(350)
+            got = page.evaluate("Array.from(document.querySelectorAll('.search-item')).map((b) => b.dataset.symbol)")
+            check(f"한글 별칭 검색 ‘{word}’ → {want}", got[:1] == [want], json.dumps(got, ensure_ascii=False))
+        page.screenshot(path=os.path.join(SHOTS, "08-search-alias.png"))
+        page.fill("#searchInput", "")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
+
         # 5) 검색으로 종목 추가 (사전 번들에 없는 종목)
         page.click("#searchInput")
         page.fill("#searchInput", "카카오")
@@ -216,7 +252,7 @@ def main() -> int:
         page.wait_for_timeout(2000)
         check("추가한 종목 표시", page.locator("#stockName").inner_text() == "카카오", page.locator("#stockName").inner_text())
         check("추가한 종목 차트 렌더", page.locator("#priceChart canvas").count() > 0)
-        check("관심종목 6개", page.locator(".watch-item").count() == 6, str(page.locator(".watch-item").count()))
+        check("관심종목 21개", page.locator(".watch-item").count() == 21, str(page.locator(".watch-item").count()))
 
         # 6) 없는 종목 → 안내 상태
         page.click("#searchInput")
@@ -260,7 +296,7 @@ def main() -> int:
         path = os.path.join(SHOTS, "backup.json")
         download.save_as(path)
         data = json.load(open(path, encoding="utf-8"))
-        check("백업 파일 생성", data.get("app") == "stock-dashboard" and len(data.get("watchlist", [])) >= 5,
+        check("백업 파일 생성", data.get("app") == "stock-dashboard" and len(data.get("watchlist", [])) >= 20,
               str(len(data.get("watchlist", []))))
 
         # 10) 모바일 레이아웃
@@ -274,6 +310,37 @@ def main() -> int:
         mob.screenshot(path=os.path.join(SHOTS, "04-mobile.png"), full_page=True)
 
         check("콘솔 오류 없음", len(errors) == 0, "; ".join(errors[:3]))
+
+        # 11) 기존 localStorage(5종목) → 양자 15종목 1회 병합
+        legacy = browser.new_context(viewport={"width": 1280, "height": 900})
+        lp = legacy.new_page()
+        lp.add_init_script("""() => {
+          if (!localStorage.getItem('test.legacySeeded')) {
+            localStorage.setItem('test.legacySeeded', '1');
+            localStorage.setItem('sajong.v1', JSON.stringify({
+              version: 1,
+              watchlist: ['005930.KS', '000660.KS', 'AAPL', 'NVDA', 'TSLA'].map((s) => ({ symbol: s, addedAt: null })),
+              memos: {}, settings: { selected: '005930.KS' },
+            }));
+          }
+        }""")
+        lp.goto(base, wait_until="networkidle")
+        lp.wait_for_timeout(2500)
+        merged_syms = lp.evaluate("window.Store.watchlist.map((w) => w.symbol)")
+        check("기존 5종목 + 양자 15종목 병합(20종목)", len(merged_syms) == 20, json.dumps(merged_syms, ensure_ascii=False))
+        check("병합 시 기존 순서 유지", merged_syms[:5] == ["005930.KS", "000660.KS", "AAPL", "NVDA", "TSLA"],
+              json.dumps(merged_syms[:6], ensure_ascii=False))
+        check("병합 플래그 저장", lp.evaluate("localStorage.getItem('jungjs_quantum_v1_merged')") == "1")
+
+        lp.locator('.watch-item[data-symbol="QBTS"] .w-del').click(force=True)
+        lp.wait_for_timeout(800)
+        lp.reload(wait_until="networkidle")
+        lp.wait_for_timeout(2500)
+        after_reload = lp.evaluate("window.Store.watchlist.map((w) => w.symbol)")
+        check("삭제한 양자 종목이 다시 붙지 않음", "QBTS" not in after_reload and len(after_reload) == 19,
+              json.dumps(after_reload, ensure_ascii=False))
+        legacy.close()
+
         browser.close()
 
     httpd.shutdown()
