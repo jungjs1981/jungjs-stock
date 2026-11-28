@@ -729,7 +729,7 @@
       `<p style="margin-top:12px"><button class="ghost-btn" id="retryBtn" type="button">다시 시도</button></p>`;
     const btn = document.getElementById('retryBtn');
     if (btn) btn.addEventListener('click', () => selectSymbol(symbol));
-    toast('실시간 시세를 받지 못했습니다. (CORS 프록시 미설정)', { duration: 5000 });
+    toast(liveFailMessage('실시간 시세를 받지 못했습니다.'), { duration: 5000 });
   }
 
   function showFatal(title, html) {
@@ -755,8 +755,14 @@
       renderWatchlist();
       if (!o.silent) toast(`${res.name} 실시간 시세로 갱신했습니다.`);
     } else if (!o.silent) {
-      toast('실시간 시세를 받지 못했습니다. 저장된 데이터를 표시합니다. (프록시 미설정)', { duration: 5000 });
+      toast(liveFailMessage('실시간 시세를 받지 못했습니다. 저장된 데이터를 표시합니다.'), { duration: 5000 });
     }
+  }
+
+  /** 실시간 조회 실패 안내 문구 — 프록시가 설정되어 있으면 원인을 단정하지 않는다 */
+  function liveFailMessage(base) {
+    const hasProxy = (CFG.proxyUrls || []).some((p) => p && p.indexOf('{url}') >= 0);
+    return hasProxy ? base + ' 잠시 후 다시 시도해 주세요.' : base + ' (CORS 프록시 미설정)';
   }
 
   function updateChip(fatal) {

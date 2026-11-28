@@ -5,8 +5,9 @@
 
    [실시간 시세가 필요할 때]
    브라우저에서 Yahoo Finance를 직접 부르면 CORS로 막힙니다. 아래 proxyUrls 중
-   하나가 동작하면 '실시간 새로고침'이 가능합니다. 운영 환경에서는 직접 만든
-   Cloudflare Worker(무료 플랜)를 proxyUrls 맨 앞에 두는 것을 권장합니다.
+   하나가 동작하면 '실시간 새로고침'이 가능합니다. 현재는 개인용 Google Apps
+   Script 프록시(stock-cors-proxy 웹 앱)를 첫 번째로 사용합니다.
+   (허용 호스트: query1.finance.yahoo.com, m.stock.naver.com, api.stock.naver.com)
 
    Cloudflare Worker 예시(무료):
      export default {
@@ -42,7 +43,8 @@ window.APP_CONFIG = {
 
   /** 실시간 시세 조회용 프록시 ({url} 자리에 인코딩된 원본 URL이 들어갑니다) */
   proxyUrls: [
-    // 'https://<내 워커>.workers.dev/?url={url}',
+    // 개인용 Google Apps Script 프록시 (stock-cors-proxy 웹 앱) — Yahoo/네이버 JSON 전달
+    'https://script.google.com/macros/s/AKfycbzvTu_4ubOY4-kqjX23moTPw4njqM8ZNSFSypWi1H8cERACIsV_wWfZ-yWFbAEYqWTN/exec?url={url}',
     'https://api.allorigins.win/raw?url={url}',
     'https://api.codetabs.com/v1/proxy?quest={url}',
   ],
@@ -50,7 +52,7 @@ window.APP_CONFIG = {
   /** 프록시 없이 직접 호출도 시도할지 (Yahoo는 CORS 헤더를 보내지 않아 보통 실패합니다. 콘솔에 오류가 남습니다) */
   tryDirectFetch: false,
   /** 실시간 요청 타임아웃(ms) — 프록시들은 병렬로 동시에 시도합니다 */
-  fetchTimeoutMs: 6000,
+  fetchTimeoutMs: 10000,
   /** 실시간 요청에 사용할 Yahoo 범위 */
   liveRange: '2y',
 
