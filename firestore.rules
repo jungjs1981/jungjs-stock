@@ -1,0 +1,17 @@
+rules_version = '2';
+
+// Firestore는 선택 사항입니다. 관심종목/메모를 여러 기기에서 동기화할 때만 사용하세요.
+// 구조:
+//   users/{uid}                { watchlist: [...], settings: {...}, updatedAt }
+//   users/{uid}/memos/{symbol} { text, updatedAt }
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+      match /memos/{symbol} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "stock-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "국내·미국 주식 분석 대시보드 — 정적 HTML/CSS/JS, Firebase Hosting 배포용",
+  "scripts": {
+    "dev": "python3 -m http.server 8080 --directory public",
+    "data": "python3 scripts/fetch_stocks.py",
+    "deploy": "firebase deploy --only hosting"
+  },
+  "keywords": ["stock", "dashboard", "korea", "us", "firebase-hosting"],
+  "license": "MIT"
+}

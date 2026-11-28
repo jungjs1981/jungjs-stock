@@ -1,0 +1,13 @@
+# 테스트/배포 산출물
+node_modules/
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# 로컬 실험 파일
+tests/screenshots/

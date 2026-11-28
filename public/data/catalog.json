@@ -1,0 +1,422 @@
+[
+ {
+  "symbol": "005930.KS",
+  "name": "삼성전자",
+  "market": "KR"
+ },
+ {
+  "symbol": "000660.KS",
+  "name": "SK하이닉스",
+  "market": "KR"
+ },
+ {
+  "symbol": "373220.KS",
+  "name": "LG에너지솔루션",
+  "market": "KR"
+ },
+ {
+  "symbol": "207940.KS",
+  "name": "삼성바이오로직스",
+  "market": "KR"
+ },
+ {
+  "symbol": "005380.KS",
+  "name": "현대차",
+  "market": "KR"
+ },
+ {
+  "symbol": "000270.KS",
+  "name": "기아",
+  "market": "KR"
+ },
+ {
+  "symbol": "068270.KS",
+  "name": "셀트리온",
+  "market": "KR"
+ },
+ {
+  "symbol": "035420.KS",
+  "name": "NAVER",
+  "market": "KR"
+ },
+ {
+  "symbol": "035720.KS",
+  "name": "카카오",
+  "market": "KR"
+ },
+ {
+  "symbol": "005490.KS",
+  "name": "POSCO홀딩스",
+  "market": "KR"
+ },
+ {
+  "symbol": "051910.KS",
+  "name": "LG화학",
+  "market": "KR"
+ },
+ {
+  "symbol": "006400.KS",
+  "name": "삼성SDI",
+  "market": "KR"
+ },
+ {
+  "symbol": "012330.KS",
+  "name": "현대모비스",
+  "market": "KR"
+ },
+ {
+  "symbol": "028260.KS",
+  "name": "삼성물산",
+  "market": "KR"
+ },
+ {
+  "symbol": "105560.KS",
+  "name": "KB금융",
+  "market": "KR"
+ },
+ {
+  "symbol": "055550.KS",
+  "name": "신한지주",
+  "market": "KR"
+ },
+ {
+  "symbol": "086790.KS",
+  "name": "하나금융지주",
+  "market": "KR"
+ },
+ {
+  "symbol": "015760.KS",
+  "name": "한국전력",
+  "market": "KR"
+ },
+ {
+  "symbol": "017670.KS",
+  "name": "SK텔레콤",
+  "market": "KR"
+ },
+ {
+  "symbol": "032830.KS",
+  "name": "삼성생명",
+  "market": "KR"
+ },
+ {
+  "symbol": "034730.KS",
+  "name": "SK",
+  "market": "KR"
+ },
+ {
+  "symbol": "096770.KS",
+  "name": "SK이노베이션",
+  "market": "KR"
+ },
+ {
+  "symbol": "259960.KS",
+  "name": "크래프톤",
+  "market": "KR"
+ },
+ {
+  "symbol": "352820.KS",
+  "name": "하이브",
+  "market": "KR"
+ },
+ {
+  "symbol": "011200.KS",
+  "name": "HMM",
+  "market": "KR"
+ },
+ {
+  "symbol": "003670.KS",
+  "name": "포스코퓨처엠",
+  "market": "KR"
+ },
+ {
+  "symbol": "010130.KS",
+  "name": "고려아연",
+  "market": "KR"
+ },
+ {
+  "symbol": "009150.KS",
+  "name": "삼성전기",
+  "market": "KR"
+ },
+ {
+  "symbol": "018260.KS",
+  "name": "삼성에스디에스",
+  "market": "KR"
+ },
+ {
+  "symbol": "030200.KS",
+  "name": "KT",
+  "market": "KR"
+ },
+ {
+  "symbol": "247540.KQ",
+  "name": "에코프로비엠",
+  "market": "KR"
+ },
+ {
+  "symbol": "086520.KQ",
+  "name": "에코프로",
+  "market": "KR"
+ },
+ {
+  "symbol": "196170.KQ",
+  "name": "알테오젠",
+  "market": "KR"
+ },
+ {
+  "symbol": "028300.KQ",
+  "name": "HLB",
+  "market": "KR"
+ },
+ {
+  "symbol": "042700.KQ",
+  "name": "한미반도체",
+  "market": "KR"
+ },
+ {
+  "symbol": "000990.KQ",
+  "name": "DB하이텍",
+  "market": "KR"
+ },
+ {
+  "symbol": "058470.KQ",
+  "name": "리가켐바이오",
+  "market": "KR"
+ },
+ {
+  "symbol": "263750.KQ",
+  "name": "펄어비스",
+  "market": "KR"
+ },
+ {
+  "symbol": "293490.KQ",
+  "name": "카카오게임즈",
+  "market": "KR"
+ },
+ {
+  "symbol": "095340.KQ",
+  "name": "ISC",
+  "market": "KR"
+ },
+ {
+  "symbol": "240810.KQ",
+  "name": "원익IPS",
+  "market": "KR"
+ },
+ {
+  "symbol": "039030.KQ",
+  "name": "이오테크닉스",
+  "market": "KR"
+ },
+ {
+  "symbol": "AAPL",
+  "name": "Apple",
+  "market": "US"
+ },
+ {
+  "symbol": "MSFT",
+  "name": "Microsoft",
+  "market": "US"
+ },
+ {
+  "symbol": "NVDA",
+  "name": "NVIDIA",
+  "market": "US"
+ },
+ {
+  "symbol": "GOOGL",
+  "name": "Alphabet (Google)",
+  "market": "US"
+ },
+ {
+  "symbol": "AMZN",
+  "name": "Amazon",
+  "market": "US"
+ },
+ {
+  "symbol": "META",
+  "name": "Meta Platforms",
+  "market": "US"
+ },
+ {
+  "symbol": "TSLA",
+  "name": "Tesla",
+  "market": "US"
+ },
+ {
+  "symbol": "AVGO",
+  "name": "Broadcom",
+  "market": "US"
+ },
+ {
+  "symbol": "AMD",
+  "name": "AMD",
+  "market": "US"
+ },
+ {
+  "symbol": "INTC",
+  "name": "Intel",
+  "market": "US"
+ },
+ {
+  "symbol": "TSM",
+  "name": "TSMC",
+  "market": "US"
+ },
+ {
+  "symbol": "NFLX",
+  "name": "Netflix",
+  "market": "US"
+ },
+ {
+  "symbol": "JPM",
+  "name": "JPMorgan Chase",
+  "market": "US"
+ },
+ {
+  "symbol": "V",
+  "name": "Visa",
+  "market": "US"
+ },
+ {
+  "symbol": "MA",
+  "name": "Mastercard",
+  "market": "US"
+ },
+ {
+  "symbol": "UNH",
+  "name": "UnitedHealth",
+  "market": "US"
+ },
+ {
+  "symbol": "JNJ",
+  "name": "Johnson & Johnson",
+  "market": "US"
+ },
+ {
+  "symbol": "PFE",
+  "name": "Pfizer",
+  "market": "US"
+ },
+ {
+  "symbol": "XOM",
+  "name": "Exxon Mobil",
+  "market": "US"
+ },
+ {
+  "symbol": "CVX",
+  "name": "Chevron",
+  "market": "US"
+ },
+ {
+  "symbol": "WMT",
+  "name": "Walmart",
+  "market": "US"
+ },
+ {
+  "symbol": "COST",
+  "name": "Costco",
+  "market": "US"
+ },
+ {
+  "symbol": "DIS",
+  "name": "Disney",
+  "market": "US"
+ },
+ {
+  "symbol": "BA",
+  "name": "Boeing",
+  "market": "US"
+ },
+ {
+  "symbol": "KO",
+  "name": "Coca-Cola",
+  "market": "US"
+ },
+ {
+  "symbol": "PEP",
+  "name": "PepsiCo",
+  "market": "US"
+ },
+ {
+  "symbol": "ORCL",
+  "name": "Oracle",
+  "market": "US"
+ },
+ {
+  "symbol": "CRM",
+  "name": "Salesforce",
+  "market": "US"
+ },
+ {
+  "symbol": "PLTR",
+  "name": "Palantir",
+  "market": "US"
+ },
+ {
+  "symbol": "COIN",
+  "name": "Coinbase",
+  "market": "US"
+ },
+ {
+  "symbol": "MSTR",
+  "name": "Strategy (MicroStrategy)",
+  "market": "US"
+ },
+ {
+  "symbol": "UBER",
+  "name": "Uber",
+  "market": "US"
+ },
+ {
+  "symbol": "SHOP",
+  "name": "Shopify",
+  "market": "US"
+ },
+ {
+  "symbol": "ADBE",
+  "name": "Adobe",
+  "market": "US"
+ },
+ {
+  "symbol": "SPY",
+  "name": "S&P 500 ETF (SPY)",
+  "market": "US"
+ },
+ {
+  "symbol": "QQQ",
+  "name": "나스닥100 ETF (QQQ)",
+  "market": "US"
+ },
+ {
+  "symbol": "VOO",
+  "name": "Vanguard S&P500 (VOO)",
+  "market": "US"
+ },
+ {
+  "symbol": "SCHD",
+  "name": "미국 배당주 ETF (SCHD)",
+  "market": "US"
+ },
+ {
+  "symbol": "SOXX",
+  "name": "반도체 ETF (SOXX)",
+  "market": "US"
+ },
+ {
+  "symbol": "069500.KS",
+  "name": "KODEX 200",
+  "market": "KR"
+ },
+ {
+  "symbol": "360750.KS",
+  "name": "TIGER 미국S&P500",
+  "market": "KR"
+ },
+ {
+  "symbol": "133690.KS",
+  "name": "TIGER 미국나스닥100",
+  "market": "KR"
+ }
+]
