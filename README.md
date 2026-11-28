@@ -12,6 +12,7 @@
 - 종목별 개인 분석 메모(자동 저장)
 - 다크/라이트 테마, 모바일·PC 반응형
 - GitHub Actions가 하루 두 번 시세를 갱신해 `public/data/`에 커밋 → 사이트는 항상 최근 데이터
+- `assets/js/*.js`·`assets/css/*.css`는 7일 캐시되므로, 수정 후 배포할 때 `public/index.html`의 `?v=` 값을 올려 캐시를 깨야 합니다 (index.html은 no-cache)
 
 ---
 
