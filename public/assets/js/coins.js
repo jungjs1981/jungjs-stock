@@ -272,10 +272,15 @@
       state.byMarket[market] = cur ? Object.assign({}, cur, t) : normItem(t);
       state.liveMeta[market] = { at: Date.now(), ok: true };
     });
-    // 순위는 24시간 거래대금 기준으로 다시 매긴다
-    state.items = state.items
-      .map((i) => state.byMarket[i.market] || i)
-      .sort((a, b) => ((b.tradeValue24h || -1) - (a.tradeValue24h || -1)));
+    // 순위는 24시간 거래대금 기준으로 다시 매기고, 새로 상장된 코인도 목록에 넣는다.
+    const markets = [];
+    const seen = Object.create(null);
+    state.items.concat(Object.keys(state.byMarket).map((m) => state.byMarket[m])).forEach((it) => {
+      if (!it || !it.market || seen[it.market]) return;
+      seen[it.market] = true;
+      markets.push(it);
+    });
+    state.items = markets.sort((a, b) => ((b.tradeValue24h || -1) - (a.tradeValue24h || -1)));
     state.items.forEach((it, idx) => { it.rank = idx + 1; });
     state.lastLiveAt = Date.now();
     return state.items;
