@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>주식 분석 대시보드 · 국내·미국</title>
-<meta name="description" content="국내(코스피·코스닥)와 미국 주식을 한 화면에서 보는 개인용 분석 대시보드. 차트, 이동평균선, RSI, 밸류에이션, 관심종목, 투자 메모." />
+<title>주식·코인 분석 대시보드 · 국내·미국·빗썸</title>
+<meta name="description" content="국내(코스피·코스닥)·미국 주식과 빗썸 원화 마켓 코인을 한 화면에서 보는 개인용 분석 대시보드. 차트, 이동평균선, RSI, 변동성 돌파 기준가, 밸류에이션, 관심종목, 투자 메모." />
 <meta name="theme-color" content="#0b0e14" id="metaTheme" />
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="preconnect" href="https://api.bithumb.com" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="assets/css/styles.css?v=20261128-3" />
+<link rel="stylesheet" href="assets/css/styles.css?v=20261129-1" />
 <script>
   // 첫 페인트 전에 테마를 정해 깜빡임을 막습니다.
   try {
@@ -19,7 +19,7 @@
   } catch (e) {}
 </script>
 </head>
-<body>
+<body data-tab="stock">
 <a class="skip-link" href="#mainPanel">본문으로 건너뛰기</a>
 
 <div class="app">
@@ -30,10 +30,15 @@
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 6-8"/><path d="M14 6h4v4"/></svg>
       </span>
       <span class="brand-text">
-        <strong>주식 분석</strong>
-        <small>국내 · 미국</small>
+        <strong>주식·코인 분석</strong>
+        <small>국내 · 미국 · 빗썸</small>
       </span>
     </div>
+
+    <nav class="tabs" id="tabNav" role="tablist" aria-label="시장 선택">
+      <button type="button" class="tab is-active" role="tab" id="tabStock" data-tab="stock" aria-selected="true" aria-controls="stockLayout">주식</button>
+      <button type="button" class="tab" role="tab" id="tabCoin" data-tab="coin" aria-selected="false" aria-controls="coinLayout">코인<span class="tab-badge">빗썸</span></button>
+    </nav>
 
     <div class="search" id="searchWrap">
       <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2" stroke-linecap="round"/></svg>
@@ -57,8 +62,8 @@
     </div>
   </header>
 
-  <!-- ── 본문 ─────────────────────────────────────────────── -->
-  <main class="layout">
+  <!-- ── 본문: 주식 탭 ─────────────────────────────────────── -->
+  <main class="layout" id="stockLayout" role="tabpanel" aria-labelledby="tabStock">
     <aside class="sidebar" aria-label="관심종목">
       <div class="panel-head">
         <h2>관심종목<span id="watchCount" class="count">0</span></h2>
@@ -177,6 +182,128 @@
       </article>
     </section>
   </main>
+
+  <!-- ── 본문: 코인 탭 (빗썸) ───────────────────────────────── -->
+  <main class="layout" id="coinLayout" role="tabpanel" aria-labelledby="tabCoin" hidden>
+    <aside class="sidebar coin-sidebar" aria-label="빗썸 코인 목록">
+      <div class="panel-head">
+        <h2>코인<span id="coinCount" class="count">0</span></h2>
+        <div class="seg sm" id="coinSortSeg" role="group" aria-label="코인 정렬">
+          <button type="button" data-sort="value" class="active">거래대금</button>
+          <button type="button" data-sort="up">상승</button>
+          <button type="button" data-sort="down">하락</button>
+        </div>
+      </div>
+      <div class="coin-search">
+        <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2" stroke-linecap="round"/></svg>
+        <input id="coinSearchInput" type="search" placeholder="코인 검색 — 비트코인, BTC, 리플" autocomplete="off" spellcheck="false"
+               role="combobox" aria-expanded="false" aria-controls="coinSearchResults" aria-autocomplete="list" aria-label="코인 검색" />
+        <div id="coinSearchResults" class="search-results" role="listbox" aria-label="코인 검색 결과" hidden></div>
+      </div>
+      <ul id="coinList" class="coin-list"></ul>
+      <div class="sidebar-foot">
+        <button id="coinAutoBtn" class="link-btn auto-btn" type="button" aria-pressed="false">자동 갱신 30초</button>
+        <span class="sep">·</span>
+        <span id="coinFootNote" class="muted">빗썸 원화</span>
+      </div>
+    </aside>
+
+    <section class="main-panel" id="coinPanel" tabindex="-1">
+      <div id="coinEmpty" class="empty-state" hidden>
+        <div class="empty-icon">🪙</div>
+        <h2>코인을 선택하세요</h2>
+        <p>왼쪽 목록은 거래대금 상위 코인입니다. 검색창에서 전체 빗썸 원화 마켓을 찾을 수 있습니다.</p>
+      </div>
+
+      <article id="coinView" class="stock-view" hidden>
+        <header class="stock-head">
+          <div class="stock-id">
+            <h1 id="coinName">—</h1>
+            <div class="stock-meta">
+              <span id="coinTicker" class="ticker">—</span>
+              <span class="badge">빗썸 원화</span>
+              <span id="coinSource" class="src"></span>
+            </div>
+            <div id="coinSignalBadge" class="signal-badge is-neutral" title="참고용 기술적 지표이며 투자 권유가 아닙니다." hidden>
+              <span class="sb-dot" aria-hidden="true"></span>
+              <span class="sb-level">—</span>
+              <span class="sb-reason"></span>
+            </div>
+          </div>
+          <div class="stock-quote">
+            <div class="quote-price" id="coinPrice">—</div>
+            <div class="quote-change" id="coinChange">—</div>
+            <div class="quote-sub" id="coinSub">—</div>
+          </div>
+        </header>
+
+        <div class="metrics" id="coinMetrics"></div>
+
+        <section class="card chart-card" aria-label="코인 가격 차트">
+          <div class="chart-toolbar">
+            <div class="seg" id="coinRangeSeg" role="group" aria-label="차트 기간">
+              <button type="button" data-range="3m">3개월</button>
+              <button type="button" data-range="6m" class="active">6개월</button>
+              <button type="button" data-range="1y">1년</button>
+              <button type="button" data-range="2y">2년</button>
+            </div>
+            <div class="toolbar-right">
+              <div class="seg sm" id="coinSignalSeg" role="group" aria-label="매수·매도 신호 표시">
+                <button type="button" id="coinSignalToggle" class="active" aria-pressed="true" title="차트에 매수(▲)·매도(▼) 참고 신호 표시">신호</button>
+              </div>
+              <div class="seg sm" id="coinIntervalSeg" role="group" aria-label="봉 주기">
+                <button type="button" data-interval="d" class="active">일봉</button>
+                <button type="button" data-interval="w">주봉</button>
+              </div>
+              <div class="seg sm ma-seg" id="coinMaSeg" role="group" aria-label="이동평균선">
+                <button type="button" data-ma="5" class="active" aria-pressed="true"><i style="--c:#eab308"></i>5</button>
+                <button type="button" data-ma="20" class="active" aria-pressed="true"><i style="--c:#14b8a6"></i>20</button>
+                <button type="button" data-ma="60" class="active" aria-pressed="true"><i style="--c:#a78bfa"></i>60</button>
+                <span class="ma-label">이동평균</span>
+              </div>
+            </div>
+          </div>
+          <div id="coinChartStack">
+            <div id="coinPriceChart" class="chart price-chart"></div>
+            <div class="sub-head"><span>거래량</span><span id="coinVolumeNote" class="muted"></span></div>
+            <div id="coinVolumeChart" class="chart volume-chart"></div>
+            <div class="sub-head"><span>RSI (14)</span><span id="coinRsiValue" class="rsi-value">—</span></div>
+            <div id="coinRsiChart" class="chart rsi-chart"></div>
+            <div class="chart-legend">
+              <span><i style="--c:#eab308"></i>MA5</span>
+              <span><i style="--c:#14b8a6"></i>MA20</span>
+              <span><i style="--c:#a78bfa"></i>MA60</span>
+              <span class="legend-signal"><b class="up">▲</b> 매수 · <b class="down">▼</b> 매도 — 참고용 기술적 신호</span>
+              <span class="legend-right">상승 <b class="up">■</b> · 하락 <b class="down">■</b> · RSI 70↑ 과매수 / 30↓ 과매도</span>
+            </div>
+          </div>
+          <div id="coinChartNotice" class="chart-fallback" hidden>차트 데이터를 불러오는 중입니다…</div>
+        </section>
+
+        <section class="card memo-card" aria-label="코인 분석 메모">
+          <header class="memo-head">
+            <h3>코인 분석 메모</h3>
+            <span id="coinMemoStatus" class="memo-status">자동 저장</span>
+          </header>
+          <textarea id="coinMemo" rows="5" placeholder="매수 근거, 목표가, 변동성 돌파 기준가, 리스크 요인을 적어 두세요. 입력하면 자동으로 저장됩니다." aria-label="코인 메모"></textarea>
+          <footer class="memo-foot">
+            <span id="coinMemoMeta" class="muted">—</span>
+            <span id="coinMemoCount" class="muted">0자</span>
+          </footer>
+        </section>
+
+        <footer class="page-foot">
+          <p id="coinSourceNote" class="muted">—</p>
+          <p class="muted disclaimer">
+            빗썸 원화(KRW) 마켓 시세입니다. 코인은 24시간 거래되어 아래 차트의 마지막 봉은 오늘 진행 중인 봉일 수 있고, 원화 시세는 해외 시세와 다를 수 있습니다. 변동성 돌파 기준가와 매수·매도 신호는 이동평균·RSI·전일 변동폭 기반 참고용 기술적 지표이며 투자 권유가 아닙니다.
+          </p>
+          <p class="muted credits">
+            시세·차트 데이터: 빗썸 공개 API · 차트: TradingView Lightweight Charts™ (Apache 2.0) · 코인 메모는 이 브라우저에만 저장됩니다.
+          </p>
+        </footer>
+      </article>
+    </section>
+  </main>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -186,11 +313,13 @@
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <!-- assets/*.js·css는 firebase.json에서 7일 캐시됩니다. 파일을 고치면 ?v= 값을 올려
      방문자의 브라우저가 새 파일을 받도록 하세요. (index.html은 no-cache) -->
-<script src="assets/js/config.js?v=20261128-3"></script>
-<script src="assets/js/utils.js?v=20261128-3"></script>
-<script src="assets/js/store.js?v=20261128-3"></script>
-<script src="assets/js/data.js?v=20261128-3"></script>
-<script src="assets/js/charts.js?v=20261128-3"></script>
-<script src="assets/js/app.js?v=20261128-3"></script>
+<script src="assets/js/config.js?v=20261129-1"></script>
+<script src="assets/js/utils.js?v=20261129-1"></script>
+<script src="assets/js/store.js?v=20261129-1"></script>
+<script src="assets/js/data.js?v=20261129-1"></script>
+<script src="assets/js/coins.js?v=20261129-1"></script>
+<script src="assets/js/charts.js?v=20261129-1"></script>
+<script src="assets/js/app.js?v=20261129-1"></script>
+<script src="assets/js/coinview.js?v=20261129-1"></script>
 </body>
 </html>

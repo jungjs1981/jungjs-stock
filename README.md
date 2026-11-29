@@ -1,17 +1,20 @@
-# 📈 주식 분석 대시보드 (국내 · 미국)
+# 📈 주식·코인 분석 대시보드 (국내 · 미국 · 빗썸)
 
-코스피·코스닥과 미국 주식을 한 화면에서 보는 개인용 분석 웹앱입니다.
+코스피·코스닥, 미국 주식, 그리고 **빗썸 원화(KRW) 마켓 코인**을 한 화면에서 보는 개인용 분석 웹앱입니다.
 **서버 없이 정적 파일만으로 동작**하며, Firebase Hosting **무료 Spark 플랜**에 그대로 올릴 수 있습니다.
 
+- 상단 탭으로 **주식** / **코인(빗썸)** 전환 (마지막으로 보던 탭·코인을 기억)
 - 관심종목 추가/삭제 (localStorage 저장, Firestore로 확장 가능한 구조) — 첫 방문 시 기본 20종목(기본 5 + 양자 관련주 15), 기존 저장 목록에는 양자 15종목을 1회만 병합
 - 한글 검색: 종목명·티커는 물론 `양자`·`아이온큐`·`리게티`·`디웨이브` 같은 키워드·별칭으로도 검색 (`config.js`의 `searchKeywords`·`searchAliases`)
 - 캔들 차트 + 이동평균선(5·20·60) 토글, 일봉/주봉, 기간(3개월~2년)
 - 거래량, RSI(14)
 - 참고용 매수·매도 신호: 5·20 골든/데드크로스와 RSI(14) 반등·이탈 지점을 차트에 ▲매수 / ▼매도 마커로 표시(툴바 `신호` 토글, 기본 ON)하고, 종목 헤더에 종합 신호 배지(매수 우위/중립/매도 주의)와 관심종목 미니 상태 점 표시
 - 밸류에이션: 현재가·등락률·시가총액·PER·PBR·EPS·BPS·52주 최고/최저·배당수익률
+- **코인 탭**: 빗썸 원화 마켓 전체(400여 종목) 검색, 거래대금 상위 50개 목록(거래대금·상승·하락 정렬), 24시간 거래대금/거래량, 52주 최고·최저, RSI, 이동평균선, **변동성 돌파 기준가(K=0.5)**, 같은 차트·신호 체계, 코인별 메모
+- 실시간 새로고침(R): 주식은 프록시 경유 Yahoo, 코인은 빗썸 공개 API를 브라우저에서 직접 조회 (코인 탭은 30초 자동 갱신 토글)
 - 종목별 개인 분석 메모(자동 저장)
 - 다크/라이트 테마, 모바일·PC 반응형
-- GitHub Actions가 하루 두 번 시세를 갱신해 `public/data/`에 커밋 → 사이트는 항상 최근 데이터
+- GitHub Actions가 하루 두 번 시세(주식+코인)를 갱신해 `public/data/`에 커밋 → 사이트는 항상 최근 데이터
 - `assets/js/*.js`·`assets/css/*.css`는 7일 캐시되므로, 수정 후 배포할 때 `public/index.html`의 `?v=` 값을 올려 캐시를 깨야 합니다 (index.html은 no-cache)
 
 ---
@@ -21,29 +24,39 @@
 ```
 stock-site/
 ├── public/                       # ← Firebase Hosting 배포 루트 (이 폴더만 올라갑니다)
-│   ├── index.html                # 앱 본체 (한 페이지)
+│   ├── index.html                # 앱 본체 (한 페이지, 주식/코인 탭)
 │   ├── 404.html
 │   ├── assets/
-│   │   ├── css/styles.css        # 디자인(테마 변수·반응형)
-│   │   ├── js/config.js          # ★ 배포 환경 설정(프록시·Firestore)
-│   │   ├── js/utils.js           # 서식·지표 계산(MA, RSI, 주봉 집계, 스파크라인)
+│   │   ├── css/styles.css        # 디자인(테마 변수·반응형·탭·코인 목록)
+│   │   ├── js/config.js          # ★ 배포 환경 설정(프록시·코인 설정·Firestore)
+│   │   ├── js/utils.js           # 서식·지표 계산(MA, RSI, 주봉 집계, 변동성 돌파, 스파크라인)
 │   │   ├── js/store.js           # 관심종목·메모 저장소(localStorage ↔ Firestore 어댑터)
-│   │   ├── js/data.js            # 데이터 로딩(번들 → 종목파일 → 실시간 프록시)
-│   │   ├── js/charts.js          # Lightweight Charts 래퍼(3패널 시간축 동기화)
-│   │   ├── js/app.js             # 화면 조립·이벤트
+│   │   ├── js/data.js            # 주식 데이터 로딩(번들 → 종목파일 → 실시간 프록시)
+│   │   ├── js/coins.js           # 빗썸 코인 데이터(목록·상세·실시간 조회·검색)
+│   │   ├── js/charts.js          # Lightweight Charts 래퍼(주식/코인 각 3패널)
+│   │   ├── js/app.js             # 주식 탭 화면 조립·탭 전환·이벤트
+│   │   ├── js/coinview.js        # 코인 탭 화면(목록·지표·차트·메모·자동 갱신)
 │   │   └── favicon.svg
 │   └── data/
 │       ├── stocks.json           # 기본 관심종목 8종목 (첫 화면 즉시 표시)
 │       ├── index.json            # 전체 99종목 요약 (검색·관심종목 이름/가격)
-│       ├── catalog.json          # 검색 자동완성용 종목 사전(한글명 포함)
-│       └── s/
-│           └── AAPL.json …       # 종목별 상세(일봉 2년) — 선택할 때만 내려받음
+│       ├── catalog.json          # 검색 자동완성용 종목 사전(불러명 포함)
+│       ├── coins.json            # 빗썸 원화 마켓 전체 시세 요약(거래대금 순위)
+│       ├── s/
+│       │   └── AAPL.json …       # 종목별 상세(일봉 2년) — 선택할 때만 내려받음
+│       └── c/
+│           └── BTC.json …        # 코인별 상세(일봉 최대 760일, 거래대금 상위 50개)
 ├── scripts/
-│   ├── fetch_stocks.py           # 시세 수집(파이썬 표준 라이브러리만 사용)
-│   └── symbols.json              # ★ 갱신할 종목 목록(defaults / universe)
+│   ├── fetch_stocks.py           # 주식 시세 수집(파이썬 표준 라이브러리만 사용)
+│   ├── fetch_coins.py            # 빗썸 코인 시세·일봉 수집(표준 라이브러리만)
+│   ├── symbols.json              # ★ 갱신할 종목 목록(defaults / universe)
+│   └── appsscript-cors-proxy.gs  # 주식 실시간용 개인 CORS 프록시(Apps Script)
 ├── .github/workflows/
-│   ├── update-stocks.yml         # 평일 2회 데이터 갱신 + 커밋
-│   └── deploy-hosting.yml        # (선택) 수동 배포 워크플로
+│   └── update-stocks.yml         # 평일 2회 주식+코인 데이터 갱신 + Firebase 배포
+├── tests/
+│   ├── ui_smoke_test.py          # 주식 탭 스모크 테스트
+│   ├── coin_smoke_test.py        # 코인 탭 스모크 테스트
+│   └── ui-test.workflow.yml      # PR용 CI 정의(.github/workflows/ 로 옮기면 자동 실행)
 ├── firebase.json                 # Hosting 설정(캐시 헤더 포함)
 ├── firestore.rules               # (선택) Firestore 보안 규칙
 ├── .firebaserc                   # ★ Firebase 프로젝트 ID
@@ -107,10 +120,12 @@ Spark 플랜 무료 한도(2024년 기준): 저장 용량 10GB, 전송 360MB/일
 ### 4-1. 갱신 워크플로
 
 `.github/workflows/update-stocks.yml`이 **평일 16:10 / 07:10(KST)** 에 실행되어
-`public/data`를 갱신하고 커밋합니다.
+`scripts/fetch_stocks.py`(주식 → 이어서 빗썸 코인)로 `public/data`를 갱신하고
+커밋한 뒤 Firebase Hosting에 배포합니다.
 
 - 저장소 **Settings → Actions → General → Workflow permissions** 를 *Read and write permissions* 로 바꿔야 커밋이 됩니다.
-- 수동 실행: Actions 탭 → *주식 데이터 갱신* → **Run workflow**
+- 수동 실행: Actions 탭 → *시세 갱신 + Firebase Hosting 자동 배포* → **Run workflow**
+  (코드만 바꾸었을 때도 이 실행이 배포까지 합니다)
 
 ### 4-2. 종목 추가/삭제
 
@@ -127,6 +142,21 @@ Spark 플랜 무료 한도(2024년 기준): 저장 용량 10GB, 전송 360MB/일
 - 미국: `AAPL`, `NVDA`, `BRK-B`
 - 수동 갱신: `python3 scripts/fetch_stocks.py --only 005380.KS`
 
+### 4-3. 코인 데이터 (빗썸)
+
+코인은 빗썸 원화 마켓 **전체**를 다루지만, 저장소 크기를 아끼기 위해 **일봉 상세는 거래대금 상위 50개**만
+`public/data/c/`에 저장합니다. 나머지 코인은 선택할 때 브라우저가 빗썸 API에서 바로 받아옵니다.
+
+```bash
+python3 scripts/fetch_coins.py                # 원화 전체 시세 + 상위 50개 일봉(최대 760일)
+python3 scripts/fetch_coins.py --top 30       # 상위 30개만 일봉 저장
+python3 scripts/fetch_coins.py --only KRW-BTC KRW-ETH
+```
+
+- `public/data/coins.json` — 원화 마켓 전체 시세 요약(약 200KB, 거래대금 순위 포함)
+- `public/data/c/{SYMBOL}.json` — 코인별 상세 일봉(파일당 약 40KB)
+- 상위 개수·자동 갱신 주기·K값은 `config.js`의 `coinTopCount`·`coinAutoRefreshMs`·`coinVolatilityK`에서 바꿉니다.
+
 ---
 
 ## 5. 실시간 시세(선택) — 프록시 설정
@@ -134,6 +164,9 @@ Spark 플랜 무료 한도(2024년 기준): 저장 용량 10GB, 전송 360MB/일
 브라우저에서 Yahoo Finance를 직접 부르면 CORS로 막힙니다.
 `public/assets/js/config.js`의 `proxyUrls`에 프록시를 넣으면 **실시간 새로고침(R)** 과
 사전에 없는 종목 조회가 가능해집니다. 목록은 **병렬로 동시에** 시도되고, 6초 안에 성공한 응답을 씁니다.
+
+> 코인 탭은 프록시가 필요 없습니다. 빗썸 공개 API(`api.bithumb.com`)가
+> `access-control-allow-origin: *`을 보내 브라우저에서 직접 조회합니다.
 
 무료 Cloudflare Worker 예시(권장):
 
@@ -207,6 +240,7 @@ proxyUrls: ['https://내-워커.workers.dev/?url={url}', ...],
 - **시세·일봉**: Yahoo Finance Chart API (지연 시세)
 - **국내 밸류에이션(PER·PBR·배당수익률·시가총액)**: 네이버 증권 모바일 API
 - **미국 밸류에이션**: Yahoo Finance quoteSummary
+- **코인 시세·일봉·52주 최고·저가**: 빗썸 공개 API (`market/all`, `ticker`, `candles/days`)
 - 차트: [TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/) (Apache 2.0)
 
 알아 두실 점:
@@ -214,7 +248,9 @@ proxyUrls: ['https://내-워커.workers.dev/?url={url}', ...],
 - 무료 API는 예고 없이 형식이 바뀌거나 호출이 제한될 수 있습니다. 실패하면 기존 데이터가 그대로 유지됩니다.
 - 국내 종목의 PER/PBR은 네이버 증권 기준(최근 결산·추정)이며, 미국 종목은 Yahoo 기준이라
   회사 간 비교 시 기준 시점이 조금 다를 수 있습니다.
-- 표시 시세는 지연될 수 있습니다. 실제 주문 전 증권사 공식 시세를 확인하세요.
+- 코인은 24시간 거래되므로 차트 마지막 봉은 오늘 진행 중인 봉일 수 있고, 원화 시세는 해외 거래소 시세와
+  다를 수 있습니다. 거래대금 순위는 빗썸 원화 마켓 기준입니다.
+- 표시 시세는 지연될 수 있습니다. 실제 주문 전 증권사·거래소 공식 시세를 확인하세요.
 
 ---
 
@@ -233,14 +269,22 @@ proxyUrls: ['https://내-워커.workers.dev/?url={url}', ...],
 
 ## 9. 개발 팁 / 테스트
 
-`tests/ui_smoke_test.py`는 실제 Chromium으로 46개 항목(첫 화면, 차트 3패널 정렬, 기간·봉·MA 토글,
+`tests/ui_smoke_test.py`는 주식 탭 63개 항목(첫 화면, 차트 3패널 정렬, 기간·봉·MA 토글,
 신호 배지·미니 점·차트 마커·신호 토글·신호 계산 로직, 테마, 검색·추가, 없는 종목 안내, 메모 유지,
-삭제/실행취소, 백업, 모바일 레이아웃, 콘솔 오류)을 자동 확인합니다. (선택 사항 — playwright 필요)
+삭제/실행취소, 백업, 모바일 레이아웃, 콘솔 오류)을,
+`tests/coin_smoke_test.py`는 코인 탭 44개 항목(탭 전환, 거래대금 순 목록, 코인 지표·변동성 돌파·RSI,
+코인 차트 3패널·신호, 기간·봉·신호 토글, 코인 검색, 상위 50 밖 코인 조회, 새로고침·자동 갱신,
+코인 메모·탭 유지, 모바일, 콘솔 오류)을 실제 Chromium으로 확인합니다. (선택 사항 — playwright 필요)
 
 ```bash
 pip install playwright && python -m playwright install chromium
 python tests/ui_smoke_test.py      # 스크린샷: tests/screenshots/
+python tests/coin_smoke_test.py
 ```
+
+PR을 올리면 GitHub Actions가 두 테스트를 자동으로 돌리려면 `tests/ui-test.workflow.yml`을
+`.github/workflows/ui-test.yml` 로 옮기세요. (Pickle의 GitHub 연결에는 workflow 파일 쓰기 권한이 없어
+이번에는 `tests/` 에 두었습니다. GitHub 웹에서 직접 추가해도 됩니다.)
 
 데이터만 다시 받고 싶을 때: `python3 scripts/fetch_stocks.py --only 005930.KS AAPL`
 

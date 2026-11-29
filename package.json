@@ -1,13 +1,14 @@
 {
   "name": "stock-dashboard",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "국내·미국 주식 분석 대시보드 — 정적 HTML/CSS/JS, Firebase Hosting 배포용",
+  "description": "국내·미국 주식 + 빗썸 코인 분석 대시보드 — 정적 HTML/CSS/JS, Firebase Hosting 배포용",
   "scripts": {
     "dev": "python3 -m http.server 8080 --directory public",
     "data": "python3 scripts/fetch_stocks.py",
+    "coins": "python3 scripts/fetch_coins.py",
     "deploy": "firebase deploy --only hosting"
   },
-  "keywords": ["stock", "dashboard", "korea", "us", "firebase-hosting"],
+  "keywords": ["stock", "dashboard", "korea", "us", "coin", "bithumb", "firebase-hosting"],
   "license": "MIT"
 }

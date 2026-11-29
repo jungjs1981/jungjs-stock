@@ -33,8 +33,7 @@
    ========================================================================== */
 window.APP_CONFIG = {
   /** 데이터 파일 경로 (GitHub Actions가 주기적으로 갱신) */
-  dataUrl: 'data/stocks.json',
-  /** 전체 종목 요약 목록 (검색·관심종목 표시용, 차트 제외) */
+  dataUrl: 'data/stocks.json',  /** 전체 종목 요약 목록 (검색·관심종목 표시용, 차트 제외) */
   indexUrl: 'data/index.json',
   /** 종목별 상세 파일이 있는 폴더 (data/s/SYMBOL.json) */
   symbolDir: 'data/s/',
@@ -119,6 +118,29 @@ window.APP_CONFIG = {
 
   /** 메모 자동 저장 지연(ms) */
   memoDebounceMs: 600,
+
+  /* ------------------------------------------------------------------------
+     코인 탭 — 빗썸(Bithumb) 원화 마켓
+     빗썸 공개 API는 CORS(access-control-allow-origin: *)를 허용하므로
+     브라우저에서 직접 부를 수 있습니다. 정적 스냅샷은 GitHub Actions가
+     scripts/fetch_coins.py 로 만들어 두고, 새로고침은 빗썸 API를 직접 조회합니다.
+     ------------------------------------------------------------------------ */
+  /** 거래대금 상위 코인 + 전체 원화 마켓 목록 (data/coins.json) */
+  coinDataUrl: 'data/coins.json',
+  /** 종목별 상세(일봉) 파일 폴더 (data/c/BTC.json) */
+  coinDetailDir: 'data/c/',
+  /** 빗썸 공개 API 베이스 */
+  coinApi: 'https://api.bithumb.com/v1',
+  /** 목록에 보여줄 거래대금 상위 코인 수 */
+  coinTopCount: 50,
+  /** 코인 탭 자동 갱신 주기(ms) */
+  coinAutoRefreshMs: 30000,
+  /** 변동성 돌파 기준가 계수 K (래리 윌리엄스) */
+  coinVolatilityK: 0.5,
+  /** 처음 코인 탭을 열 때 선택할 코인 */
+  coinDefaultMarket: 'KRW-BTC',
+  /** 실시간 일봉을 받아올 최대 일수 (빗썸 일봉은 200개씩 이어 받는다) */
+  coinLiveDays: 760,
 
   /* ------------------------------------------------------------------------
      Firestore 연동 (선택)

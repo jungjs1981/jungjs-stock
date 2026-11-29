@@ -16,6 +16,7 @@
 
   function marketLabel(stock) {
     if (!stock) return '—';
+    if (stock.market === 'COIN') return '빗썸';
     const ex = String(stock.exchange || '').toUpperCase();
     if (stock.market === 'KR' || isKR(stock.symbol)) {
       if (ex.includes('KOSDAQ') || /\.KQ$/i.test(stock.symbol)) return '코스닥';
@@ -44,12 +45,83 @@
     return '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
-  /** 축/카드용 짧은 가격(단위 없이) */
-  function fmtPriceShort(v, currency) {
+  /** 축/카드용 짧은 가격(단위 없이). digits를 주면 그 자릿수까지(뒤 0은 생략) 표시한다. */
+  function fmtPriceShort(v, currency, digits) {
     if (v === null || v === undefined || Number.isNaN(v)) return '—';
+    if (digits !== null && digits !== undefined) {
+      return Number(v).toLocaleString('ko-KR', { minimumFractionDigits: 0, maximumFractionDigits: Math.max(0, digits) });
+    }
     if (currency === 'KRW') return Math.round(v).toLocaleString('ko-KR');
     const d = Math.abs(v) >= 10 ? 2 : 3;
     return Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  /** 코인 가격의 표시 소수 자릿수 (1원 미만은 4~6자리) */
+  function coinDigits(v) {
+    const a = Math.abs(Number(v) || 0);
+    if (a >= 1000) return 0;
+    if (a >= 100) return 1;
+    if (a >= 10) return 2;
+    if (a >= 1) return 3;
+    if (a >= 0.1) return 4;
+    if (a >= 0.01) return 5;
+    return 6;
+  }
+
+  /** 코인 현재가 — 원화, 소수 자릿수 자동 */
+  function fmtCoinPrice(v) {
+    if (v === null || v === undefined || Number.isNaN(v)) return '—';
+    const d = coinDigits(v);
+    return Number(v).toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d }) + '원';
+  }
+
+  /** 24시간 거래대금(원화) — 조/억 */
+  function fmtTradeValue(v) {
+    if (v === null || v === undefined || Number.isNaN(v) || v === 0) return '—';
+    const a = Math.abs(v);
+    if (a >= 1e12) return fmtNum(v / 1e12, 2) + '조';
+    if (a >= 1e11) return fmtNum(v / 1e8, 0) + '억';
+    if (a >= 1e8) return fmtNum(v / 1e8, 1) + '억';
+    if (a >= 1e4) return fmtNum(v / 1e4, 0) + '만';
+    return fmtNum(v, 0) + '원';
+  }
+
+  /** 코인 수량 — 억/만/개 */
+  function fmtCoinQty(v) {
+    if (v === null || v === undefined || Number.isNaN(v) || v === 0) return '—';
+    const a = Math.abs(v);
+    if (a >= 1e8) return fmtNum(v / 1e8, a >= 1e9 ? 0 : 1) + '억';
+    if (a >= 1e4) return fmtNum(v / 1e4, a >= 1e6 ? 0 : 1) + '만';
+    if (a >= 1000) return fmtNum(v, 0);
+    if (a >= 1) return fmtNum(v, 2);
+    return fmtNum(v, 4);
+  }
+
+  /**
+   * 변동성 돌파 매수 기준가 (래리 윌리엄스) — 오늘 시가 + (전일 고가 − 전일 저가) × K
+   * @returns {{target:number, base:number, prevRange:number, k:number, price:number, broken:boolean, date:string, gapPercent:number}|null}
+   */
+  function volatilityTarget(candles, k) {
+    const bars = (candles || []).filter((c) => c && Number.isFinite(Number(c.c)));
+    if (bars.length < 2) return null;
+    const today = bars[bars.length - 1];
+    const prev = bars[bars.length - 2];
+    const kk = k === null || k === undefined ? 0.5 : k;
+    const prevRange = Number(prev.h) - Number(prev.l);
+    const base = Number(today.o);
+    if (!(prevRange > 0) || !Number.isFinite(base)) return null;
+    const target = base + prevRange * kk;
+    const price = Number(today.c);
+    return {
+      target,
+      base,
+      prevRange,
+      k: kk,
+      price,
+      broken: price >= target,
+      gapPercent: target ? ((price - target) / target) * 100 : null,
+      date: today.t,
+    };
   }
 
   /** 시가총액: KRW → 조/억, USD → T/B/M */
@@ -439,6 +511,7 @@
   global.U = {
     isKR, currencyOf, marketLabel,
     fmtNum, fmtPrice, fmtPriceShort, fmtMarketCap, fmtVolume, fmtVolumeAxis, fmtPercent, fmtChange, fmtRatio, dirClass,
+    coinDigits, fmtCoinPrice, fmtTradeValue, fmtCoinQty, volatilityTarget,
     parseDate, isoDate, fmtDateTime, fmtRelative,
     sma, rsi, toWeekly,
     computeSignals, signalState, maLayout, rsiZone, SIGNAL_MIN_GAP, SIGNAL_COLORS,

@@ -15,6 +15,7 @@
     ma: { 5: true, 20: true, 60: true },
     signals: true,
     theme: 'dark',
+    tab: 'stock',
     searchResults: [],
     searchIndex: -1,
     loadingSymbol: null,
@@ -34,6 +35,15 @@
 
     Store.init();
     initWatchlist();
+
+    // 코인 탭 (빗썸) — 화면 조립은 coinview.js, 데이터는 coins.js
+    if (global.CoinView) {
+      global.CoinView.init({
+        toast: (m, o) => toast(m, o),
+        chip: setChip,
+      });
+    }
+    const initialTab = Store.setting('tab', 'stock') === 'coin' ? 'coin' : 'stock';
 
     // (선택) Firestore 동기화 — config.js의 firebase.enabled=true 일 때만 동작
     if (CFG.firebase && CFG.firebase.enabled) {
@@ -62,6 +72,7 @@
       await Data.loadBundled();
     } catch (e) {
       showFatal('데이터를 불러오지 못했습니다', 'public/data/stocks.json 을 읽을 수 없습니다. 로컬에서 열었다면 간단한 웹 서버로 실행해 주세요.<br /><code>python3 -m http.server 8080 --directory public</code>');
+      if (initialTab === 'coin') setTab('coin');
       return;
     }
     // 나머지 종목 요약(검색·관심종목용)은 화면을 막지 않고 이어서 읽는다
@@ -76,6 +87,7 @@
     else showEmpty();
 
     if (CFG.autoRefreshOnLoad) refreshSelected({ silent: true });
+    setTab(initialTab);
   }
 
   /* ─────────────────────── 관심종목 초기값 ─────────────────────── */
@@ -115,7 +127,7 @@
     [
       'searchInput', 'searchResults', 'searchWrap', 'dataChip', 'dataChipText', 'dataDot', 'refreshBtn', 'themeBtn',
       'watchlist', 'watchCount', 'watchEmpty', 'addBtn', 'exportBtn', 'importBtn', 'importFile',
-      'emptyState', 'stockView', 'mainPanel',
+      'emptyState', 'stockView', 'mainPanel', 'stockLayout', 'coinLayout', 'tabNav',
       'stockName', 'stockTicker', 'stockMarket', 'stockSource', 'stockPrice', 'stockChange', 'stockSub',
       'metrics', 'rangeSeg', 'intervalSeg', 'maSeg', 'signalSeg', 'signalToggle', 'signalBadge',
       'priceChart', 'volumeChart', 'rsiChart', 'chartStack', 'chartNotice',
@@ -152,6 +164,23 @@
     els.exportBtn.addEventListener('click', exportBackup);
     els.importBtn.addEventListener('click', () => els.importFile.click());
     els.importFile.addEventListener('change', importBackup);
+
+    if (els.tabNav) {
+      els.tabNav.addEventListener('click', (e) => {
+        const b = e.target.closest('.tab');
+        if (b) setTab(b.dataset.tab);
+      });
+      els.tabNav.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        const tabs = Array.prototype.slice.call(els.tabNav.querySelectorAll('.tab'));
+        const i = tabs.indexOf(document.activeElement);
+        if (i < 0) return;
+        e.preventDefault();
+        const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+        setTab(next.dataset.tab);
+        next.focus();
+      });
+    }
 
     els.watchlist.addEventListener('click', onWatchClick);
     els.watchlist.addEventListener('keydown', (e) => {
@@ -218,11 +247,48 @@
     document.addEventListener('keydown', (e) => {
       const tag = (e.target.tagName || '').toLowerCase();
       const typing = tag === 'input' || tag === 'textarea' || e.target.isContentEditable;
-      if (e.key === '/' && !typing) { e.preventDefault(); focusSearch(true); }
+      if (e.key === '/' && !typing) {
+        e.preventDefault();
+        if (state.tab === 'coin') focusCoinSearch();
+        else focusSearch(true);
+      }
       else if ((e.key === 'r' || e.key === 'R') && !typing && !e.metaKey && !e.ctrlKey) refreshSelected({});
       else if ((e.key === 't' || e.key === 'T') && !typing && !e.metaKey && !e.ctrlKey) toggleTheme();
       else if (e.key === 'Escape') { hideSearch(); els.searchInput.blur(); }
     });
+  }
+
+  /* ─────────────────────────── 탭(주식 / 코인) ─────────────────────────── */
+  /**
+   * 탭 전환 — 주식 레이아웃과 코인 레이아웃을 번갈아 보여준다.
+   * 코인 탭은 처음 열 때 목록(coins.json)을 읽고, 마지막에 보던 코인을 기억한다.
+   */
+  function setTab(tab) {
+    const t = tab === 'coin' ? 'coin' : 'stock';
+    state.tab = t;
+    Store.setSetting('tab', t);
+    document.body.setAttribute('data-tab', t);
+    if (els.stockLayout) els.stockLayout.hidden = t !== 'stock';
+    if (els.coinLayout) els.coinLayout.hidden = t !== 'coin';
+    if (els.tabNav) {
+      els.tabNav.querySelectorAll('.tab').forEach((b) => {
+        const on = b.dataset.tab === t;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', String(on));
+        b.tabIndex = on ? 0 : -1;
+      });
+    }
+
+    if (t === 'coin') {
+      hideSearch();
+      if (global.CoinView) global.CoinView.show();
+    } else {
+      if (global.CoinView) global.CoinView.hide();
+      updateChip();
+      if (state.selected) renderChart();
+    }
+    // 숨겨졌던 차트 컨테이너의 크기가 바뀌므로 한 번 정렬한다
+    setTimeout(() => { if (global.Charts) global.Charts.resize(); }, 80);
   }
 
   function syncToolbar() {
@@ -352,6 +418,13 @@
     els.searchInput.focus();
     els.searchInput.select();
     if (showList) showPopular();
+  }
+
+  function focusCoinSearch() {
+    const input = document.getElementById('coinSearchInput');
+    if (!input) return;
+    input.focus();
+    input.select();
   }
 
   function onSearchInput() {
@@ -742,6 +815,17 @@
   /* ─────────────────────────── 새로고침 ─────────────────────────── */
   async function refreshSelected(opts) {
     const o = opts || {};
+    // 코인 탭에서는 빗썸 공개 API로 시세·일봉을 다시 받는다.
+    if (state.tab === 'coin') {
+      if (!global.CoinView) return;
+      els.refreshBtn.classList.add('spin');
+      try {
+        await global.CoinView.refresh(o);
+      } finally {
+        els.refreshBtn.classList.remove('spin');
+      }
+      return;
+    }
     const symbol = state.selected;
     if (!symbol) return;
     els.refreshBtn.classList.add('spin');
@@ -766,34 +850,44 @@
   }
 
   function updateChip(fatal) {
-    const chip = els.dataChip;
-    const text = els.dataChipText;
-    chip.classList.remove('is-live', 'is-bundled', 'is-stale', 'is-error');
-
     if (fatal) {
-      chip.classList.add('is-error');
-      text.textContent = '데이터 없음';
+      setChip({ mode: 'error', text: '데이터 없음' });
       return;
     }
     const gen = Data.generatedAt;
     if (!gen) {
-      chip.classList.add('is-error');
-      text.textContent = '데이터 없음';
+      setChip({ mode: 'error', text: '데이터 없음' });
       return;
     }
     const ageDays = (Date.now() - new Date(gen).getTime()) / 86400000;
     const stale = ageDays > (CFG.staleDays || 4);
 
     if (state.lastLive && Date.now() - state.lastLive < 10 * 60 * 1000) {
-      chip.classList.add('is-live');
       const t = new Date(state.lastLive).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
-      text.textContent = `실시간 · ${t}`;
-      chip.title = `실시간 시세를 받아 표시 중입니다 (${t} 기준).`;
+      setChip({
+        mode: 'live',
+        text: `실시간 · ${t}`,
+        title: `실시간 시세를 받아 표시 중입니다 (${t} 기준).`,
+      });
       return;
     }
-    chip.classList.add(stale ? 'is-stale' : 'is-bundled');
-    text.textContent = `${stale ? '오래된 데이터' : '내장 데이터'} · ${U.fmtRelative(gen)}`;
-    chip.title = `출처: ${Data.source || 'Yahoo Finance'}\n갱신: ${U.fmtDateTime(gen)} (KST)${stale ? '\n데이터가 오래되었습니다. GitHub Actions 워크플로를 확인하세요.' : ''}`;
+    setChip({
+      mode: stale ? 'stale' : 'bundled',
+      text: `${stale ? '오래된 데이터' : '내장 데이터'} · ${U.fmtRelative(gen)}`,
+      title: `출처: ${Data.source || 'Yahoo Finance'}\n갱신: ${U.fmtDateTime(gen)} (KST)${stale ? '\n데이터가 오래되었습니다. GitHub Actions 워크플로를 확인하세요.' : ''}`,
+    });
+  }
+
+  /** 상단 데이터 칩 — 모드(live·bundled·stale·error)와 문구를 밖에서도 바꿀 수 있다(코인 탭) */
+  function setChip(o) {
+    const chip = els.dataChip;
+    const text = els.dataChipText;
+    if (!chip || !text) return;
+    chip.classList.remove('is-live', 'is-bundled', 'is-stale', 'is-error');
+    const modes = { live: 'is-live', bundled: 'is-bundled', stale: 'is-stale', error: 'is-error' };
+    if (o && modes[o.mode]) chip.classList.add(modes[o.mode]);
+    text.textContent = (o && o.text) || '—';
+    chip.title = (o && o.title) || '';
   }
 
   /* ─────────────────────────── 백업 ─────────────────────────── */

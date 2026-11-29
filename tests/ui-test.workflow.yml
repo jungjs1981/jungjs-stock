@@ -1,0 +1,50 @@
+# 이 파일은 .github/workflows/ui-test.yml 로 옮기면 PR마다 화면 테스트가 자동 실행됩니다.
+# (Pickle의 GitHub 연결에는 workflow 파일을 쓸 권한이 없어 tests/ 에 보관했습니다.
+#  GitHub 웹에서 직접 .github/workflows/ui-test.yml 로 추가하거나, 연결에 workflows 권한을 주면 됩니다.)
+name: UI 스모크 테스트 (Playwright)
+
+# 주식 탭·코인 탭 화면을 실제 Chromium으로 확인합니다.
+# PR을 올리면 자동 실행되고, Actions 탭에서 수동 실행도 할 수 있습니다.
+
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: 파이썬 설정
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Playwright 설치
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: 주식 탭 스모크 테스트
+        run: python tests/ui_smoke_test.py
+
+      - name: 코인 탭 스모크 테스트
+        run: python tests/coin_smoke_test.py
+
+      - name: 스크린샷 업로드
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: tests/screenshots
+          retention-days: 7

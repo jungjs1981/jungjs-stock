@@ -11,13 +11,18 @@
   public/data/index.json         전체 종목 요약 목록 (검색·관심종목 이름/가격 표시용)
   public/data/s/{SYMBOL}.json    종목별 상세(일봉 포함) — 선택할 때만 내려받음
 
+주식 수집이 끝나면 scripts/fetch_coins.py 를 이어서 실행해 빗썸 코인 스냅샷도 갱신한다.
+(데이터 갱신 워크플로가 이 스크립트 하나만 호출해도 주식+코인이 함께 갱신되도록)
+코인 수집을 건너뛰려면 --no-coins 를 준다.
+
 GitHub Actions(.github/workflows/update-stocks.yml)에서 주기적으로 실행되어
 정적 사이트가 항상 '최근 데이터'를 들고 있도록 한다.
 
 사용법:
-  python scripts/fetch_stocks.py                 # symbols.json 전체
-  python scripts/fetch_stocks.py --only AAPL     # 특정 종목만
+  python scripts/fetch_stocks.py                 # symbols.json 전체 (+ 코인)
+  python scripts/fetch_stocks.py --only AAPL     # 특정 종목만 (코인 수집 안 함)
   python scripts/fetch_stocks.py --defaults-only  # 기본 묶음만
+  python scripts/fetch_stocks.py --no-coins      # 주식만
 """
 
 from __future__ import annotations
@@ -29,6 +34,7 @@ import math
 import os
 import random
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -454,10 +460,23 @@ def summarize(stock: dict) -> dict:
     return {k: stock.get(k) for k in keys}
 
 
+def run_coin_collector(top: int = 50) -> None:
+    """빗썸 코인 스냅샷(fetch_coins.py)을 이어서 수집한다. 실패해도 주식 결과는 그대로 둔다."""
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fetch_coins.py")
+    if not os.path.exists(script):
+        return
+    print("\n· 빗썸 코인 데이터 수집 (scripts/fetch_coins.py)")
+    try:
+        subprocess.run([sys.executable, script, "--top", str(top)], check=False, timeout=900)
+    except Exception as e:  # noqa: BLE001
+        print(f"  · 코인 수집을 건너뜁니다: {e}", file=sys.stderr)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*", help="특정 심볼만 갱신")
     ap.add_argument("--defaults-only", action="store_true", help="기본 묶음(stocks.json)만 갱신")
+    ap.add_argument("--no-coins", action="store_true", help="빗썸 코인 수집을 건너뛴다")
     args = ap.parse_args()
 
     defaults, universe = load_symbols()
@@ -539,6 +558,10 @@ def main() -> int:
     )
     if failed:
         print("실패 목록:\n  " + "\n  ".join(failed), file=sys.stderr)
+
+    # 주식 저장이 끝나면 빗썸 코인 스냅샷도 갱신 (워크플로는 이 스크립트 하나만 호출한다)
+    if not args.only and not args.no_coins:
+        run_coin_collector(top=50)
     return 0
 
 

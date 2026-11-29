@@ -122,6 +122,32 @@ b { font-weight: 600; }
 .brand-text strong { font-size: 15px; letter-spacing: -0.02em; }
 .brand-text small { font-size: 10.5px; color: var(--muted); letter-spacing: 0.06em; }
 
+/* ── 시장 탭 (주식 / 코인) ──────────────────────────────── */
+.tabs {
+  display: inline-flex; gap: 2px; padding: 3px; flex: 0 0 auto;
+  background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 11px;
+}
+.tabs .tab {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 14px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted);
+  font-size: 13px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; cursor: pointer;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.tabs .tab:hover { color: var(--text); }
+.tabs .tab.is-active { background: var(--panel); color: var(--text); box-shadow: var(--shadow-sm); }
+.tabs .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tab-badge {
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.02em;
+  color: var(--accent); background: var(--accent-soft);
+  padding: 1px 5px; border-radius: 999px;
+}
+.tabs .tab.is-active .tab-badge { color: #fff; background: linear-gradient(135deg, #4c8dff 0%, #8b5cf6 100%); }
+
+/* 코인 탭에서는 상단 검색(주식용)을 숨기고 사이드바 검색을 쓴다 */
+body[data-tab="coin"] .topbar .search { display: none; }
+body[data-tab="coin"] .topbar-right { margin-left: auto; }
+
 .search { position: relative; flex: 1 1 auto; max-width: 520px; margin: 0 auto; }
 .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .search input {
@@ -284,6 +310,58 @@ html[data-theme="light"] #themeBtn .ico-sun { display: block; }
 .link-btn { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 4px; }
 .link-btn:hover { color: var(--accent); text-decoration: underline; }
 .sidebar-foot .sep { color: var(--border); }
+
+/* ── 코인 탭 (빗썸) ──────────────────────────────────────── */
+.coin-search { position: relative; padding: 0 10px 8px; }
+.coin-search .search-icon { position: absolute; left: 21px; top: 17px; color: var(--muted); pointer-events: none; }
+.coin-search input {
+  width: 100%; height: 34px; padding: 0 12px 0 32px;
+  border-radius: 9px; border: 1px solid var(--border);
+  background: var(--panel-2); color: var(--text); font-size: 12.5px; outline: none;
+  transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease);
+}
+.coin-search input::placeholder { color: var(--muted); }
+.coin-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--panel); }
+.coin-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.coin-search .search-results { top: calc(100% - 2px); left: 10px; right: 10px; }
+.coin-search .search-item { gap: 8px; }
+.coin-search .search-item .c-price { flex: 0 0 auto; text-align: right; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.coin-search .search-item .c-chg { flex: 0 0 auto; width: 54px; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+.coin-list { list-style: none; margin: 0; padding: 0 6px 8px; overflow-y: auto; flex: 1 1 auto; }
+.coin-list::-webkit-scrollbar { width: 8px; }
+.coin-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+.coin-item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  grid-template-areas: "rank name price" "rank val chg";
+  gap: 1px 8px; align-items: center;
+  padding: 7px 10px; border-radius: 10px; cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.14s var(--ease), border-color 0.14s var(--ease);
+}
+.coin-item + .coin-item { margin-top: 2px; }
+.coin-item:hover { background: var(--panel-hover); }
+.coin-item.is-active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.coin-item .c-rank { grid-area: rank; text-align: right; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.coin-item .c-name {
+  grid-area: name; font-weight: 600; font-size: 12.8px; letter-spacing: -0.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.coin-item .c-name small { margin-left: 5px; font-size: 10px; font-weight: 600; color: var(--muted); }
+.coin-item .c-price { grid-area: price; text-align: right; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.coin-item .c-chg { grid-area: chg; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.coin-item .c-val { grid-area: val; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.coin-sidebar .panel-head { gap: 8px; }
+.coin-sidebar .panel-head .seg button { padding: 0 7px; }
+.auto-btn.is-on { color: var(--accent); font-weight: 600; }
+.auto-btn.is-on::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px;
+  border-radius: 50%; background: var(--accent); vertical-align: 1px;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
 
 /* ── 상세 패널 ────────────────────────────────────────────── */
 .main-panel { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
@@ -496,10 +574,13 @@ html[data-theme="light"] .toast { background: #10151f; }
 @media (max-width: 860px) {
   .topbar { flex-wrap: wrap; gap: 10px; padding: 10px 14px; }
   .brand-text small { display: none; }
+  .tabs { order: 2; }
+  .tabs .tab { height: 28px; padding: 0 11px; font-size: 12.5px; }
   .search { order: 3; flex-basis: 100%; max-width: none; margin: 0; }
   .search-kbd { display: none; }
   .topbar-right { margin-left: auto; }
   #dataChipText { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+  .coin-list { max-height: 46vh; }
 
   .layout { grid-template-columns: minmax(0, 1fr); padding: 12px 14px 32px; gap: 12px; }
   .sidebar { position: static; max-height: none; border-radius: 14px; }

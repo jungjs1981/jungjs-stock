@@ -79,7 +79,7 @@ def main() -> int:
         # 1) 첫 화면
         page.goto(base, wait_until="networkidle")
         page.wait_for_timeout(2500)
-        check("페이지 로드", page.title().startswith("주식 분석"), page.title())
+        check("페이지 로드", "주식" in page.title() and "코인" in page.title(), page.title())
         check("관심종목 20종목 기본 표시", page.locator(".watch-item").count() == 20, str(page.locator(".watch-item").count()))
         symbols_now = page.evaluate("window.Store.watchlist.map((w) => w.symbol)")
         missing_defaults = [s for s in DEFAULT_WATCHLIST if s not in symbols_now]
@@ -106,7 +106,7 @@ def main() -> int:
         page.click('#rangeSeg button[data-range="2y"]')
         page.wait_for_timeout(900)
         check("주봉 전환", "주" in page.locator("#volumeNote").inner_text(), page.locator("#volumeNote").inner_text())
-        page.locator(".chart-card").screenshot(path=os.path.join(SHOTS, "02-weekly-2y.png"))
+        page.locator("#stockLayout .chart-card").screenshot(path=os.path.join(SHOTS, "02-weekly-2y.png"))
         page.click('#maSeg button[data-ma="5"]')
         page.wait_for_timeout(400)
         check("MA5 토글 해제", page.get_attribute('#maSeg button[data-ma="5"]', "aria-pressed") == "false")
@@ -141,8 +141,8 @@ def main() -> int:
         sig_on = page.evaluate("window.Charts._debug().signals")
         check("차트 신호 마커 표시", bool(sig_on) and sig_on["total"] > 0, json.dumps(sig_on, ensure_ascii=False))
         check("신호 토글 기본 ON", page.get_attribute("#signalToggle", "aria-pressed") == "true")
-        page.locator(".chart-card").screenshot(path=os.path.join(SHOTS, "05-signals.png"))
-        page.locator(".stock-head").screenshot(path=os.path.join(SHOTS, "06-signal-badge.png"))
+        page.locator("#stockLayout .chart-card").screenshot(path=os.path.join(SHOTS, "05-signals.png"))
+        page.locator("#stockLayout .stock-head").screenshot(path=os.path.join(SHOTS, "06-signal-badge.png"))
 
         page.click("#signalToggle")
         page.wait_for_timeout(500)
