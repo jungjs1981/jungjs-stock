@@ -88,49 +88,32 @@
   "FTNT",
   "OKTA",
   "CRWD",
-  "TECH"
+  "TECH",
+  "IONQ",
+  "CSCO",
+  "RBRK"
  ],
  "_auto": {
-  "updatedAt": "2026-12-03T23:37:50+09:00",
+  "updatedAt": "2026-12-04T08:51:00+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 71,
-  "addedCount": 7,
+  "kept": 78,
+  "addedCount": 3,
   "removedCount": 0,
   "added": [
    {
-    "symbol": "QNT",
-    "name": "Quantinuum Inc.",
-    "momentum20": 48.18
+    "symbol": "IONQ",
+    "name": "IonQ, Inc.",
+    "momentum20": 17.26
    },
    {
-    "symbol": "NET",
-    "name": "Cloudflare, Inc.",
-    "momentum20": 40.02
+    "symbol": "CSCO",
+    "name": "Cisco Systems, Inc.",
+    "momentum20": 5.26
    },
    {
-    "symbol": "LSCC",
-    "name": "Lattice Semiconductor Corporati",
-    "momentum20": 33.59
-   },
-   {
-    "symbol": "FTNT",
-    "name": "Fortinet, Inc.",
-    "momentum20": 27.65
-   },
-   {
-    "symbol": "OKTA",
-    "name": "Okta, Inc.",
-    "momentum20": 25.38
-   },
-   {
-    "symbol": "CRWD",
-    "name": "CrowdStrike Holdings, Inc.",
-    "momentum20": 12.6
-   },
-   {
-    "symbol": "TECH",
-    "name": "Bio-Techne Corp",
-    "momentum20": 0.45
+    "symbol": "RBRK",
+    "name": "Rubrik, Inc.",
+    "momentum20": -0.21
    }
   ],
   "removed": [],
