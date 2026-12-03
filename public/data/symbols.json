@@ -1,0 +1,359 @@
+{
+ "_comment": "자동 관리되는 종목 목록(마지막 수집 결과). defaults는 첫 화면 종목(public/data/stocks.json), universe는 검색·추가 시 즉시 열리는 전체 목록(public/data/s/*.json)입니다. 매 수집 때 상승 추세 주도주 편입·하락 추세 제외 규칙(scripts/curate.py)으로 다시 쓰이고, _auto 에 마지막 실행의 편입·제외 기록이 남습니다. 이 파일은 GitHub Actions가 public/data 와 함께 커밋합니다.",
+ "defaults": [
+  "005930.KS",
+  "000660.KS",
+  "247540.KQ",
+  "AAPL",
+  "TSLA",
+  "032830.KS",
+  "068270.KS",
+  "034730.KS"
+ ],
+ "universe": [
+  "005930.KS",
+  "000660.KS",
+  "373220.KS",
+  "005380.KS",
+  "000270.KS",
+  "068270.KS",
+  "051910.KS",
+  "006400.KS",
+  "012330.KS",
+  "028260.KS",
+  "055550.KS",
+  "032830.KS",
+  "034730.KS",
+  "259960.KS",
+  "352820.KS",
+  "011200.KS",
+  "003670.KS",
+  "009150.KS",
+  "018260.KS",
+  "247540.KQ",
+  "086520.KQ",
+  "196170.KQ",
+  "028300.KQ",
+  "058470.KQ",
+  "263750.KQ",
+  "293490.KQ",
+  "095340.KQ",
+  "240810.KQ",
+  "039030.KQ",
+  "046970.KQ",
+  "115500.KQ",
+  "356680.KQ",
+  "056360.KQ",
+  "203650.KQ",
+  "158430.KQ",
+  "062970.KQ",
+  "AAPL",
+  "GOOGL",
+  "AMZN",
+  "META",
+  "TSLA",
+  "INTC",
+  "V",
+  "MA",
+  "CVX",
+  "WMT",
+  "COST",
+  "DIS",
+  "BA",
+  "KO",
+  "PEP",
+  "PLTR",
+  "SCHD",
+  "069500.KS",
+  "ARQQ",
+  "IBM",
+  "180640.KS",
+  "298040.KS",
+  "010120.KS",
+  "001440.KS",
+  "064400.KS",
+  "278470.KS",
+  "030530.KQ",
+  "006800.KS",
+  "RKT",
+  "GTLB"
+ ],
+ "_auto": {
+  "updatedAt": "2026-12-03T22:52:38+09:00",
+  "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
+  "kept": 56,
+  "addedCount": 10,
+  "removedCount": 43,
+  "added": [
+   {
+    "symbol": "180640.KS",
+    "name": "한진칼",
+    "momentum20": 40.23
+   },
+   {
+    "symbol": "298040.KS",
+    "name": "효성중공업",
+    "momentum20": 34.23
+   },
+   {
+    "symbol": "010120.KS",
+    "name": "LS ELECTRIC",
+    "momentum20": 32.51
+   },
+   {
+    "symbol": "001440.KS",
+    "name": "대한전선",
+    "momentum20": 31.58
+   },
+   {
+    "symbol": "064400.KS",
+    "name": "LG씨엔에스",
+    "momentum20": 25.07
+   },
+   {
+    "symbol": "278470.KS",
+    "name": "에이피알",
+    "momentum20": 17.29
+   },
+   {
+    "symbol": "030530.KQ",
+    "name": "원익홀딩스",
+    "momentum20": 16.33
+   },
+   {
+    "symbol": "006800.KS",
+    "name": "미래에셋증권",
+    "momentum20": 14.55
+   },
+   {
+    "symbol": "RKT",
+    "name": "Rocket Companies, Inc.",
+    "momentum20": 12.82
+   },
+   {
+    "symbol": "GTLB",
+    "name": "GitLab Inc.",
+    "momentum20": 2.56
+   }
+  ],
+  "removed": [
+   {
+    "symbol": "207940.KS",
+    "name": "삼성바이오로직스",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 41.8 중립"
+   },
+   {
+    "symbol": "035420.KS",
+    "name": "NAVER",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 48.7 중립"
+   },
+   {
+    "symbol": "035720.KS",
+    "name": "카카오",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 53.1 중립"
+   },
+   {
+    "symbol": "005490.KS",
+    "name": "POSCO홀딩스",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 51.2 중립"
+   },
+   {
+    "symbol": "105560.KS",
+    "name": "KB금융",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 47.6 중립"
+   },
+   {
+    "symbol": "086790.KS",
+    "name": "하나금융지주",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 51.2 중립"
+   },
+   {
+    "symbol": "015760.KS",
+    "name": "한국전력",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 47.0 중립"
+   },
+   {
+    "symbol": "017670.KS",
+    "name": "SK텔레콤",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 44.8 중립"
+   },
+   {
+    "symbol": "096770.KS",
+    "name": "SK이노베이션",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 39.8 중립"
+   },
+   {
+    "symbol": "010130.KS",
+    "name": "고려아연",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 52.5 중립"
+   },
+   {
+    "symbol": "030200.KS",
+    "name": "KT",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 35.7 중립"
+   },
+   {
+    "symbol": "042700.KQ",
+    "name": "한미반도체",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 50.6 중립"
+   },
+   {
+    "symbol": "000990.KQ",
+    "name": "DB하이텍",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 45.3 중립"
+   },
+   {
+    "symbol": "123010.KQ",
+    "name": "MSDI",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 45.3 중립"
+   },
+   {
+    "symbol": "MSFT",
+    "name": "Microsoft Corporation",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 34.9 중립"
+   },
+   {
+    "symbol": "NVDA",
+    "name": "NVIDIA Corporation",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 39.7 중립"
+   },
+   {
+    "symbol": "AVGO",
+    "name": "Broadcom Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 53.3 중립"
+   },
+   {
+    "symbol": "AMD",
+    "name": "Advanced Micro Devices, Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 46.0 중립"
+   },
+   {
+    "symbol": "TSM",
+    "name": "Taiwan Semiconductor Manufacturing Company Limited",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 47.2 중립"
+   },
+   {
+    "symbol": "NFLX",
+    "name": "Netflix, Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 42.6 중립"
+   },
+   {
+    "symbol": "JPM",
+    "name": "JPMorgan Chase & Co.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 45.6 중립"
+   },
+   {
+    "symbol": "UNH",
+    "name": "UnitedHealth Group Incorporated",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 43.1 중립"
+   },
+   {
+    "symbol": "JNJ",
+    "name": "Johnson & Johnson",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 45.3 중립"
+   },
+   {
+    "symbol": "PFE",
+    "name": "Pfizer Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 48.8 중립"
+   },
+   {
+    "symbol": "XOM",
+    "name": "ExxonMobil Holdings Corporation",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 45.5 중립"
+   },
+   {
+    "symbol": "ORCL",
+    "name": "Oracle Corporation",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 41.2 중립"
+   },
+   {
+    "symbol": "CRM",
+    "name": "Salesforce, Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 36.3 중립"
+   },
+   {
+    "symbol": "COIN",
+    "name": "Coinbase Global, Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 35.4 중립"
+   },
+   {
+    "symbol": "MSTR",
+    "name": "Strategy Inc",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 33.1 중립"
+   },
+   {
+    "symbol": "UBER",
+    "name": "Uber Technologies, Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 45.1 중립"
+   },
+   {
+    "symbol": "SHOP",
+    "name": "Shopify Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 48.2 중립"
+   },
+   {
+    "symbol": "ADBE",
+    "name": "Adobe Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 38.9 중립"
+   },
+   {
+    "symbol": "SPY",
+    "name": "State Street SPDR S&P 500 ETF Trust",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 49.5 중립"
+   },
+   {
+    "symbol": "QQQ",
+    "name": "Invesco QQQ Trust",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 48.6 중립"
+   },
+   {
+    "symbol": "VOO",
+    "name": "Vanguard S&P 500 ETF",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 49.5 중립"
+   },
+   {
+    "symbol": "SOXX",
+    "name": "iShares Semiconductor ETF",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 46.6 중립"
+   },
+   {
+    "symbol": "360750.KS",
+    "name": "TIGER 미국S&P500",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 43.6 중립"
+   },
+   {
+    "symbol": "133690.KS",
+    "name": "TIGER 미국나스닥100",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 46.1 중립"
+   },
+   {
+    "symbol": "IONQ",
+    "name": "IonQ, Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 51.2 중립"
+   },
+   {
+    "symbol": "RGTI",
+    "name": "Rigetti Computing, Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 52.0 중립"
+   },
+   {
+    "symbol": "QBTS",
+    "name": "D-Wave Quantum Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 49.5 중립"
+   },
+   {
+    "symbol": "QUBT",
+    "name": "Quantum Computing Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 48.6 중립"
+   },
+   {
+    "symbol": "QTUM",
+    "name": "Defiance Quantum ETF",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 49.7 중립"
+   }
+  ],
+  "floorKept": [],
+  "noData": 0
+ }
+}
