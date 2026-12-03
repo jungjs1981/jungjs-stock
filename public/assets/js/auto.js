@@ -181,15 +181,20 @@ async function apiFetch(path, { method = 'GET', body = null, retry = true } = {}
   if (!auth || !auth.currentUser) throw new ApiError(401, 'no_user', '로그인이 필요합니다.');
   if (!API_BASE) throw new ApiError(0, 'no_api', '제어 서버 주소가 설정되지 않았습니다.');
   let token = await auth.currentUser.getIdToken();
-  const doFetch = (t) => fetch(API_BASE + path, {
-    method,
-    headers: {
-      Authorization: 'Bearer ' + t,
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-    cache: 'no-store',
-  });
+  const doFetch = (t) => {
+    const ctrl = new AbortController();
+    const keep = setTimeout(() => ctrl.abort(), 25000);
+    return fetch(API_BASE + path, {
+      method,
+      headers: {
+        Authorization: 'Bearer ' + t,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: 'no-store',
+      signal: ctrl.signal,
+    }).finally(() => clearTimeout(keep));
+  };
 
   let res = await doFetch(token);
   if (res.status === 401 && retry) {
