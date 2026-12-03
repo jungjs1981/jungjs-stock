@@ -120,6 +120,20 @@ window.APP_CONFIG = {
   memoDebounceMs: 600,
 
   /* ------------------------------------------------------------------------
+     자동매매 관리 페이지(/auto) — Firebase 로그인 잠금 + 오라클 제어 API
+     · firebaseAuth: Firebase 웹 앱 설정 (Google 로그인)
+     · ownerEmail: 이 계정만 페이지와 API를 쓸 수 있습니다
+     · controlApiBase: 오라클 VM 제어 API (HTTPS, www 없음)
+     ------------------------------------------------------------------------ */
+  firebaseAuth: {
+    apiKey: 'AIzaSyCf1vFb3jd6czBeCG5zivZijqw8yPeTk4I',
+    authDomain: 'jungjs-stock.firebaseapp.com',
+    projectId: 'jungjs-stock',
+  },
+  ownerEmail: 'jungjs1981@gmail.com',
+  controlApiBase: 'https://129-203-185-156.sslip.io',
+
+  /* ------------------------------------------------------------------------
      코인 탭 — 빗썸(Bithumb) 원화 마켓
      빗썸 공개 API는 CORS(access-control-allow-origin: *)를 허용하므로
      브라우저에서 직접 부를 수 있습니다. 정적 스냅샷은 GitHub Actions가
