@@ -78,24 +78,32 @@
   "RKT",
   "GTLB",
   "108490.KQ",
-  "003230.KS"
+  "003230.KS",
+  "010170.KQ",
+  "BOX",
+  "PCG"
  ],
  "_auto": {
-  "updatedAt": "2026-12-03T23:01:10+09:00",
+  "updatedAt": "2026-12-03T23:29:40+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 66,
-  "addedCount": 2,
+  "kept": 68,
+  "addedCount": 3,
   "removedCount": 0,
   "added": [
    {
-    "symbol": "108490.KQ",
-    "name": "로보티즈",
-    "momentum20": 37.67
+    "symbol": "010170.KQ",
+    "name": "대한광통신",
+    "momentum20": 25.81
    },
    {
-    "symbol": "003230.KS",
-    "name": "삼양식품",
-    "momentum20": 2.77
+    "symbol": "BOX",
+    "name": "Box, Inc.",
+    "momentum20": 9.92
+   },
+   {
+    "symbol": "PCG",
+    "name": "Pacific Gas & Electric Co.",
+    "momentum20": 8.96
    }
   ],
   "removed": [],
