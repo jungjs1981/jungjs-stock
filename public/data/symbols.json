@@ -81,29 +81,56 @@
   "003230.KS",
   "010170.KQ",
   "BOX",
-  "PCG"
+  "PCG",
+  "QNT",
+  "NET",
+  "LSCC",
+  "FTNT",
+  "OKTA",
+  "CRWD",
+  "TECH"
  ],
  "_auto": {
-  "updatedAt": "2026-12-03T23:29:40+09:00",
+  "updatedAt": "2026-12-03T23:37:50+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 68,
-  "addedCount": 3,
+  "kept": 71,
+  "addedCount": 7,
   "removedCount": 0,
   "added": [
    {
-    "symbol": "010170.KQ",
-    "name": "대한광통신",
-    "momentum20": 25.81
+    "symbol": "QNT",
+    "name": "Quantinuum Inc.",
+    "momentum20": 48.18
    },
    {
-    "symbol": "BOX",
-    "name": "Box, Inc.",
-    "momentum20": 9.92
+    "symbol": "NET",
+    "name": "Cloudflare, Inc.",
+    "momentum20": 40.02
    },
    {
-    "symbol": "PCG",
-    "name": "Pacific Gas & Electric Co.",
-    "momentum20": 8.96
+    "symbol": "LSCC",
+    "name": "Lattice Semiconductor Corporati",
+    "momentum20": 33.59
+   },
+   {
+    "symbol": "FTNT",
+    "name": "Fortinet, Inc.",
+    "momentum20": 27.65
+   },
+   {
+    "symbol": "OKTA",
+    "name": "Okta, Inc.",
+    "momentum20": 25.38
+   },
+   {
+    "symbol": "CRWD",
+    "name": "CrowdStrike Holdings, Inc.",
+    "momentum20": 12.6
+   },
+   {
+    "symbol": "TECH",
+    "name": "Bio-Techne Corp",
+    "momentum20": 0.45
    }
   ],
   "removed": [],
