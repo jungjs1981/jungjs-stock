@@ -241,7 +241,11 @@ TREND_LABELS = {
 
 
 def trend_brief(ev) -> dict | None:
-    """index.json 에 실어 보낼 짧은 추세 정보."""
+    """index.json 에 실어 보낼 짧은 추세 정보.
+
+    score·signal(매수 우위/중립/매도 주의)은 사이트 상세 화면 배지(utils.js signalState)와
+    같은 계산 결과다. 메인 전체 목록이 차트 없이도 같은 배지를 그릴 수 있게 함께 보낸다.
+    """
     if not ev or ev.get("state") in (None, "none"):
         return None
     trunc = lambda v: round(float(v), 2) if v is not None else None  # noqa: E731
@@ -251,7 +255,18 @@ def trend_brief(ev) -> dict | None:
         "reason": ev.get("reason") or "",
         "rsi": trunc(ev.get("rsi")),
         "momentum20": trunc(ev.get("momentum20")),
+        "score": ev.get("score"),
+        "signal": ev.get("signal"),
     }
+
+
+def spark_closes(candles, count: int = 30) -> list[float] | None:
+    """목록 카드의 미니 스파크라인용 최근 종가 (index.json 크기를 작게 유지)."""
+    closes = closes_of(candles)
+    if len(closes) < 2:
+        return None
+    tail = closes[-count:]
+    return [round(float(v), 2) for v in tail]
 
 
 # --------------------------------------------------------------------------- #

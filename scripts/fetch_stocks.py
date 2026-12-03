@@ -493,7 +493,7 @@ def build_stock(symbol: str) -> dict:
 
 
 def summarize(stock: dict) -> dict:
-    """index.json 용 요약 (차트 데이터 제외)."""
+    """index.json 용 요약 (차트 전체는 빼고, 카드에 필요한 미니 스파크만 남긴다)."""
     keys = [
         "symbol", "ticker", "name", "market", "exchange", "currency", "price", "prevClose",
         "change", "changePercent", "volume", "marketCap", "per", "pbr", "high52w", "low52w",
@@ -503,6 +503,9 @@ def summarize(stock: dict) -> dict:
     trend = curate.trend_brief(curate.trend_of(stock.get("candles")))
     if trend:
         out["trend"] = trend
+    spark = curate.spark_closes(stock.get("candles"), 30)
+    if spark:
+        out["spark"] = spark
     return out
 
 

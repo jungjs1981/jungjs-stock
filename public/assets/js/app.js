@@ -1,5 +1,12 @@
 /* ==========================================================================
    app.js — 화면 조립과 상호작용
+   --------------------------------------------------------------------------
+   주식 탭은 두 화면으로 나뉜다.
+     ① 전체 목록(#stockListView) — index.json 의 모든 종목을 카드로 보여 준다.
+        필터(전체/국내/미국/★관심/매수 우위) · 정렬(신호점수순/등락률순/기본순)
+     ② 종목 상세(#stockView)     — 카드를 누르면 #stock=SYMBOL 해시로 전환.
+        브라우저 뒤로가기와 '← 전체 목록' 버튼이 모두 목록으로 돌아온다.
+   코인(빗썸) 탭은 coinview.js 가 따로 조립하고 이 파일은 탭 전환만 담당한다.
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -7,9 +14,17 @@
   const $ = (id) => document.getElementById(id);
   const U = global.U;
   const CFG = global.APP_CONFIG || {};
+  const BASE_TITLE = '주식·코인 분석 대시보드 · 국내·미국·빗썸';
+
+  const FILTERS = ['all', 'kr', 'us', 'watch', 'buy'];
+  const SORTS = ['signal', 'change', 'default'];
+  const SIGNAL_LABELS = { buy: '매수 우위', neutral: '중립', sell: '매도 주의' };
 
   const state = {
     selected: null,
+    view: 'list',            // 'list' | 'detail'
+    filter: 'all',
+    sort: 'signal',
     range: '1y',
     interval: 'd',
     ma: { 5: true, 20: true, 60: true },
@@ -24,6 +39,7 @@
 
   const els = {};
   let toastTimer = null;
+  let pushedDetail = false;   // 이 페이지에서 상세를 history 에 쌓았는지 (뒤로가기 판단)
 
   /* ─────────────────────────── 초기화 ─────────────────────────── */
   document.addEventListener('DOMContentLoaded', main);
@@ -62,20 +78,24 @@
     const ma = Store.setting('ma', null);
     if (ma && typeof ma === 'object') state.ma = { 5: ma[5] !== false, 20: ma[20] !== false, 60: ma[60] !== false };
     state.signals = Store.setting('signals', true) !== false;
+    const f = Store.setting('listFilter', 'all');
+    state.filter = FILTERS.indexOf(f) >= 0 ? f : 'all';
+    const s = Store.setting('listSort', 'signal');
+    state.sort = SORTS.indexOf(s) >= 0 ? s : 'signal';
     syncToolbar();
+    syncListToolbar();
 
     Data.loadCatalog();
 
     try {
       await Data.loadBundled();
     } catch (e) {
-      showFatal('데이터를 불러오지 못했습니다', 'public/data/stocks.json 을 읽을 수 없습니다. 로컬에서 열었다면 간단한 웹 서버로 실행해 주세요.<br /><code>python3 -m http.server 8080 --directory public</code>');
+      showFatal('데이터를 불러오지 못했습니다', 'public/data/stocks.json 을 읽을 수 없습니다. 로컬에서 열었다면 간단한 웹 서버로 실행해 주세요.<br><code>python3 -m http.server 8080 --directory public</code>');
       if (initialTab === 'coin') setTab('coin');
       return;
     }
-    // 나머지 종목 요약(검색·관심종목용)은 화면을 막지 않고 이어서 읽는다
+    // 나머지 종목 요약(검색·목록용)은 화면을 막지 않고 이어서 읽는다
     updateChip();
-    renderWatchlist();
 
     // 최신 종목 목록(index.json)을 읽은 뒤 관심종목 기본값을 채운다.
     // 자동 관리(상승 추세 편입·하락 추세 제외)로 목록에서 빠진 종목은 새 관심종목에 넣지 않는다.
@@ -83,15 +103,12 @@
       await Data.loadIndex();
     } catch (e) {}
     initWatchlist();
-    renderWatchlist();
+    renderList();
 
-    const initial = Store.setting('selected', null);
-    const first = initial && Store.has(initial) ? initial : Store.watchlist[0] && Store.watchlist[0].symbol;
-    if (first) await selectSymbol(first, { silent: true });
-    else showEmpty();
-
-    if (CFG.autoRefreshOnLoad) refreshSelected({ silent: true });
+    // 첫 화면: 해시에 종목이 있으면 상세, 없으면 전체 목록
     setTab(initialTab);
+
+    if (CFG.autoRefreshOnLoad && state.view === 'detail') refreshCurrent({ silent: true });
   }
 
   /* ─────────────────────── 관심종목 초기값 ─────────────────────── */
@@ -143,8 +160,9 @@
   function cacheEls() {
     [
       'searchInput', 'searchResults', 'searchWrap', 'dataChip', 'dataChipText', 'dataDot', 'refreshBtn', 'themeBtn',
-      'watchlist', 'watchCount', 'watchEmpty', 'addBtn', 'exportBtn', 'importBtn', 'importFile',
-      'emptyState', 'stockView', 'mainPanel', 'stockLayout', 'coinLayout', 'tabNav',
+      'stockListView', 'stockGrid', 'listCount', 'listEmpty', 'listNote', 'filterSeg', 'sortSeg',
+      'cntAll', 'cntKr', 'cntUs', 'cntWatch', 'cntBuy', 'addBtn', 'exportBtn', 'importBtn', 'importFile',
+      'detailWrap', 'backToListBtn', 'detailStarBtn', 'emptyState', 'stockView', 'mainPanel', 'stockLayout', 'coinLayout', 'tabNav',
       'stockName', 'stockTicker', 'stockMarket', 'stockSource', 'stockPrice', 'stockChange', 'stockSub',
       'metrics', 'rangeSeg', 'intervalSeg', 'maSeg', 'signalSeg', 'signalToggle', 'signalBadge',
       'priceChart', 'volumeChart', 'rsiChart', 'chartStack', 'chartNotice',
@@ -176,7 +194,7 @@
   /* ─────────────────────────── 이벤트 ─────────────────────────── */
   function bindEvents() {
     els.themeBtn.addEventListener('click', toggleTheme);
-    els.refreshBtn.addEventListener('click', () => refreshSelected({}));
+    els.refreshBtn.addEventListener('click', () => refreshCurrent({}));
     els.addBtn.addEventListener('click', () => focusSearch(true));
     els.exportBtn.addEventListener('click', exportBackup);
     els.importBtn.addEventListener('click', () => els.importFile.click());
@@ -199,15 +217,45 @@
       });
     }
 
-    els.watchlist.addEventListener('click', onWatchClick);
-    els.watchlist.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        const item = e.target.closest('.watch-item');
-        if (item && !e.target.closest('.w-del')) {
-          e.preventDefault();
-          selectSymbol(item.dataset.symbol);
-        }
+    // 목록: 카드 클릭 → 상세 / 별 클릭 → 관심종목 토글
+    els.stockGrid.addEventListener('click', (e) => {
+      const star = e.target.closest('.sc-star');
+      if (star) {
+        const card = star.closest('.stock-card');
+        if (card) toggleStar(card.dataset.symbol);
+        return;
       }
+      const card = e.target.closest('.stock-card');
+      if (card) openStock(card.dataset.symbol);
+    });
+    els.stockGrid.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const card = e.target.closest('.stock-card');
+      if (!card || e.target.closest('.sc-star')) return;
+      e.preventDefault();
+      openStock(card.dataset.symbol);
+    });
+
+    els.filterSeg.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-filter]');
+      if (!b) return;
+      state.filter = b.dataset.filter;
+      Store.setSetting('listFilter', state.filter);
+      syncListToolbar();
+      renderList();
+    });
+    els.sortSeg.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-sort]');
+      if (!b) return;
+      state.sort = b.dataset.sort;
+      Store.setSetting('listSort', state.sort);
+      syncListToolbar();
+      renderList();
+    });
+
+    els.backToListBtn.addEventListener('click', () => goList());
+    els.detailStarBtn.addEventListener('click', () => {
+      if (state.selected) toggleStar(state.selected);
     });
 
     els.searchInput.addEventListener('input', onSearchInput);
@@ -261,6 +309,10 @@
     const debouncedResize = U.debounce(() => global.Charts && global.Charts.resize(), 120);
     window.addEventListener('resize', debouncedResize);
 
+    // 뒤로가기/앞으로가기: 해시(#stock=SYMBOL)에 따라 목록과 상세를 오간다
+    window.addEventListener('popstate', route);
+    window.addEventListener('hashchange', route);
+
     document.addEventListener('keydown', (e) => {
       const tag = (e.target.tagName || '').toLowerCase();
       const typing = tag === 'input' || tag === 'textarea' || e.target.isContentEditable;
@@ -269,9 +321,12 @@
         if (state.tab === 'coin') focusCoinSearch();
         else focusSearch(true);
       }
-      else if ((e.key === 'r' || e.key === 'R') && !typing && !e.metaKey && !e.ctrlKey) refreshSelected({});
+      else if ((e.key === 'r' || e.key === 'R') && !typing && !e.metaKey && !e.ctrlKey) refreshCurrent({});
       else if ((e.key === 't' || e.key === 'T') && !typing && !e.metaKey && !e.ctrlKey) toggleTheme();
-      else if (e.key === 'Escape') { hideSearch(); els.searchInput.blur(); }
+      else if (e.key === 'Escape') {
+        if (!els.searchResults.hidden) { hideSearch(); els.searchInput.blur(); }
+        else if (!typing && state.tab === 'stock' && state.view === 'detail') goList();
+      }
     });
   }
 
@@ -302,7 +357,7 @@
     } else {
       if (global.CoinView) global.CoinView.hide();
       updateChip();
-      if (state.selected) renderChart();
+      route();
     }
     // 숨겨졌던 차트 컨테이너의 크기가 바뀌므로 한 번 정렬한다
     setTimeout(() => { if (global.Charts) global.Charts.resize(); }, 80);
@@ -322,115 +377,335 @@
     }
   }
 
-  /* ─────────────────────────── 관심종목 ─────────────────────────── */
-  function renderWatchlist() {
-    const list = els.watchlist;
-    list.innerHTML = '';
-    const items = Store.watchlist;
-
-    els.watchCount.textContent = String(items.length);
-    els.watchEmpty.hidden = items.length > 0;
-
-    items.forEach(({ symbol }) => {
-      const st = Data.get(symbol);
-      const cls = st ? U.dirClass(st.changePercent) : 'flat';
-      const active = symbol === state.selected ? ' is-active' : '';
-      const name = st ? st.name : symbol;
-      const price = st ? U.fmtPriceShort(st.price, st.currency) : '—';
-      const chg = st ? U.fmtPercent(st.changePercent) : '';
-      const outside = Data.indexReady && Data.inIndex(symbol) === false;
-      const meta = st ? `${st.ticker} · ${U.marketLabel(st)}` : symbol;
-      const metaText = outside ? `목록 밖 · ${st ? st.ticker : symbol}` : meta;
-      const sig = st && st.candles && st.candles.length ? U.signalState(st.candles) : null;
-      const sigTip = sig ? `${sig.label} — ${sig.reason} (참고용, 투자 권유 아님)` : '';
-
-      const li = document.createElement('li');
-      li.className = 'watch-item' + active + (outside ? ' is-outside' : '');
-      li.dataset.symbol = symbol;
-      li.tabIndex = 0;
-      li.setAttribute('role', 'button');
-      li.setAttribute('aria-label', `${name} ${price} ${chg}`);
-      if (outside) li.title = '상승 추세 자동 목록에서 빠진 종목입니다. 직접 추가한 종목은 그대로 둡니다.';
-      li.innerHTML =
-        `<div class="w-name">` +
-        (sig ? `<span class="w-sig ${sig.level}" title="${U.escapeHtml(sigTip)}" aria-label="${U.escapeHtml(sigTip)}"></span>` : '') +
-        `${U.escapeHtml(name)}</div>` +
-        `<div class="w-price ${cls}">${U.escapeHtml(price)}</div>` +
-        `<div class="w-code">${U.escapeHtml(metaText)}</div>` +
-        `<div class="w-chg ${cls}">${U.escapeHtml(chg)}</div>` +
-        (st && st.candles && st.candles.length ? U.sparkline(st.candles, 56, 20, (st.changePercent || 0) > 0) : '<span></span>') +
-        `<button class="w-del" data-del="${U.escapeHtml(symbol)}" title="관심종목에서 삭제" aria-label="${U.escapeHtml(name)} 삭제">✕</button>`;
-      list.appendChild(li);
-    });
-
-    // 데이터가 전혀 없는 종목은 한 번만 조용히 시도 (index/상세파일/실시간)
-    Store.watchlist.forEach(({ symbol }) => {
-      if (!Data.has(symbol) && !state.loadingSymbol && !Data.liveMeta[symbol]) {
-        Data.ensureFull(symbol).then((res) => {
-          if (res) {
-            renderWatchlist();
-            if (symbol === state.selected) renderStock(res);
-          }
-        });
-      }
-    });
-  }
-
-  function onWatchClick(e) {
-    const del = e.target.closest('.w-del');
-    if (del) {
-      e.stopPropagation();
-      removeSymbol(del.dataset.del);
-      return;
+  function syncListToolbar() {
+    if (els.filterSeg) {
+      els.filterSeg.querySelectorAll('button[data-filter]').forEach((b) => {
+        const on = b.dataset.filter === state.filter;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
     }
-    const item = e.target.closest('.watch-item');
-    if (item) selectSymbol(item.dataset.symbol);
-  }
-
-  function removeSymbol(symbol) {
-    const idx = Store.watchlist.findIndex((w) => w.symbol === symbol);
-    const removed = Store.remove(symbol);
-    renderWatchlist();
-    if (state.selected === symbol) {
-      const next = Store.watchlist[Math.min(idx, Store.watchlist.length - 1)];
-      if (next) selectSymbol(next.symbol, { silent: true });
-      else { state.selected = null; showEmpty(); }
-    }
-    if (removed) {
-      toast(`${symbol} 삭제됨`, {
-        label: '실행 취소',
-        onAction: () => {
-          Store.restore(removed, idx);
-          renderWatchlist();
-          selectSymbol(symbol, { silent: true });
-        },
-        duration: 6000,
+    if (els.sortSeg) {
+      els.sortSeg.querySelectorAll('button[data-sort]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.sort === state.sort);
       });
     }
   }
 
-  async function addSymbol(rawSymbol) {
-    let symbol = String(rawSymbol || '').trim().toUpperCase();
-    if (!symbol) return;
-    symbol = Data.resolveKorean(symbol);
+  /* ─────────────────────────── 주소(해시) ─────────────────────────── */
+  /**
+   * 해시 해석
+   *   '' 또는 '#stocks'      → 목록
+   *   '#stock=SYMBOL'        → 그 종목 상세
+   *   그 밖의 앵커(#mainPanel 등) → null (화면을 바꾸지 않는다)
+   */
+  function hashRoute() {
+    const h = String(location.hash || '').replace(/^#/, '');
+    if (!h || h === 'stocks') return { kind: 'list' };
+    const m = h.match(/^stock=([A-Za-z0-9.\-]+)$/);
+    if (!m) return null;
+    let sym = m[1];
+    try { sym = decodeURIComponent(sym); } catch (e) {}
+    return { kind: 'detail', symbol: sym.toUpperCase() };
+  }
 
-    if (Store.has(symbol)) {
-      hideSearch();
-      els.searchInput.value = '';
-      selectSymbol(symbol);
-      toast('이미 관심종목에 있습니다.');
+  /** 해시·탭 상태에 맞춰 목록/상세를 그린다 */
+  function route() {
+    if (state.tab !== 'stock') return;
+    const r = hashRoute();
+    if (!r) { if (state.view === 'detail') showList(); return; }
+    if (r.kind === 'list') {
+      if (state.view !== 'list') showList();
+      else pushedDetail = false;
       return;
     }
+    if (state.selected === r.symbol && state.view === 'detail') { showDetail(); renderChart(); return; }
+    selectSymbol(r.symbol, { silent: true });
+  }
 
-    Store.add(symbol);
+  /**
+   * 목록에서 종목 상세로.
+   *  · 목록 → 상세: history 에 쌓아 브라우저 뒤로가기로 목록에 돌아온다.
+   *  · 상세 → 다른 상세(검색 등): 현재 항목을 바꿔, '← 전체 목록' 뒤로가기가 목록으로 가게 한다.
+   */
+  function openStock(symbol) {
+    const sym = String(symbol || '').toUpperCase();
+    if (!sym) return;
     hideSearch();
     els.searchInput.value = '';
-    renderWatchlist();
-    await selectSymbol(symbol);
-
-    if (!Data.has(symbol)) {
-      toast('데이터를 찾지 못했습니다. 종목 코드를 확인하거나 잠시 후 다시 시도해 주세요.', { duration: 5000 });
+    const h = '#stock=' + encodeURIComponent(sym);
+    if (location.hash !== h) {
+      try {
+        if (state.view === 'detail') {
+          history.replaceState({ stock: sym }, '', h);
+        } else {
+          history.pushState({ stock: sym }, '', h);
+          pushedDetail = true;
+        }
+      } catch (e) {
+        location.hash = 'stock=' + encodeURIComponent(sym);
+      }
     }
+    selectSymbol(sym, { silent: true });
+  }
+
+  /** 전체 목록으로 */
+  function goList() {
+    flushMemoNow();
+    if (pushedDetail) {
+      pushedDetail = false;
+      history.back();          // popstate → route() → showList()
+      return;
+    }
+    if (location.hash) {
+      try { history.replaceState({}, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+    }
+    showList();
+  }
+
+  function showList() {
+    flushMemoNow();
+    state.view = 'list';
+    state.selected = null;
+    pushedDetail = false;
+    els.detailWrap.hidden = true;
+    els.stockListView.hidden = false;
+    els.emptyState.hidden = true;
+    els.stockView.hidden = true;
+    document.title = BASE_TITLE;
+    renderList();
+  }
+
+  function showDetail() {
+    state.view = 'detail';
+    els.stockListView.hidden = true;
+    els.detailWrap.hidden = false;
+  }
+
+  /* ─────────────────────────── 전체 종목 목록 ─────────────────────────── */
+  /** 카드에 표시할 신호 — 차트가 있으면 같은 규칙으로 계산하고, 없으면 서버가 보낸 trend 를 쓴다 */
+  function signalOf(st) {
+    if (!st) return null;
+    if (st.candles && st.candles.length) return U.signalState(st.candles);
+    const t = st.trend;
+    if (t && t.signal) {
+      const level = t.signal;
+      return {
+        level,
+        label: SIGNAL_LABELS[level] || '중립',
+        score: t.score == null ? 0 : t.score,
+        reason: t.reason || t.label || '',
+      };
+    }
+    if (t && t.state) {
+      // 예전 index.json(점수 없음) 호환
+      const level = t.state === 'up' ? 'buy' : (t.state === 'down' || t.state === 'hot') ? 'sell' : 'neutral';
+      return { level, label: SIGNAL_LABELS[level], score: level === 'buy' ? 2 : level === 'sell' ? -2 : 0, reason: t.reason || t.label || '' };
+    }
+    return null;
+  }
+
+  /** 목록에 보여 줄 종목 배열 (필터 적용 전) */
+  function sourceRows() {
+    const out = [];
+    if (state.filter === 'watch') {
+      Store.watchlist.forEach(({ symbol }) => {
+        const st = Data.get(symbol);
+        if (st) out.push(st);
+        else out.push({ symbol, name: symbol, ticker: symbol.split('.')[0], market: U.isKR(symbol) ? 'KR' : 'US', price: null, changePercent: null, outside: true, noData: true });
+      });
+      return out;
+    }
+    Data.indexList.forEach((sym) => {
+      const st = Data.get(sym);
+      if (st) out.push(st);
+    });
+    if (state.filter === 'kr') return out.filter((s) => s.market === 'KR');
+    if (state.filter === 'us') return out.filter((s) => s.market === 'US');
+    if (state.filter === 'buy') return out.filter((s) => { const g = signalOf(s); return g && g.level === 'buy'; });
+    return out;
+  }
+
+  function sortRows(rows) {
+    const list = rows.slice();
+    if (state.sort === 'change') {
+      list.sort((a, b) => (b.changePercent == null ? -Infinity : b.changePercent) - (a.changePercent == null ? -Infinity : a.changePercent));
+    } else if (state.sort === 'signal') {
+      const score = (st) => { const g = signalOf(st); return g ? g.score : -99; };
+      list.sort((a, b) => {
+        const d = score(b) - score(a);
+        if (d) return d;
+        const c = (b.changePercent == null ? -Infinity : b.changePercent) - (a.changePercent == null ? -Infinity : a.changePercent);
+        if (c) return c;
+        return String(a.name).localeCompare(String(b.name), 'ko');
+      });
+    }
+    return list;
+  }
+
+  /** 미국 종목의 긴 법인명을 카드에 맞게 줄인다 ('Apple Inc.' → 'Apple') */
+  function displayName(st) {
+    const raw = String((st && (st.name || st.symbol)) || '');
+    if (!st || st.market === 'KR') return raw;
+    const short = raw
+      .replace(/,\s*(Inc|Incorporated|Corp|Corporation|Company|Ltd|Limited|PLC|Co)\.?$/i, '')
+      .replace(/\s+(Corporation|Incorporated|Company|Limited|PLC)$/i, '')
+      .replace(/\s+(Inc|Corp|Co|Ltd)\.$/i, '');
+    return short || raw;
+  }
+
+  function sparkSvg(st) {
+    let closes = Array.isArray(st.spark) && st.spark.length ? st.spark : null;
+    if (!closes && st.candles && st.candles.length) closes = st.candles.map((c) => c.c);
+    if (!closes || closes.length < 2) return '';
+    const up = closes[closes.length - 1] >= closes[0];
+    return U.sparkline(closes.map((c) => ({ c })), 62, 22, up);
+  }
+
+  function updateListCounts() {
+    let kr = 0;
+    let us = 0;
+    let buy = 0;
+    Data.indexList.forEach((sym) => {
+      const st = Data.get(sym);
+      if (!st) return;
+      if (st.market === 'KR') kr++;
+      else if (st.market === 'US') us++;
+      const g = signalOf(st);
+      if (g && g.level === 'buy') buy++;
+    });
+    const total = Data.indexList.length;
+    if (els.listCount) els.listCount.textContent = String(total);
+    if (els.cntAll) els.cntAll.textContent = String(total);
+    if (els.cntKr) els.cntKr.textContent = String(kr);
+    if (els.cntUs) els.cntUs.textContent = String(us);
+    if (els.cntWatch) els.cntWatch.textContent = String(Store.watchlist.length);
+    if (els.cntBuy) els.cntBuy.textContent = String(buy);
+
+    if (els.listNote) {
+      const gen = Data.generatedAt;
+      const bits = [`국내 ${kr} · 미국 ${us}종목`];
+      if (gen) bits.push(`데이터 ${U.fmtDateTime(gen)} (KST)`);
+      const cur = Data.curation;
+      if (cur && cur.updatedAt) {
+        bits.push(`자동 관리: 상승 추세 ${cur.addedCount || 0}종목 편입 · 하락 추세 ${cur.removedCount || 0}종목 제외`);
+      }
+      els.listNote.textContent = bits.join(' · ');
+      els.listNote.hidden = false;
+    }
+  }
+
+  function cardNode(st) {
+    const sym = st.symbol;
+    const price = st.price == null ? '—' : U.fmtPrice(st.price, st.currency);
+    const chg = st.changePercent == null ? '—' : U.fmtPercent(st.changePercent);
+    const cls = U.dirClass(st.changePercent);
+    const sig = signalOf(st);
+    const watched = Store.has(sym);
+    const outside = st.outside || st.noData || (Data.indexReady && Data.inIndex(sym) === false);
+    const name = displayName(st);
+    const marketTag = st.market === 'KR' ? '국내' : '미국';
+    const ticker = st.ticker || String(sym).split('.')[0];
+
+    const node = document.createElement('article');
+    node.className = 'stock-card' + (state.selected === sym ? ' is-active' : '') + (outside ? ' is-outside' : '');
+    node.dataset.symbol = sym;
+    node.tabIndex = 0;
+    node.setAttribute('role', 'button');
+    node.setAttribute('aria-label',
+      `${st.name} ${ticker} ${price} ${chg}${sig ? ', ' + sig.label : ''} — 상세 보기`);
+    if (outside) node.title = '상승 추세 자동 목록 밖 종목입니다. 직접 담아 둔 관심종목은 그대로 유지됩니다.';
+
+    const sigHtml = sig
+      ? `<span class="sig-badge is-${sig.level}" title="${U.escapeHtml(sig.reason)} (참고용, 투자 권유 아님)"><i></i>${sig.label}</span>`
+      : '<span class="sig-badge is-none"><i></i>신호 없음</span>';
+
+    node.innerHTML =
+      `<div class="sc-top">` +
+        `<span class="sc-name" title="${U.escapeHtml(st.name || sym)}">${U.escapeHtml(name)}</span>` +
+        `<button class="sc-star${watched ? ' is-on' : ''}" type="button" aria-pressed="${watched}" ` +
+          `title="${watched ? '관심종목에서 빼기' : '관심종목에 담기'}" ` +
+          `aria-label="${U.escapeHtml(st.name || sym)} ${watched ? '관심종목에서 빼기' : '관심종목에 담기'}">${watched ? '★' : '☆'}</button>` +
+      `</div>` +
+      `<div class="sc-meta">` +
+        `<span class="tag ${st.market === 'KR' ? 'kr' : 'us'}">${marketTag}</span>` +
+        `<span class="ticker">${U.escapeHtml(ticker)}</span>` +
+        (outside ? '<span class="outside-tag">목록 밖</span>' : '') +
+      `</div>` +
+      `<div class="sc-quote"><span class="sc-price">${U.escapeHtml(price)}</span>` +
+        `<span class="sc-chg ${cls}">${U.escapeHtml(chg)}</span></div>` +
+      `<div class="sc-foot">${sigHtml}<span class="sc-spark">${sparkSvg(st)}</span></div>`;
+    return node;
+  }
+
+  function renderList() {
+    if (!els.stockGrid) return;
+    updateListCounts();
+    const rows = sortRows(sourceRows());
+    els.stockGrid.innerHTML = '';
+    rows.forEach((st) => els.stockGrid.appendChild(cardNode(st)));
+    if (els.listNote && state.filter !== 'all') {
+      els.listNote.textContent += ` · 표시 ${rows.length}종목`;
+    }
+    if (els.listEmpty) {
+      if (rows.length) {
+        els.listEmpty.hidden = true;
+      } else {
+        els.listEmpty.hidden = false;
+        els.listEmpty.innerHTML = emptyListMessage();
+      }
+    }
+  }
+
+  function emptyListMessage() {
+    if (state.filter === 'watch') return '관심종목이 비어 있습니다.<br />카드의 <b>☆</b>를 누르거나 위 검색창에서 종목을 찾아 담아 보세요.';
+    if (state.filter === 'buy') return '지금은 <b>매수 우위</b> 신호인 종목이 없습니다.<br />필터를 <b>전체</b>로 바꿔 확인해 보세요.';
+    if (!Data.indexList.length) return '종목 목록을 불러오지 못했습니다.<br />잠시 후 <b>↻</b> 새로고침을 눌러 주세요.';
+    return '조건에 맞는 종목이 없습니다.';
+  }
+
+  /** 관심종목 담기/빼기 */
+  function toggleStar(symbol) {
+    const sym = String(symbol).toUpperCase();
+    const st = Data.get(sym);
+    const label = st ? st.name : sym;
+    if (Store.has(sym)) {
+      const idx = Store.watchlist.findIndex((w) => w.symbol === sym);
+      const removed = Store.remove(sym);
+      updateDetailStar();
+      renderList();
+      toast(`${label} — 관심종목에서 뺐습니다.`, {
+        label: '실행 취소',
+        onAction: () => {
+          Store.restore(removed, idx);
+          updateDetailStar();
+          renderList();
+        },
+        duration: 6000,
+      });
+    } else {
+      Store.add(sym);
+      updateDetailStar();
+      renderList();
+      toast(`${label} — 관심종목에 담았습니다.`);
+    }
+  }
+
+  function updateDetailStar() {
+    const btn = els.detailStarBtn;
+    if (!btn) return;
+    const sym = state.selected;
+    const on = !!sym && Store.has(sym);
+    btn.textContent = on ? '★ 관심종목' : '☆ 관심 담기';
+    btn.setAttribute('aria-pressed', String(on));
+    btn.title = on ? '관심종목에서 빼기' : '관심종목에 담기';
+  }
+
+  function markActive() {
+    if (!els.stockGrid) return;
+    els.stockGrid.querySelectorAll('.stock-card').forEach((card) => {
+      card.classList.toggle('is-active', card.dataset.symbol === state.selected);
+    });
   }
 
   /* ─────────────────────────── 검색 ─────────────────────────── */
@@ -474,7 +749,7 @@
     const box = els.searchResults;
     box.innerHTML = '';
     if (!items.length) {
-      box.innerHTML = `<div class="search-empty">검색 결과가 없습니다.<br />티커를 직접 입력하면 추가할 수 있습니다. (예: 005930, AAPL)</div>`;
+      box.innerHTML = `<div class="search-empty">검색 결과가 없습니다.<br />티커를 직접 입력하면 바로 열 수 있습니다. (예: 005930, AAPL)</div>`;
       box.hidden = false;
       els.searchInput.setAttribute('aria-expanded', 'true');
       return;
@@ -497,11 +772,12 @@
       btn.className = 'search-item' + (i === state.searchIndex ? ' active' : '');
       btn.setAttribute('role', 'option');
       btn.dataset.symbol = it.symbol;
+      const tag = added ? '<span class="tag">관심</span>'
+        : it.direct ? '<span class="tag add">티커로 열기</span>' : '';
       btn.innerHTML =
         `<span class="nm"><strong>${U.escapeHtml(it.name || it.symbol)}</strong>` +
-        `<small>${U.escapeHtml(it.symbol)} · ${U.escapeHtml(it.market === 'KR' ? '국내' : '미국')}</small></span>` +
-        (added ? '<span class="tag">추가됨</span>' : it.direct ? '<span class="tag add">+ 직접 추가</span>' : '<span class="tag add">+ 추가</span>');
-      btn.addEventListener('click', () => addSymbol(it.symbol));
+        `<small>${U.escapeHtml(it.symbol)} · ${U.escapeHtml(it.market === 'KR' ? '국내' : '미국')}</small></span>` + tag;
+      btn.addEventListener('click', () => openStock(it.symbol));
       box.appendChild(btn);
     });
     box.hidden = false;
@@ -513,7 +789,7 @@
     if (box.hidden) {
       if (e.key === 'Enter') {
         const syms = Data.normalizeInput(els.searchInput.value);
-        if (syms.length) addSymbol(syms[0]);
+        if (syms.length) openStock(syms[0]);
       }
       return;
     }
@@ -529,11 +805,11 @@
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (state.searchIndex >= 0 && state.searchResults[state.searchIndex]) {
-        addSymbol(state.searchResults[state.searchIndex].symbol);
+        openStock(state.searchResults[state.searchIndex].symbol);
       } else {
         const syms = Data.normalizeInput(els.searchInput.value);
-        if (syms.length) addSymbol(syms[0]);
-        else if (state.searchResults[0]) addSymbol(state.searchResults[0].symbol);
+        if (syms.length) openStock(syms[0]);
+        else if (state.searchResults[0]) openStock(state.searchResults[0].symbol);
       }
     } else if (e.key === 'Escape') {
       hideSearch();
@@ -551,37 +827,34 @@
     const o = opts || {};
     const sym = String(symbol).toUpperCase();
     state.selected = sym;
-    Store.setSetting('selected', sym);
+    showDetail();
     markActive();
+    updateDetailStar();
     if (!o.silent) hideSearch();
 
     const st = Data.get(sym);
     if (st) renderStock(st);
     else showLoading(sym);
+    document.title = (st ? st.name : sym) + ' · 주식·코인 분석';
 
     if (!Data.hasFull(sym)) {
       state.loadingSymbol = sym;
       const full = await Data.ensureFull(sym);
       state.loadingSymbol = null;
-      if (state.selected !== sym) return;
+      if (state.selected !== sym || state.view !== 'detail') return;
       if (full) {
         renderStock(full);
         if (full.live) updateChip();
-        renderWatchlist();
+        renderList();
       } else if (!st) {
         showMissing(sym);
       }
     }
   }
 
-  function markActive() {
-    els.watchlist.querySelectorAll('.watch-item').forEach((li) => {
-      li.classList.toggle('is-active', li.dataset.symbol === state.selected);
-    });
-  }
-
   /* ─────────────────────────── 화면: 종목 ─────────────────────────── */
   function renderStock(stock) {
+    showDetail();
     els.emptyState.hidden = true;
     els.stockView.hidden = false;
 
@@ -607,7 +880,9 @@
     renderChart();
     loadMemo(stock.symbol);
     renderSourceNote(stock);
+    updateDetailStar();
     markActive();
+    document.title = stock.name + ' · 주식·코인 분석';
   }
 
   function renderMetrics(stock) {
@@ -704,6 +979,7 @@
   }
 
   function renderChart() {
+    if (state.view !== 'detail') return;
     const stock = state.selected ? Data.get(state.selected) : null;
     if (!stock) return;
     const hasCandles = !!(stock.candles && stock.candles.length);
@@ -804,15 +1080,8 @@
   }
 
   /* ─────────────────────────── 상태 화면 ─────────────────────────── */
-  function showEmpty() {
-    els.stockView.hidden = true;
-    els.emptyState.hidden = false;
-    els.emptyState.innerHTML =
-      '<div class="empty-icon">📈</div><h2>종목을 선택하세요</h2>' +
-      '<p>왼쪽 관심종목에서 종목을 고르거나, 위 검색창에 종목명·티커를 입력해 추가할 수 있습니다.</p>';
-  }
-
   function showLoading(symbol) {
+    showDetail();
     els.stockView.hidden = true;
     els.emptyState.hidden = false;
     els.emptyState.innerHTML =
@@ -821,6 +1090,7 @@
   }
 
   function showMissing(symbol) {
+    showDetail();
     els.stockView.hidden = true;
     els.emptyState.hidden = false;
     els.emptyState.innerHTML =
@@ -833,6 +1103,8 @@
   }
 
   function showFatal(title, html) {
+    els.stockListView.hidden = true;
+    els.detailWrap.hidden = false;
     els.stockView.hidden = true;
     els.emptyState.hidden = false;
     els.emptyState.innerHTML = `<div class="empty-icon">⚠️</div><h2>${U.escapeHtml(title)}</h2><p>${html}</p>`;
@@ -840,7 +1112,7 @@
   }
 
   /* ─────────────────────────── 새로고침 ─────────────────────────── */
-  async function refreshSelected(opts) {
+  async function refreshCurrent(opts) {
     const o = opts || {};
     // 코인 탭에서는 빗썸 공개 API로 시세·일봉을 다시 받는다.
     if (state.tab === 'coin') {
@@ -853,8 +1125,24 @@
       }
       return;
     }
+
+    // 목록 화면: 최신 index.json 을 다시 읽어 전체 목록을 갱신한다.
+    if (state.view !== 'detail' || !state.selected) {
+      els.refreshBtn.classList.add('spin');
+      try {
+        await Data.loadIndex();
+        updateChip();
+        renderList();
+        if (!o.silent) toast('전체 종목 목록을 새로 읽었습니다.');
+      } catch (e) {
+        if (!o.silent) toast('목록을 새로 읽지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      } finally {
+        els.refreshBtn.classList.remove('spin');
+      }
+      return;
+    }
+
     const symbol = state.selected;
-    if (!symbol) return;
     els.refreshBtn.classList.add('spin');
     const res = await Data.fetchLive(symbol);
     els.refreshBtn.classList.remove('spin');
@@ -863,7 +1151,7 @@
     if (res) {
       state.lastLive = Date.now();
       renderStock(res);
-      renderWatchlist();
+      renderList();
       if (!o.silent) toast(`${res.name} 실시간 시세로 갱신했습니다.`);
     } else if (!o.silent) {
       toast(liveFailMessage('실시간 시세를 받지 못했습니다. 저장된 데이터를 표시합니다.'), { duration: 5000 });
@@ -940,10 +1228,11 @@
       try {
         const data = JSON.parse(String(reader.result));
         const res = Store.importAll(data, 'merge');
-        renderWatchlist();
+        renderList();
         if (state.selected) {
           const st = Data.get(state.selected);
           if (st) renderStock(st);
+          updateDetailStar();
         }
         toast(`가져오기 완료 — 관심종목 ${res.watchlist}개, 메모 ${res.memos}개`);
       } catch (err) {

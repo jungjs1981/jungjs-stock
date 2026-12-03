@@ -89,7 +89,9 @@ def main() -> int:
         check("페이지 로드", "코인" in page.title(), page.title())
         check("주식 탭 기본 활성", page.evaluate("document.body.dataset.tab") == "stock",
               page.evaluate("document.body.dataset.tab"))
-        check("주식 차트 렌더", page.locator("#priceChart canvas").count() > 0)
+        # 2026-12-03 개편: 주식 탭 첫 화면은 차트가 아니라 전체 종목 목록이다.
+        check("주식 전체 목록 표시", page.locator(".stock-card").count() > 0,
+              str(page.locator(".stock-card").count()))
 
         # 2) 코인 탭으로 전환
         page.click("#tabCoin")
@@ -220,9 +222,8 @@ def main() -> int:
         page.click("#tabStock")
         page.wait_for_timeout(1200)
         check("주식 탭 복귀", page.evaluate("document.body.dataset.tab") == "stock")
-        check("주식 차트 유지", page.locator("#priceChart canvas").count() > 0)
-        check("주식 종목 표시 유지", page.locator("#stockName").inner_text() not in ("", "—"),
-              page.locator("#stockName").inner_text())
+        check("주식 목록 유지", page.locator(".stock-card").count() > 0,
+              str(page.locator(".stock-card").count()))
 
         # 12) 모바일 — 가로 스크롤 없이 코인 탭 표시
         mob = ctx.new_page()

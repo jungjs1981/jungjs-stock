@@ -20,6 +20,7 @@
     liveMeta: {},      // symbol -> { at, ok, via }
     symbolFileTried: {}, // 상세 파일 요청을 이미 시도한 종목
     indexSymbols: null, // Set — 최신 목록(index.json)에 있는 심볼
+    indexList: [],      // index.json 순서대로의 심볼 배열 (메인 전체 목록)
     curation: null,    // 서버가 남긴 종목 목록 자동 관리 기록(편입·제외)
     loaded: false,
   };
@@ -130,22 +131,33 @@
       if (!res.ok) return [];
       const data = await res.json();
       const known = new Set();
+      const list = [];
       let added = 0;
       (data.items || []).forEach((item) => {
         const sym = String(item.symbol || '').toUpperCase();
         if (!sym) return;
         known.add(sym);
-        if (state.stocks[sym]) {
-          // 번들에 이미 있어도 서버가 판정한 추세는 얹어 둔다
-          if (item.trend && !state.stocks[sym].trend) state.stocks[sym].trend = item.trend;
+        list.push(sym);
+        const summary = normalizeStock(item, sym);
+        const cur = state.stocks[sym];
+        if (cur) {
+          // 번들(기본 묶음)에 이미 있어도 최신 목록의 시세·추세·미니 스파크를 얹어 둔다.
+          // 일봉(candles)은 번들/상세 파일 것을 그대로 쓴다.
+          ['name', 'ticker', 'market', 'exchange', 'currency', 'price', 'prevClose', 'change',
+            'changePercent', 'volume', 'marketCap', 'per', 'pbr', 'high52w', 'low52w',
+            'dividendYield', 'updatedAt'].forEach((k) => {
+            if (summary[k] !== null && summary[k] !== undefined && summary[k] !== '') cur[k] = summary[k];
+          });
+          if (item.trend) cur.trend = item.trend;
+          if (summary.spark.length) cur.spark = summary.spark;
           return;
         }
-        const st = normalizeStock(item, sym);
-        st.summary = true;
-        state.stocks[sym] = st;
+        summary.summary = true;
+        state.stocks[sym] = summary;
         added++;
       });
       state.indexSymbols = known;
+      state.indexList = list;
       state.curation = data.curation || null;
       if (!state.generatedAt && data.generatedAt) state.generatedAt = data.generatedAt;
       state.indexCount = Object.keys(state.stocks).length;
@@ -221,6 +233,10 @@
       source: s.source || '',
       updatedAt: s.updatedAt || null,
       trend: s.trend || null,
+      // 메인 목록 카드의 미니 스파크라인용 최근 종가 (index.json 이 넣어 준다)
+      spark: Array.isArray(s.spark)
+        ? s.spark.map((v) => Number(v)).filter((v) => isFinite(v))
+        : [],
       candles: Array.isArray(s.candles)
         ? s.candles.filter((c) => c && c.t && isFinite(c.c)).map((c) => ({
             t: c.t, o: num(c.o), h: num(c.h), l: num(c.l), c: num(c.c), v: num(c.v) || 0,
@@ -538,6 +554,7 @@
     fetchLive, get, has, hasFull, allSymbols, search, normalizeInput, resolveKorean,
     keywordSymbols, aliasesOf, inIndex,
     state,
+    get indexList() { return state.indexList.slice(); },
     get generatedAt() { return state.generatedAt; },
     get source() { return state.source; },
     get catalog() { return state.catalog; },

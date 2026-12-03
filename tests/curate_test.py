@@ -98,6 +98,32 @@ class TrendTest(unittest.TestCase):
         self.assertIn("정배열", st["reason"])
         self.assertIn("60일선 위", st["reason"])
 
+    def test_trend_brief_carries_signal_for_list_cards(self):
+        """메인 전체 목록이 차트 없이도 같은 배지를 그릴 수 있게 점수·신호를 함께 보낸다."""
+        tr = curate.trend_of(candles(zigzag()))
+        brief = curate.trend_brief(tr)
+        self.assertEqual(brief["signal"], tr["signal"])
+        self.assertEqual(brief["score"], tr["score"])
+        self.assertEqual(brief["state"], tr["state"])
+        self.assertIn(brief["signal"], ("buy", "neutral", "sell"))
+        # 판정 불가는 trend 자체를 보내지 않는다
+        self.assertIsNone(curate.trend_brief(curate.trend_of([])))
+
+    def test_spark_closes_keeps_last_points_only(self):
+        bars = candles([float(i) for i in range(1, 61)])
+        spark = curate.spark_closes(bars, 30)
+        self.assertEqual(len(spark), 30)
+        self.assertEqual(spark[-1], 60.0)
+        self.assertEqual(spark[0], 31.0)
+        self.assertEqual(curate.spark_closes(candles([10.0])), None)  # 점이 하나면 스파크 없음
+
+    def test_summarize_includes_spark_and_signal(self):
+        stock = {"symbol": "TEST", "market": "US", "currency": "USD", "price": 100,
+                 "candles": candles(zigzag())}
+        item = fetch_stocks.summarize(stock)
+        self.assertEqual(len(item["spark"]), 30)
+        self.assertEqual(item["trend"]["signal"], curate.signal_state(stock["candles"])["level"])
+
     def test_momentum20(self):
         prices = [100.0] * 70 + [110.0]
         self.assertAlmostEqual(curate.momentum(candles(prices)), 10.0, places=3)

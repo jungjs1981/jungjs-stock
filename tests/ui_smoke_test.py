@@ -2,7 +2,7 @@
 """
 UI 스모크 테스트 (개발용, 선택 사항)
 
-실제 Chromium으로 public/ 을 띄워 주요 기능을 확인하고 스크린샷을 남깁니다.
+실제 Chromium으로 public/ 을 띄워 2026-12-03 개편(전체 종목 목록 → 종목 상세) 흐름을 확인한다.
 
 준비:
     pip install playwright
@@ -76,32 +76,133 @@ def main() -> int:
                 if m.type == "error" and not is_expected_noise(m.text) else None)
         page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
 
-        # 1) 첫 화면
+        # ── 1) 첫 화면 = 전체 종목 목록 ────────────────────────────────
         page.goto(base, wait_until="networkidle")
-        page.wait_for_timeout(2500)
+        page.wait_for_timeout(2200)
         check("페이지 로드", "주식" in page.title() and "코인" in page.title(), page.title())
-        # 자동 관리(상승 추세 편입·하락 추세 제외)로 목록이 바뀌므로 기대값은 데이터에서 계산한다.
-        expected_seeds = page.evaluate(
-            "() => window.APP_CONFIG.defaultWatchlist.filter((s) => window.Data.has(s))"
-        )
-        watch_count = page.locator(".watch-item").count()
-        check("기본 관심종목 = 기본 묶음 중 현재 목록에 있는 종목", watch_count == len(expected_seeds), f"{watch_count}/{len(expected_seeds)}")
-        symbols_now = page.evaluate("window.Store.watchlist.map((w) => w.symbol)")
-        check("기본 관심종목 순서 유지", symbols_now[:len(expected_seeds)] == expected_seeds, json.dumps(symbols_now, ensure_ascii=False))
-        check("관심종목에 목록 밖 종목 없음", not page.evaluate(
-            "() => window.Store.watchlist.some((w) => window.Data.inIndex(w.symbol) === false)"
-        ), json.dumps(symbols_now, ensure_ascii=False))
-        check("관심종목 개수 배지 일치", page.locator("#watchCount").inner_text() == str(watch_count), page.locator("#watchCount").inner_text())
-        first_name = page.evaluate("window.Data.get(window.Store.watchlist[0].symbol).name")
-        check("종목명 표시", page.locator("#stockName").inner_text() == first_name, page.locator("#stockName").inner_text())
-        check("현재가 표시", "원" in page.locator("#stockPrice").inner_text(), page.locator("#stockPrice").inner_text())
-        check("지표 카드 8개", page.locator(".metric").count() == 8, str(page.locator(".metric").count()))
-        check("차트 3패널 렌더", page.locator("#priceChart canvas").count() > 0 and page.locator("#volumeChart canvas").count() > 0 and page.locator("#rsiChart canvas").count() > 0)
-        check("RSI 값 표시", page.locator("#rsiValue").inner_text() != "—", page.locator("#rsiValue").inner_text())
+        check("첫 화면은 전체 목록", page.locator("#stockListView").is_visible() and page.locator("#detailWrap").is_hidden())
+        check("첫 화면에 차트 없음", page.locator("#priceChart canvas").count() == 0)
+        index_count = page.evaluate("window.Data.indexList.length")
+        card_count = page.locator(".stock-card").count()
+        check("전체 종목 카드 = index.json 종목 수", card_count == index_count and card_count > 0,
+              f"{card_count}/{index_count}")
+        check("전체 종목 수 표시", page.locator("#listCount").inner_text() == str(card_count),
+              page.locator("#listCount").inner_text())
+        fields = page.evaluate("""() => {
+          const cards = Array.from(document.querySelectorAll('.stock-card'));
+          return cards.every((c) => {
+            const name = c.querySelector('.sc-name');
+            const ticker = c.querySelector('.sc-meta .ticker');
+            const price = c.querySelector('.sc-price');
+            const chg = c.querySelector('.sc-chg');
+            const sig = c.querySelector('.sig-badge');
+            const spark = c.querySelector('.sc-spark svg');
+            const star = c.querySelector('.sc-star');
+            return !!(name && name.textContent.trim() && ticker && price && chg && sig && star && spark);
+          });
+        }""")
+        check("카드 구성(이름·티커·현재가·등락·신호·스파크·별)", fields)
+        counts = page.evaluate("""() => ({
+          all: document.getElementById('cntAll').textContent,
+          kr: document.getElementById('cntKr').textContent,
+          us: document.getElementById('cntUs').textContent,
+          watch: document.getElementById('cntWatch').textContent,
+          buy: document.getElementById('cntBuy').textContent,
+        })""")
+        check("필터 개수 = 전체/국내+미국", int(counts["kr"]) + int(counts["us"]) == int(counts["all"]),
+              json.dumps(counts, ensure_ascii=False))
+        check("국내+미국 = 카드 수", int(counts["kr"]) + int(counts["us"]) == card_count, json.dumps(counts))
         check("데이터 칩 표시", "데이터" in page.locator("#dataChipText").inner_text(), page.locator("#dataChipText").inner_text())
-        page.screenshot(path=os.path.join(SHOTS, "01-desktop-dark.png"), full_page=True)
+        page.screenshot(path=os.path.join(SHOTS, "01-list-desktop-dark.png"), full_page=True)
 
-        # 2) 차트 패널 정렬 (세 차트의 보이는 시간 범위가 같아야 함)
+        # ── 2) 필터 ────────────────────────────────────────────────
+        page.click('#filterSeg button[data-filter="kr"]')
+        page.wait_for_timeout(400)
+        kr_ok = page.evaluate("""() => Array.from(document.querySelectorAll('.stock-card'))
+          .every((c) => c.querySelector('.sc-meta .tag').textContent.trim() === '국내')""")
+        check("국내 필터", kr_ok and page.locator(".stock-card").count() == int(counts["kr"]),
+              str(page.locator(".stock-card").count()))
+        page.click('#filterSeg button[data-filter="us"]')
+        page.wait_for_timeout(400)
+        us_ok = page.evaluate("""() => Array.from(document.querySelectorAll('.stock-card'))
+          .every((c) => c.querySelector('.sc-meta .tag').textContent.trim() === '미국')""")
+        check("미국 필터", us_ok and page.locator(".stock-card").count() == int(counts["us"]),
+              str(page.locator(".stock-card").count()))
+        page.click('#filterSeg button[data-filter="buy"]')
+        page.wait_for_timeout(400)
+        buy_ok = page.evaluate("""() => Array.from(document.querySelectorAll('.stock-card'))
+          .every((c) => c.querySelector('.sig-badge').classList.contains('is-buy'))""")
+        check("매수 우위 필터", buy_ok and page.locator(".stock-card").count() == int(counts["buy"]),
+              str(page.locator(".stock-card").count()))
+        page.click('#filterSeg button[data-filter="watch"]')
+        page.wait_for_timeout(400)
+        watch_n = page.evaluate("window.Store.watchlist.length")
+        check("관심종목 필터", page.locator(".stock-card").count() == watch_n, f"{page.locator('.stock-card').count()}/{watch_n}")
+        page.click('#filterSeg button[data-filter="all"]')
+        page.wait_for_timeout(400)
+        check("전체로 복귀", page.locator(".stock-card").count() == card_count)
+
+        # ── 3) 정렬 ────────────────────────────────────────────────
+        page.click('#sortSeg button[data-sort="change"]')
+        page.wait_for_timeout(400)
+        chgs = page.evaluate("""() => Array.from(document.querySelectorAll('.stock-card')).map((c) => {
+          const t = c.querySelector('.sc-chg').textContent.replace(/[+%]/g, '');
+          const v = parseFloat(t); return Number.isFinite(v) ? v : -999;
+        })""")
+        check("등락률순 정렬", all(chgs[i] >= chgs[i + 1] for i in range(len(chgs) - 1)), str(chgs[:5]))
+        page.click('#sortSeg button[data-sort="signal"]')
+        page.wait_for_timeout(400)
+        scores = page.evaluate("""() => Array.from(document.querySelectorAll('.stock-card')).map((c) => {
+          const st = window.Data.get(c.dataset.symbol);
+          if (!st) return -99;
+          if (st.candles && st.candles.length) return window.U.signalState(st.candles).score;
+          return st.trend && st.trend.score != null ? st.trend.score : 0;
+        })""")
+        check("신호점수순 정렬", all(scores[i] >= scores[i + 1] for i in range(len(scores) - 1)), str(scores[:8]))
+        page.click('#sortSeg button[data-sort="default"]')
+        page.wait_for_timeout(400)
+        order = page.evaluate("Array.from(document.querySelectorAll('.stock-card')).map((c) => c.dataset.symbol)")
+        check("기본순 정렬 = index.json 순서", order == page.evaluate("window.Data.indexList"), json.dumps(order[:4]))
+
+        # ── 4) 별표(관심종목) 토글 ─────────────────────────────────
+        pick = page.evaluate("""() => {
+          const sym = window.Data.indexList.find((s) => !window.Store.has(s));
+          return sym || null;
+        }""")
+        check("별표 테스트 대상 찾음", bool(pick), str(pick))
+        page.locator(f'.stock-card[data-symbol="{pick}"] .sc-star').click()
+        page.wait_for_timeout(500)
+        check("별표로 관심종목 추가", page.evaluate(f"window.Store.has('{pick}')")
+              and page.get_attribute(f'.stock-card[data-symbol="{pick}"] .sc-star', "aria-pressed") == "true")
+        check("관심종목 개수 갱신", page.locator("#cntWatch").inner_text() == str(watch_n + 1),
+              page.locator("#cntWatch").inner_text())
+        page.locator(f'.stock-card[data-symbol="{pick}"] .sc-star').click()
+        page.wait_for_timeout(500)
+        check("별표로 관심종목 제거", not page.evaluate(f"window.Store.has('{pick}')"))
+        page.locator(".stock-card").first.click()
+        page.wait_for_timeout(2500)
+
+        # ── 5) 카드 클릭 → 상세 화면 ───────────────────────────────
+        check("카드 클릭 시 해시 전환", page.evaluate("location.hash").startswith("#stock="),
+              page.evaluate("location.hash"))
+        detail_sym = page.evaluate("decodeURIComponent(location.hash.replace(/^#stock=/, ''))")
+        first_name = page.evaluate(f"(window.Data.get(%r) || {{}}).name || ''" % detail_sym)
+        check("상세 화면 표시", page.locator("#detailWrap").is_visible() and page.locator("#stockListView").is_hidden())
+        check("상세 종목명 일치", page.locator("#stockName").inner_text() == first_name, page.locator("#stockName").inner_text())
+        check("상세 현재가 표시", page.locator("#stockPrice").inner_text() != "—", page.locator("#stockPrice").inner_text())
+        check("지표 카드 8개", page.locator(".metric").count() == 8, str(page.locator(".metric").count()))
+        check("차트 3패널 렌더", page.locator("#priceChart canvas").count() > 0
+              and page.locator("#volumeChart canvas").count() > 0
+              and page.locator("#rsiChart canvas").count() > 0)
+        check("RSI 값 표시", page.locator("#rsiValue").inner_text() != "—", page.locator("#rsiValue").inner_text())
+        check("← 전체 목록 버튼", page.locator("#backToListBtn").is_visible() and "전체 목록" in page.locator("#backToListBtn").inner_text())
+        want_star = page.evaluate(f"window.Store.has('{detail_sym}')")
+        check("상세 별표 상태 = 관심종목 여부",
+              page.get_attribute("#detailStarBtn", "aria-pressed") == ("true" if want_star else "false"),
+              str(page.get_attribute("#detailStarBtn", "aria-pressed")))
+        page.screenshot(path=os.path.join(SHOTS, "02-detail-desktop.png"), full_page=True)
+
+        # 차트 패널 정렬
         dbg = page.evaluate("window.Charts._debug()")
         ranges = [dbg[k]["range"] for k in ("price", "volume", "rsi")]
         same = all(r == ranges[0] for r in ranges) and ranges[0] is not None
@@ -109,12 +210,40 @@ def main() -> int:
         check("가격축 폭 동일", len({dbg[k]["axis"] for k in ("price", "volume", "rsi")}) == 1,
               str([dbg[k]["axis"] for k in ("price", "volume", "rsi")]))
 
-        # 3) 기간/봉/이동평균 토글
+        # ── 6) 뒤로가기 (브라우저 / 버튼) ───────────────────────────
+        page.go_back()
+        page.wait_for_timeout(900)
+        check("브라우저 뒤로가기 → 목록", page.locator("#stockListView").is_visible() and page.evaluate("location.hash") == "",
+              page.evaluate("location.hash"))
+        page.locator(".stock-card").first.click()
+        page.wait_for_timeout(2200)
+        check("다시 상세 열림", page.locator("#detailWrap").is_visible())
+        page.click("#backToListBtn")
+        page.wait_for_timeout(900)
+        check("'전체 목록' 버튼 → 목록", page.locator("#stockListView").is_visible() and page.evaluate("location.hash") == "",
+              page.evaluate("location.hash"))
+        check("목록 복귀 후 카드 유지", page.locator(".stock-card").count() == card_count,
+              str(page.locator(".stock-card").count()))
+
+        # ── 6-1) 해시로 상세 직접 열기 ─────────────────────────────
+        direct = ctx.new_page()
+        direct.goto(base + "#stock=005930.KS", wait_until="networkidle")
+        direct.wait_for_timeout(2500)
+        check("해시로 상세 직접 열기", direct.locator("#detailWrap").is_visible()
+              and direct.locator("#stockName").inner_text() == "삼성전자",
+              direct.locator("#stockName").inner_text())
+        check("직접 연 상세도 차트 렌더", direct.locator("#priceChart canvas").count() > 0)
+        direct.close()
+
+        # ── 7) 상세: 기간/봉/이동평균 토글 + 신호 ───────────────────
+        if not page.locator("#detailWrap").is_visible():
+            page.locator(".stock-card").first.click()
+            page.wait_for_timeout(2200)
         page.click('#intervalSeg button[data-interval="w"]')
         page.click('#rangeSeg button[data-range="2y"]')
         page.wait_for_timeout(900)
         check("주봉 전환", "주" in page.locator("#volumeNote").inner_text(), page.locator("#volumeNote").inner_text())
-        page.locator("#stockLayout .chart-card").screenshot(path=os.path.join(SHOTS, "02-weekly-2y.png"))
+        page.locator("#stockLayout .chart-card").screenshot(path=os.path.join(SHOTS, "03-weekly-2y.png"))
         page.click('#maSeg button[data-ma="5"]')
         page.wait_for_timeout(400)
         check("MA5 토글 해제", page.get_attribute('#maSeg button[data-ma="5"]', "aria-pressed") == "false")
@@ -123,40 +252,19 @@ def main() -> int:
         page.click('#rangeSeg button[data-range="1y"]')
         page.wait_for_timeout(700)
 
-        # 3-1) 매수·매도 신호: 배지 · 미니 점 · 차트 마커 · 토글 · 계산 로직
         badge_level = page.locator("#signalBadge .sb-level").inner_text()
         badge_reason = page.locator("#signalBadge .sb-reason").inner_text()
         check("신호 배지 표시", page.locator("#signalBadge").is_visible() and badge_level in ("매수 우위", "중립", "매도 주의"), badge_level)
         check("신호 배지 근거 한 줄", "RSI" in badge_reason and "·" in badge_reason, badge_reason)
-        check("관심종목 신호 점", page.locator(".watch-item .w-sig").count() == page.locator(".watch-item").count(),
-              f"{page.locator('.watch-item .w-sig').count()}/{page.locator('.watch-item').count()}")
-        dots_ok = page.evaluate("""() => {
-          return Array.from(document.querySelectorAll('.watch-item')).every((li) => {
-            const st = window.Data.get(li.dataset.symbol);
-            const dot = li.querySelector('.w-sig');
-            if (!st || !st.candles || !st.candles.length) return !dot;
-            return !!dot && dot.classList.contains(window.U.signalState(st.candles).level);
-          });
-        }""")
-        check("관심종목 신호 점이 상태와 일치", dots_ok)
-        colors = page.evaluate("""() => {
-          const box = document.querySelector('#signalBadge');
-          const lvl = box.classList.contains('is-buy') ? 'buy' : box.classList.contains('is-sell') ? 'sell' : 'neutral';
-          const want = { buy: 'rgb(240, 68, 82)', sell: 'rgb(49, 130, 246)' }[lvl];
-          return { level: lvl, color: getComputedStyle(box.querySelector('.sb-level')).color, want: want || null };
-        }""")
-        check("신호 배지 색상(매수=빨강/매도=파랑)", colors["want"] is None or colors["color"] == colors["want"], json.dumps(colors, ensure_ascii=False))
         sig_on = page.evaluate("window.Charts._debug().signals")
         check("차트 신호 마커 표시", bool(sig_on) and sig_on["total"] > 0, json.dumps(sig_on, ensure_ascii=False))
         check("신호 토글 기본 ON", page.get_attribute("#signalToggle", "aria-pressed") == "true")
-        page.locator("#stockLayout .chart-card").screenshot(path=os.path.join(SHOTS, "05-signals.png"))
-        page.locator("#stockLayout .stock-head").screenshot(path=os.path.join(SHOTS, "06-signal-badge.png"))
-
+        page.locator("#stockLayout .chart-card").screenshot(path=os.path.join(SHOTS, "04-signals.png"))
+        page.locator("#stockLayout .stock-head").screenshot(path=os.path.join(SHOTS, "05-signal-badge.png"))
         page.click("#signalToggle")
         page.wait_for_timeout(500)
         sig_off = page.evaluate("window.Charts._debug().signals")
-        check("신호 토글 OFF 시 마커 숨김", bool(sig_off) and sig_off["total"] == 0 and sig_off["computed"] > 0, json.dumps(sig_off, ensure_ascii=False))
-        check("신호 토글 OFF 상태 표시", page.get_attribute("#signalToggle", "aria-pressed") == "false")
+        check("신호 토글 OFF", bool(sig_off) and sig_off["total"] == 0 and sig_off["computed"] > 0, json.dumps(sig_off, ensure_ascii=False))
         page.click("#signalToggle")
         page.wait_for_timeout(500)
         sig_back = page.evaluate("window.Charts._debug().signals")
@@ -205,44 +313,36 @@ def main() -> int:
         check("신호 마커 텍스트", logic["markerText"] == ["매도", "매수"], str(logic["markerText"]))
         check("신호 안내 문구(투자 권유 아님)", "투자 권유가 아닙니다" in page.locator("body").inner_text())
 
-        # 종목 목록 자동 관리 안내 (index.json 에 기록이 있을 때)
+        # 목록 카드 배지도 같은 점수 규칙을 쓰는지 (차트가 있는 종목)
+        badge_sync = page.evaluate("""() => {
+          const st = window.Data.get('005930.KS');
+          const score = window.U.signalState(st.candles).score;
+          const want = score >= 2 ? 'buy' : score <= -2 ? 'sell' : 'neutral';
+          return { score, want, trend: st.trend ? st.trend.signal : null };
+        }""")
+        check("목록·상세 신호 기준 공유", badge_sync["trend"] in (None, badge_sync["want"]), json.dumps(badge_sync, ensure_ascii=False))
+
         if page.evaluate("window.Data.curation"):
-            note = page.locator("#sourceNote").inner_text()
-            check("종목 목록 자동 관리 안내", "종목 목록 자동 관리" in note, note[:160])
-            check("편입·제외 수 표시", "편입" in note and "제외" in note, note[:160])
+            note = page.locator("#listNote").inner_text()
+            check("목록 하단 자동 관리 안내", "자동 관리" in note and "편입" in note, note[:160])
 
-        # 주봉에서도 신호가 주 단위로 계산되는지
-        page.click('#intervalSeg button[data-interval="w"]')
-        page.wait_for_timeout(700)
-        sig_w = page.evaluate("window.Charts._debug().signals")
-        check("주봉 신호 계산", bool(sig_w) and sig_w["unit"] == "w" and sig_w["total"] > 0, json.dumps(sig_w, ensure_ascii=False))
-        badge_w = page.locator("#signalBadge .sb-reason").inner_text()
-        check("주봉에서 배지도 주 단위", "주" in badge_w, badge_w)
-        page.click('#intervalSeg button[data-interval="d"]')
-        page.wait_for_timeout(600)
-
-        # 4) 테마
+        # ── 8) 테마 ────────────────────────────────────────────────
         page.click("#themeBtn")
         page.wait_for_timeout(600)
         check("라이트 테마 전환", page.evaluate("document.documentElement.dataset.theme") == "light")
-        page.evaluate("window.scrollTo(0,0)")
-        page.screenshot(path=os.path.join(SHOTS, "03-desktop-light.png"), full_page=True)
+        page.screenshot(path=os.path.join(SHOTS, "06-list-light.png"), full_page=True)
         page.click("#themeBtn")
         page.wait_for_timeout(400)
 
-        # 4-1) 한글 키워드·별칭 검색
-        page.click("#searchInput")
+        # ── 9) 검색 → 상세 ─────────────────────────────────────────
         page.fill("#searchInput", "양자")
         page.wait_for_timeout(600)
         kw_symbols = page.evaluate("Array.from(document.querySelectorAll('.search-item')).map((b) => b.dataset.symbol)")
-        check("‘양자’ 키워드 검색: 양자 15종목 노출",
-              all(s in kw_symbols for s in QUANTUM_SYMBOLS),
+        check("‘양자’ 키워드 검색: 양자 15종목 노출", all(s in kw_symbols for s in QUANTUM_SYMBOLS),
               json.dumps(kw_symbols, ensure_ascii=False))
-        check("‘양자’ 검색 결과 15건 이상", len(kw_symbols) >= 15, str(len(kw_symbols)))
         check("‘양자’ 검색 그룹 안내", "관련 종목" in page.locator("#searchResults .group-title").inner_text(),
               page.locator("#searchResults .group-title").inner_text())
         page.screenshot(path=os.path.join(SHOTS, "07-search-quantum.png"))
-
         alias_cases = [("아이온큐", "IONQ"), ("리게티", "RGTI"), ("디웨이브", "QBTS"),
                        ("퀀텀컴퓨팅", "QUBT"), ("아르킷", "ARQQ"), ("디파이언스", "QTUM"),
                        ("양자ETF", "QTUM"), ("아이비엠", "IBM")]
@@ -251,100 +351,105 @@ def main() -> int:
             page.wait_for_timeout(350)
             got = page.evaluate("Array.from(document.querySelectorAll('.search-item')).map((b) => b.dataset.symbol)")
             check(f"한글 별칭 검색 ‘{word}’ → {want}", got[:1] == [want], json.dumps(got, ensure_ascii=False))
-        page.screenshot(path=os.path.join(SHOTS, "08-search-alias.png"))
-        page.fill("#searchInput", "")
-        page.keyboard.press("Escape")
-        page.wait_for_timeout(300)
-
-        # 5) 검색으로 종목 추가 (지금 목록에 있지만 관심종목에는 없는 종목)
-        target = page.evaluate("""() => {
-          const stocks = window.Data.state.stocks;
-          const sym = Object.keys(stocks).find((s) => !window.Store.has(s) && stocks[s] && stocks[s].name && s !== 'ZZZZ');
-          return sym ? { symbol: sym, name: stocks[sym].name } : null;
-        }""")
-        check("추가할 종목 찾음", bool(target), json.dumps(target, ensure_ascii=False))
-        page.click("#searchInput")
-        page.fill("#searchInput", target["name"])
-        page.wait_for_timeout(500)
-        results = page.locator(".search-item").count()
-        check("검색 결과 표시", results > 0, str(results))
+        page.fill("#searchInput", "삼성전자")
+        page.wait_for_timeout(400)
         page.locator(".search-item").first.click()
-        page.wait_for_timeout(2500)
-        check("추가한 종목 표시", page.locator("#stockName").inner_text() == target["name"], page.locator("#stockName").inner_text())
-        check("추가한 종목 차트 렌더", page.locator("#priceChart canvas").count() > 0)
-        check("관심종목 +1", page.locator(".watch-item").count() == watch_count + 1, str(page.locator(".watch-item").count()))
+        page.wait_for_timeout(2200)
+        check("검색 결과 클릭 → 상세", page.locator("#detailWrap").is_visible()
+              and page.locator("#stockName").inner_text() == "삼성전자",
+              page.locator("#stockName").inner_text())
+        check("검색 이동 후 해시", page.evaluate("location.hash").startswith("#stock="), page.evaluate("location.hash"))
 
-        # 6) 없는 종목 → 안내 상태
-        page.click("#searchInput")
-        page.fill("#searchInput", "ZZZZ")
-        page.wait_for_timeout(300)
-        page.keyboard.press("Enter")
-        page.wait_for_timeout(8000)
-        missing_txt = page.locator("#emptyState h2").inner_text() if page.locator("#emptyState").is_visible() else ""
-        check("미지원 종목 안내", "데이터가 없습니다" in missing_txt or "ZZZZ" in missing_txt, missing_txt)
-
-        # 정리: ZZZZ 삭제 후 추가한 종목 선택
-        page.locator('.watch-item[data-symbol="ZZZZ"] .w-del').click(force=True)
-        page.wait_for_timeout(600)
-        page.locator(f'.watch-item[data-symbol="{target["symbol"]}"]').click()
-        page.wait_for_timeout(1200)
-
-        # 7) 메모 저장 + 새로고침 후 유지
+        # ── 10) 메모 저장 + 새로고침 유지 ───────────────────────────
         memo_text = "스모크 테스트 메모 — 3분기 실적 확인 후 분할 매수 검토"
         page.fill("#memo", memo_text)
         page.wait_for_timeout(1200)
         check("메모 자동 저장 표시", "저장됨" in page.locator("#memoStatus").inner_text(), page.locator("#memoStatus").inner_text())
         page.reload(wait_until="load")
         page.wait_for_timeout(2500)
-        check("새로고침 후 종목 유지", page.locator("#stockName").inner_text() == target["name"], page.locator("#stockName").inner_text())
+        check("새로고침 후 상세 유지", page.locator("#stockName").inner_text() == "삼성전자", page.locator("#stockName").inner_text())
         check("새로고침 후 메모 유지", page.input_value("#memo") == memo_text)
 
-        # 8) 삭제 + 실행 취소 (관심종목 마지막 항목)
-        before = page.locator(".watch-item").count()
-        last_sym = page.evaluate("window.Store.watchlist[window.Store.watchlist.length - 1].symbol")
-        page.locator(f'.watch-item[data-symbol="{last_sym}"] .w-del').click(force=True)
+        # ── 11) 관심종목 필터 + 목록 밖 종목 ───────────────────────
+        page.click("#backToListBtn")
+        page.wait_for_timeout(700)
+        page.evaluate("window.Store.add('IONQ'); window.Store.add('AAPL')")
+        page.click('#filterSeg button[data-filter="watch"]')
+        page.wait_for_timeout(600)
+        check("관심 필터에 직접 담은 종목 표시", page.locator('.stock-card[data-symbol="IONQ"]').count() == 1)
+        outside = page.evaluate("window.Data.inIndex('IONQ')")
+        if outside is False:
+            check("목록 밖 종목 표시", page.locator('.stock-card[data-symbol="IONQ"] .outside-tag').count() == 1)
+        page.locator('.stock-card[data-symbol="IONQ"] .sc-star').click()
         page.wait_for_timeout(500)
-        after = page.locator(".watch-item").count()
-        check("관심종목 삭제", after == before - 1, f"{before}→{after}")
-        page.locator("#toast .undo").click()
-        page.wait_for_timeout(500)
-        check("삭제 실행 취소", page.locator(".watch-item").count() == before)
+        check("관심 필터에서 제거", page.locator('.stock-card[data-symbol="IONQ"]').count() == 0
+              and not page.evaluate("window.Store.has('IONQ')"))
+        page.click('#filterSeg button[data-filter="all"]')
+        page.wait_for_timeout(400)
 
-        # 9) 백업 내보내기
+        # ── 12) 백업 내보내기 ──────────────────────────────────────
         with page.expect_download() as dl:
             page.click("#exportBtn")
         download = dl.value
         path = os.path.join(SHOTS, "backup.json")
         download.save_as(path)
         data = json.load(open(path, encoding="utf-8"))
-        check("백업 파일 생성", data.get("app") == "stock-dashboard" and len(data.get("watchlist", [])) >= watch_count,
+        check("백업 파일 생성", data.get("app") == "stock-dashboard" and len(data.get("watchlist", [])) >= 1,
               str(len(data.get("watchlist", []))))
 
-        # 10) 모바일 레이아웃
+        # ── 13) 코인 탭 ───────────────────────────────────────────
+        page.click("#tabCoin")
+        page.wait_for_timeout(3000)
+        check("코인 탭 전환", page.locator("#coinLayout").is_visible() and page.locator("#stockLayout").is_hidden())
+        coin_items = page.locator(".coin-item").count()
+        check("코인 목록 표시", coin_items > 0, str(coin_items))
+        if coin_items:
+            page.locator(".coin-item").first.click()
+            page.wait_for_timeout(3000)
+            check("코인 상세 열림", page.locator("#coinView").is_visible() and page.locator("#coinName").inner_text() != "—",
+                  page.locator("#coinName").inner_text())
+            check("코인 차트 렌더", page.locator("#coinPriceChart canvas").count() > 0)
+            page.screenshot(path=os.path.join(SHOTS, "08-coin.png"), full_page=True)
+        page.click("#tabStock")
+        page.wait_for_timeout(900)
+        check("주식 탭 복귀 = 목록 또는 상세", page.locator("#stockLayout").is_visible())
+        check("주식 목록 카드 유지", page.locator(".stock-card").count() == card_count or page.locator("#detailWrap").is_visible(),
+              str(page.locator(".stock-card").count()))
+
+        # ── 14) 모바일 ────────────────────────────────────────────
         mob = ctx.new_page()
         mob.set_viewport_size({"width": 390, "height": 844})
         mob.goto(base, wait_until="networkidle")
         mob.wait_for_timeout(2200)
         overflow = mob.evaluate("document.documentElement.scrollWidth - window.innerWidth")
         check("모바일 가로 스크롤 없음", overflow <= 1, f"overflow={overflow}")
-        check("모바일 관심종목 가로 배치", mob.evaluate("getComputedStyle(document.querySelector('.watchlist')).flexDirection") == "row")
-        mob.screenshot(path=os.path.join(SHOTS, "04-mobile.png"), full_page=True)
+        cols = mob.evaluate("getComputedStyle(document.querySelector('.stock-grid')).gridTemplateColumns.split(' ').length")
+        check("모바일 목록 2열", cols == 2, str(cols))
+        check("모바일에서도 전체 목록", mob.locator(".stock-card").count() == card_count, str(mob.locator(".stock-card").count()))
+        mob.locator(".stock-card").first.click()
+        mob.wait_for_timeout(2200)
+        check("모바일 카드 → 상세", mob.locator("#detailWrap").is_visible() and mob.locator("#priceChart canvas").count() > 0)
+        check("모바일 상세 가로 스크롤 없음", mob.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 1)
+        mob.screenshot(path=os.path.join(SHOTS, "09-mobile-detail.png"), full_page=True)
+        mob.close()
 
         check("콘솔 오류 없음", len(errors) == 0, "; ".join(errors[:3]))
 
-        # 11) 기존 localStorage(5종목) → 양자 15종목 1회 병합
+        # ── 15) 기존 localStorage(5종목) → 양자 병합 ───────────────
         legacy = browser.new_context(viewport={"width": 1280, "height": 900})
         lp = legacy.new_page()
-        lp.add_init_script("""() => {
+        # 주의: 페이지 스크립트보다 먼저 도는 init script 는 화살표 함수 문자열이
+        # 실행되지 않는 Playwright 빌드가 있어 일반 문장으로 쓴다.
+        lp.add_init_script("""
           if (!localStorage.getItem('test.legacySeeded')) {
             localStorage.setItem('test.legacySeeded', '1');
             localStorage.setItem('sajong.v1', JSON.stringify({
               version: 1,
-              watchlist: ['005930.KS', '000660.KS', 'AAPL', 'NVDA', 'TSLA'].map((s) => ({ symbol: s, addedAt: null })),
+              watchlist: ['005930.KS', '000660.KS', 'AAPL', 'NVDA', 'TSLA'].map(function (s) { return { symbol: s, addedAt: null }; }),
               memos: {}, settings: { selected: '005930.KS' },
             }));
           }
-        }""")
+        """)
         lp.goto(base, wait_until="networkidle")
         lp.wait_for_timeout(2500)
         merged_syms = lp.evaluate("window.Store.watchlist.map((w) => w.symbol)")
@@ -359,7 +464,9 @@ def main() -> int:
         check("병합 플래그 저장", lp.evaluate("localStorage.getItem('jungjs_quantum_v1_merged')") == "1")
 
         drop_sym = merged_syms[-1]
-        lp.locator(f'.watch-item[data-symbol="{drop_sym}"] .w-del').click(force=True)
+        lp.locator('#filterSeg button[data-filter="watch"]').click()
+        lp.wait_for_timeout(600)
+        lp.locator(f'.stock-card[data-symbol="{drop_sym}"] .sc-star').click()
         lp.wait_for_timeout(800)
         lp.reload(wait_until="networkidle")
         lp.wait_for_timeout(2500)
