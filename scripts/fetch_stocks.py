@@ -15,14 +15,22 @@
 (데이터 갱신 워크플로가 이 스크립트 하나만 호출해도 주식+코인이 함께 갱신되도록)
 코인 수집을 건너뛰려면 --no-coins 를 준다.
 
+수집이 끝난 뒤에는 종목 목록을 스스로 관리한다(scripts/curate.py).
+  · 상승 추세 주도주(5일선>20일선 정배열 & 현재가>60일선 & RSI<70)를 거래대금 상위에서 골라 추가
+  · 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 목록에서 제외
+  · 시세를 못 받은 종목은 건드리지 않고, 목록이 최소 30종목 밑으로 내려가지 않게 안전장치
+결과는 public/data/symbols.json 에 되쓰고 감사 기록(_auto)을 남긴다(워크플로가 이 폴더를 커밋한다).
+
 GitHub Actions(.github/workflows/update-stocks.yml)에서 주기적으로 실행되어
 정적 사이트가 항상 '최근 데이터'를 들고 있도록 한다.
 
 사용법:
-  python scripts/fetch_stocks.py                 # symbols.json 전체 (+ 코인)
-  python scripts/fetch_stocks.py --only AAPL     # 특정 종목만 (코인 수집 안 함)
+  python scripts/fetch_stocks.py                  # symbols.json 전체 + 목록 자동 관리 (+ 코인)
+  python scripts/fetch_stocks.py --only AAPL      # 특정 종목만 (코인·목록 관리 안 함)
   python scripts/fetch_stocks.py --defaults-only  # 기본 묶음만
-  python scripts/fetch_stocks.py --no-coins      # 주식만
+  python scripts/fetch_stocks.py --no-coins       # 주식만
+  python scripts/fetch_stocks.py --no-curate      # 종목 목록은 그대로 두고 시세만
+  python scripts/fetch_stocks.py --curate-dry-run # 편입·제외 계획만 출력(파일 변경 없음)
 """
 
 from __future__ import annotations
@@ -47,9 +55,27 @@ DATA_DIR = os.path.join(ROOT, "public", "data")
 SYMBOL_DIR = os.path.join(DATA_DIR, "s")
 BUNDLE_FILE = os.path.join(DATA_DIR, "stocks.json")
 INDEX_FILE = os.path.join(DATA_DIR, "index.json")
-SYMBOLS_FILE = os.path.join(ROOT, "scripts", "symbols.json")
+SYMBOLS_FILE = os.path.join(ROOT, "scripts", "symbols.json")   # 초기 시드(사람이 고치는 기본 목록)
+STATE_FILE = os.path.join(DATA_DIR, "symbols.json")        # 자동 관리 결과(워크플로가 그대로 커밋하는 위치)
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import curate  # noqa: E402  (같은 폴더의 종목 목록 규칙 모듈)
 
 KST = timezone(timedelta(hours=9))
+
+# 주도주 후보 수집처 (API 키 없이 쓰는 공개 엔드포인트)
+NAVER_RANK_URL = "https://m.stock.naver.com/api/stocks/marketValue/{market}?page={page}&pageSize=100"
+YAHOO_SCREENER_URL = (
+    "https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds={scr}&count={count}"
+)
+YAHOO_TRENDING_URL = "https://query1.finance.yahoo.com/v1/finance/trending/US?count=25"
+SYMBOLS_COMMENT = (
+    "자동 관리되는 종목 목록(마지막 수집 결과). defaults는 첫 화면 종목(public/data/stocks.json), "
+    "universe는 검색·추가 시 즉시 열리는 전체 목록(public/data/s/*.json)입니다. "
+    "매 수집 때 상승 추세 주도주 편입·하락 추세 제외 규칙(scripts/curate.py)으로 다시 쓰이고, "
+    "_auto 에 마지막 실행의 편입·제외 기록이 남습니다. "
+    "이 파일은 GitHub Actions가 public/data 와 함께 커밋합니다."
+)
 
 DEFAULT_SYMBOLS = [
     "005930.KS", "000660.KS", "035420.KS", "247540.KQ",
@@ -187,9 +213,9 @@ def file_slug(symbol: str) -> str:
 # --------------------------------------------------------------------------- #
 # Yahoo chart → 시세 + 일봉
 # --------------------------------------------------------------------------- #
-def fetch_chart(symbol: str) -> dict:
+def fetch_chart(symbol: str, range_: str = "2y") -> dict:
     params = urllib.parse.urlencode(
-        {"range": "2y", "interval": "1d", "includePrePost": "false", "events": "div,split"}
+        {"range": range_, "interval": "1d", "includePrePost": "false", "events": "div,split"}
     )
     url = CHART_URL.format(symbol=urllib.parse.quote(symbol)) + "?" + params
     data = http_get_json(url)
@@ -371,7 +397,23 @@ def fetch_kr_fundamentals(symbol: str) -> dict:
 # Main
 # --------------------------------------------------------------------------- #
 def load_symbols() -> tuple[list[str], list[str]]:
-    """(defaults, universe) 반환."""
+    """(defaults, universe) 반환.
+
+    먼저 자동 관리 결과(public/data/symbols.json)를 읽고, 없으면 초기 시드
+    (scripts/symbols.json)로 시작한다. 시드는 첫 실행·초기화용이다.
+    """
+    state = read_json(STATE_FILE, {}) or {}
+    if isinstance(state, dict) and (state.get("universe") or state.get("defaults")):
+        universe = [str(s).strip().upper() for s in (state.get("universe") or [])]
+        defaults = [str(s).strip().upper() for s in (state.get("defaults") or [])]
+        # 상태 파일은 기계가 쓴 결과이므로 없는 종목을 되살리지 않고 걸러내기만 한다.
+        defaults = [d for d in defaults if d in universe]
+        if not defaults:
+            defaults = universe[:8]
+        if universe:
+            print(f"· 종목 목록: public/data/symbols.json ({len(universe)}종목, 기본 {len(defaults)})")
+            return defaults, universe
+
     if os.path.exists(SYMBOLS_FILE):
         with open(SYMBOLS_FILE, "r", encoding="utf-8") as f:
             cfg = json.load(f)
@@ -457,7 +499,116 @@ def summarize(stock: dict) -> dict:
         "change", "changePercent", "volume", "marketCap", "per", "pbr", "high52w", "low52w",
         "dividendYield", "updatedAt",
     ]
-    return {k: stock.get(k) for k in keys}
+    out = {k: stock.get(k) for k in keys}
+    trend = curate.trend_brief(curate.trend_of(stock.get("candles")))
+    if trend:
+        out["trend"] = trend
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# 종목 목록 자동 관리 — 상승 추세 주도주 편입 / 하락 추세 제외
+# --------------------------------------------------------------------------- #
+def collect_candidates() -> list[dict]:
+    """국내(네이버 시가총액 상위·거래대금) + 미국(Yahoo 스크리너·급상승)에서 주도주 후보를 모은다."""
+    out: list[dict] = []
+    for market in ("KOSPI", "KOSDAQ"):
+        for page in (1, 2):
+            url = NAVER_RANK_URL.format(market=market, page=page)
+            try:
+                data = http_get_json(url, ua=MOBILE_UA)
+                rows = curate.parse_naver_ranking(data, market)
+            except Exception as e:  # noqa: BLE001
+                print(f"  · 국내 후보 수집 실패({market} p{page}): {e}", file=sys.stderr)
+                break
+            if not rows:
+                break
+            out.extend(rows)
+            time.sleep(0.4)
+    for scr, count in (("most_actives", 50), ("day_gainers", 25)):
+        try:
+            data = http_get_json(YAHOO_SCREENER_URL.format(scr=scr, count=count))
+            out.extend(curate.parse_yahoo_screener(data))
+        except Exception as e:  # noqa: BLE001
+            print(f"  · 미국 후보 수집 실패({scr}): {e}", file=sys.stderr)
+    try:
+        out.extend(curate.parse_yahoo_trending(http_get_json(YAHOO_TRENDING_URL)))
+    except Exception as e:  # noqa: BLE001
+        print(f"  · 미국 급상승 후보 수집 실패: {e}", file=sys.stderr)
+
+    # 같은 종목이 여러 출처에 나오면 거래대금이 큰 쪽을 남긴다.
+    merged: dict[str, dict] = {}
+    for c in out:
+        sym = c["symbol"]
+        old = merged.get(sym)
+        if old is None or (c.get("turnover") or 0) > (old.get("turnover") or 0):
+            merged[sym] = c
+    print(f"  · 주도주 후보 {len(merged)}종목 수집")
+    return list(merged.values())
+
+
+def evaluate_candidates(cands: list[dict]) -> list[dict]:
+    """추세 판정 대상 후보의 차트를 받아 trend 를 붙인다(6개월치면 60일선까지 충분)."""
+    evaluated: list[dict] = []
+    marks = {"up": "▲", "hot": "!", "down": "▼", "flat": "·", "none": "?"}
+    for i, c in enumerate(cands, 1):
+        sym = c["symbol"]
+        try:
+            chart = fetch_chart(sym, range_="6mo")
+            trend = curate.trend_of(chart.get("candles"))
+            name = c.get("name") or chart.get("name") or sym
+            evaluated.append({**c, "name": name, "trend": trend})
+            print(f"  [{i}/{len(cands)}] {marks.get(trend['state'], '·')} {sym} {trend['state']} {name}")
+        except Exception as e:  # noqa: BLE001
+            print(f"  [{i}/{len(cands)}] ✗ {sym} 후보 판정 실패: {e}", file=sys.stderr)
+        time.sleep(0.4 + random.random() * 0.3)
+    return evaluated
+
+
+def run_curation(defaults, universe, collected, now: str, min_universe: int = curate.MIN_UNIVERSE):
+    """상승 추세 주도주 편입 / 하락 추세 제외 → (defaults, universe, record).
+
+    collected: {symbol: 이번에 수집한 stock dict 또는 None} — 시세를 못 받은 종목은 None.
+    """
+    evaluations = {}
+    for sym in universe:
+        st = collected.get(sym)
+        evaluations[sym] = curate.trend_of(st.get("candles")) if st and st.get("candles") else None
+
+    up = sum(1 for e in evaluations.values() if curate.is_up(e))
+    down = sum(1 for e in evaluations.values() if curate.is_down(e))
+    missing = sum(1 for e in evaluations.values() if e is None)
+    print(f"  · 현재 {len(universe)}종목 판정 — 상승 {up} · 하락 {down} · 그 밖 {len(universe) - up - down - missing} · 시세없음 {missing}")
+
+    candidates = collect_candidates()
+    shortlist = curate.preselect_candidates(candidates, universe)
+    print(f"  · 추세 판정할 신규 후보 {len(shortlist)}종목 (거래대금 상위)")
+    evaluated = evaluate_candidates(shortlist)
+
+    plan = curate.plan_universe(universe, evaluations, evaluated, min_universe=min_universe)
+    names = {sym: (st.get("name") if st else sym) for sym, st in collected.items()}
+    for a in plan["added"]:
+        names[a["symbol"]] = a.get("name") or a["symbol"]
+    merged_evals = {**evaluations, **{a["symbol"]: a["trend"] for a in plan["added"]}}
+    new_universe = plan["keep"] + [a["symbol"] for a in plan["added"]]
+    caps = {sym: st.get("marketCap") for sym, st in collected.items() if st}
+    new_defaults = curate.rebuild_defaults(defaults, new_universe, merged_evals, market_caps=caps)
+    record = curate.curation_record(plan, merged_evals, now, names)
+    return new_defaults, new_universe, record, plan
+
+
+def write_symbols_json(defaults, universe, record) -> None:
+    payload = {
+        "_comment": SYMBOLS_COMMENT,
+        "defaults": list(defaults),
+        "universe": list(universe),
+        "_auto": record,
+    }
+    tmp = STATE_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    os.replace(tmp, STATE_FILE)
 
 
 def run_coin_collector(top: int = 50) -> None:
@@ -477,6 +628,8 @@ def main() -> int:
     ap.add_argument("--only", nargs="*", help="특정 심볼만 갱신")
     ap.add_argument("--defaults-only", action="store_true", help="기본 묶음(stocks.json)만 갱신")
     ap.add_argument("--no-coins", action="store_true", help="빗썸 코인 수집을 건너뛴다")
+    ap.add_argument("--no-curate", action="store_true", help="종목 목록 자동 관리(편입/제외)를 건너뛴다")
+    ap.add_argument("--curate-dry-run", action="store_true", help="편입/제외 계획만 출력하고 파일은 그대로 둔다")
     args = ap.parse_args()
 
     defaults, universe = load_symbols()
@@ -494,6 +647,7 @@ def main() -> int:
     bundle_stocks = dict(old_bundle.get("stocks") or {})
 
     ok, failed = 0, []
+    collected: dict[str, dict | None] = {}
     for i, sym in enumerate(universe, 1):
         norm = yahoo_symbol(sym)
         try:
@@ -504,9 +658,11 @@ def main() -> int:
             index_items[norm] = summarize(stock)
             if norm in defaults:
                 bundle_stocks[norm] = stock
+            collected[norm] = stock
             ok += 1
             print(f"[{i}/{len(universe)}] ✓ {norm} {stock.get('price')} {stock.get('currency')} ({len(stock['candles'])}일)")
         except Exception as e:  # noqa: BLE001
+            collected[norm] = None
             failed.append(f"{norm}: {e}")
             print(f"[{i}/{len(universe)}] ✗ {norm} 실패: {e}", file=sys.stderr)
             # 기존 데이터가 있으면 그대로 유지 (사이트가 빈 화면이 되지 않도록)
@@ -519,9 +675,72 @@ def main() -> int:
     now = datetime.now(KST).isoformat(timespec="seconds")
     source = "Yahoo Finance (chart, quoteSummary) + Naver 증권 (국내 밸류에이션)"
 
+    # 0) 종목 목록 자동 관리 — 상승 추세 주도주 편입 / 하락 추세 제외
+    curation = None
+    if not args.only and not args.defaults_only and not args.no_curate:
+        print("\n· 종목 목록 자동 관리 (상승 추세 편입 / 하락 추세 제외)")
+        try:
+            new_defaults, new_universe, record, plan = run_curation(defaults, universe, collected, now)
+            print(curate.summarize(record))
+            if args.curate_dry_run:
+                print("  (dry-run — symbols.json·데이터는 그대로 둡니다)")
+                print("  편입 대상:")
+                for a in record["added"]:
+                    m = a.get("momentum20")
+                    extra = f" · 20일 {m:+.1f}%" if m is not None else ""
+                    print(f"    + {a['symbol']:<10} {a.get('name') or ''}{extra}")
+                print("  제외 대상:")
+                for r in record["removed"]:
+                    print(f"    - {r['symbol']:<10} {r.get('name') or ''} — {r['reason']}")
+                print(f"  · 기본 묶음: {', '.join(new_defaults)}")
+            else:
+                # 새로 편입한 종목은 상세 데이터까지 받아 목록에 바로 쓸 수 있게 한다
+                for a in plan["added"]:
+                    sym = a["symbol"]
+                    try:
+                        stock = build_stock(sym)
+                        if not stock.get("candles"):
+                            raise RuntimeError("일봉 데이터 없음")
+                        write_json(os.path.join(SYMBOL_DIR, file_slug(sym) + ".json"), stock)
+                        index_items[sym] = summarize(stock)
+                        if sym in new_defaults:
+                            bundle_stocks[sym] = stock
+                        collected[sym] = stock
+                        print(f"  + 편입 {sym} {stock.get('name')}")
+                    except Exception as e:  # noqa: BLE001
+                        print(f"  ✗ {sym} 편입 실패 — 목록에서 뺍니다: {e}", file=sys.stderr)
+                        new_universe = [s for s in new_universe if s != sym]
+                        new_defaults = [s for s in new_defaults if s != sym]
+                        record["added"] = [a for a in record["added"] if a["symbol"] != sym]
+                        record["addedCount"] = len(record["added"])
+                    time.sleep(0.4 + random.random() * 0.3)
+                # 제외된 종목은 요약·번들·상세 파일에서 같이 정리한다
+                for r in plan["removed"]:
+                    index_items.pop(r["symbol"], None)
+                    bundle_stocks.pop(r["symbol"], None)
+                    path = os.path.join(SYMBOL_DIR, file_slug(r["symbol"]) + ".json")
+                    if os.path.exists(path):
+                        try:
+                            os.remove(path)
+                        except OSError:
+                            pass
+                defaults, universe = new_defaults, new_universe
+                curation = record
+                print(f"  · 종목 목록 갱신 예정 — 기본 {len(defaults)} · 전체 {len(universe)}종목")
+        except Exception as e:  # noqa: BLE001
+            print(f"  · 목록 자동 관리를 건너뜁니다(기존 목록 유지): {e}", file=sys.stderr)
+
+    # 목록(symbols.json)에 없는 종목은 요약에서도 빠지게 한다 (이전 실행의 잔여물 정리)
+    if not args.only:
+        allowed = set(universe)
+        index_items = {k: v for k, v in index_items.items() if k in allowed}
+
     # 1) 전체 요약 인덱스
     items = sorted(index_items.values(), key=lambda x: (x.get("market") or "", x.get("symbol") or ""))
-    write_json(INDEX_FILE, {"generatedAt": now, "count": len(items), "items": items})
+    index_payload = {"generatedAt": now, "count": len(items), "items": items}
+    if curation:
+        index_payload["curation"] = curation
+    write_json(INDEX_FILE, index_payload)
 
     # 2) 기본 묶음 (첫 화면 즉시 표시)
     available_bundle = {k: v for k, v in bundle_stocks.items() if k in defaults}
@@ -537,7 +756,12 @@ def main() -> int:
         },
     )
 
-    # 3) 목록에서 빠진 종목 파일 정리
+    # 3) 종목 목록(symbols.json) — 데이터 파일을 다 쓴 뒤에 저장해 부분 반영을 피한다
+    if curation:
+        write_symbols_json(defaults, universe, curation)
+        print(f"  · public/data/symbols.json 저장 — 기본 {len(defaults)} · 전체 {len(universe)}종목")
+
+    # 4) 목록에서 빠진 종목 파일 정리
     keep = {file_slug(s) + ".json" for s in universe}
     for name in os.listdir(SYMBOL_DIR):
         if name.endswith(".json") and name not in keep:

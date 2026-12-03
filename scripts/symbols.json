@@ -1,5 +1,5 @@
 {
- "_comment": "GitHub Actions가 갱신할 종목 목록. defaults는 첫 화면에 바로 쓰이는 종목(public/data/stocks.json), universe는 검색·추가 시 즉시 열리는 전체 목록(public/data/s/*.json)입니다. 종목을 추가/삭제하면 다음 워크플로 실행 때 반영됩니다.",
+ "_comment": "초기 시드 목록입니다. 실제 자동 관리 목록은 public/data/symbols.json 에 저장되고 GitHub Actions가 public/data 와 함께 커밋합니다. 이 파일은 그 파일이 없을 때(첫 실행·초기화)만 쓰입니다. defaults는 첫 화면 종목(public/data/stocks.json), universe는 전체 목록(public/data/s/*.json)입니다.",
  "defaults": [
   "005930.KS",
   "000660.KS",

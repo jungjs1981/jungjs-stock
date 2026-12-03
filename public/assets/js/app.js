@@ -34,7 +34,6 @@
     bindEvents();
 
     Store.init();
-    initWatchlist();
 
     // 코인 탭 (빗썸) — 화면 조립은 coinview.js, 데이터는 coins.js
     if (global.CoinView) {
@@ -52,7 +51,6 @@
         global.firebase.initializeApp(CFG.firebase.config);
         const adapter = await StoreAdapters.FirestoreAdapter.init(global.firebase);
         await Store.setAdapter(adapter);
-        initWatchlist();
       } catch (e) {
         console.warn('Firestore 초기화 실패 — 이 브라우저 저장소를 사용합니다.', e);
       }
@@ -76,9 +74,15 @@
       return;
     }
     // 나머지 종목 요약(검색·관심종목용)은 화면을 막지 않고 이어서 읽는다
-    Data.loadIndex().then(() => renderWatchlist());
-
     updateChip();
+    renderWatchlist();
+
+    // 최신 종목 목록(index.json)을 읽은 뒤 관심종목 기본값을 채운다.
+    // 자동 관리(상승 추세 편입·하락 추세 제외)로 목록에서 빠진 종목은 새 관심종목에 넣지 않는다.
+    try {
+      await Data.loadIndex();
+    } catch (e) {}
+    initWatchlist();
     renderWatchlist();
 
     const initial = Store.setting('selected', null);
@@ -98,10 +102,21 @@
 
   /**
    * 관심종목 초기값.
-   *  - 저장된 목록이 없으면 기본 20종목(기본 5 + 양자 15)으로 시작한다.
+   *  - 저장된 목록이 없으면 기본 20종목(기본 5 + 양자 15) 중 지금 목록에 있는 종목으로 시작한다.
    *  - 이미 목록이 있으면(예전 5종목만 저장된 경우) 양자 15종목을 1회만 뒤에 붙인다.
    *    병합 플래그를 localStorage에 남기므로, 사용자가 직접 삭제한 뒤에는 다시 붙지 않는다.
+   *  - 자동 관리로 목록에서 빠진 종목은 새로 넣지 않는다(이미 들어 있던 것은 그대로 둔다).
    */
+  function availableSeeds(list) {
+    const out = [];
+    (list || []).forEach((s) => {
+      const sym = String(s).toUpperCase();
+      if (!Data.has(sym)) return;
+      if (out.indexOf(sym) < 0) out.push(sym);
+    });
+    return out;
+  }
+
   function initWatchlist() {
     const defaults = CFG.defaultWatchlist || FALLBACK_DEFAULTS;
     const quantum = CFG.quantumSymbols || FALLBACK_QUANTUM;
@@ -111,15 +126,17 @@
     try { merged = localStorage.getItem(key) === '1'; } catch (e) {}
 
     if (Store.watchlist.length === 0) {
-      Store.seed(defaults);
+      const seeds = availableSeeds(defaults);
+      Store.seed(seeds.length ? seeds : Data.allSymbols().slice(0, 8));
       try { localStorage.setItem(key, '1'); } catch (e) {}
       return;
     }
     if (!merged) {
       const before = Store.watchlist.length;
-      Store.seed(quantum);
+      Store.seed(availableSeeds(quantum));
       try { localStorage.setItem(key, '1'); } catch (e) {}
-      if (Store.watchlist.length > before) toast('양자 관련주 15종목을 관심종목에 추가했습니다.');
+      const added = Store.watchlist.length - before;
+      if (added > 0) toast(`양자 관련주 ${added}종목을 관심종목에 추가했습니다.`);
     }
   }
 
@@ -321,22 +338,25 @@
       const name = st ? st.name : symbol;
       const price = st ? U.fmtPriceShort(st.price, st.currency) : '—';
       const chg = st ? U.fmtPercent(st.changePercent) : '';
+      const outside = Data.indexReady && Data.inIndex(symbol) === false;
       const meta = st ? `${st.ticker} · ${U.marketLabel(st)}` : symbol;
+      const metaText = outside ? `목록 밖 · ${st ? st.ticker : symbol}` : meta;
       const sig = st && st.candles && st.candles.length ? U.signalState(st.candles) : null;
       const sigTip = sig ? `${sig.label} — ${sig.reason} (참고용, 투자 권유 아님)` : '';
 
       const li = document.createElement('li');
-      li.className = 'watch-item' + active;
+      li.className = 'watch-item' + active + (outside ? ' is-outside' : '');
       li.dataset.symbol = symbol;
       li.tabIndex = 0;
       li.setAttribute('role', 'button');
       li.setAttribute('aria-label', `${name} ${price} ${chg}`);
+      if (outside) li.title = '상승 추세 자동 목록에서 빠진 종목입니다. 직접 추가한 종목은 그대로 둡니다.';
       li.innerHTML =
         `<div class="w-name">` +
         (sig ? `<span class="w-sig ${sig.level}" title="${U.escapeHtml(sigTip)}" aria-label="${U.escapeHtml(sigTip)}"></span>` : '') +
         `${U.escapeHtml(name)}</div>` +
         `<div class="w-price ${cls}">${U.escapeHtml(price)}</div>` +
-        `<div class="w-code">${U.escapeHtml(meta)}</div>` +
+        `<div class="w-code">${U.escapeHtml(metaText)}</div>` +
         `<div class="w-chg ${cls}">${U.escapeHtml(chg)}</div>` +
         (st && st.candles && st.candles.length ? U.sparkline(st.candles, 56, 20, (st.changePercent || 0) > 0) : '<span></span>') +
         `<button class="w-del" data-del="${U.escapeHtml(symbol)}" title="관심종목에서 삭제" aria-label="${U.escapeHtml(name)} 삭제">✕</button>`;
@@ -726,6 +746,13 @@
     if (stock.market === 'KR') bits.push('국내 밸류에이션: 네이버 증권');
     bits.push('갱신: ' + (gen ? U.fmtDateTime(gen) + ' (KST)' : '—'));
     bits.push(stock.live ? '이 종목은 실시간으로 다시 받은 데이터입니다.' : 'GitHub Actions가 주기적으로 갱신하는 내장 데이터입니다.');
+    const cur = Data.curation;
+    if (cur && cur.updatedAt) {
+      bits.push(
+        `종목 목록 자동 관리: 상승 추세 ${cur.addedCount || 0}종목 편입 · 하락 추세 ${cur.removedCount || 0}종목 제외` +
+        ` (${U.fmtDateTime(cur.updatedAt)} 기준)`
+      );
+    }
     els.sourceNote.textContent = bits.join(' · ');
   }
 

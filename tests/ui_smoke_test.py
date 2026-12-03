@@ -80,12 +80,20 @@ def main() -> int:
         page.goto(base, wait_until="networkidle")
         page.wait_for_timeout(2500)
         check("페이지 로드", "주식" in page.title() and "코인" in page.title(), page.title())
-        check("관심종목 20종목 기본 표시", page.locator(".watch-item").count() == 20, str(page.locator(".watch-item").count()))
+        # 자동 관리(상승 추세 편입·하락 추세 제외)로 목록이 바뀌므로 기대값은 데이터에서 계산한다.
+        expected_seeds = page.evaluate(
+            "() => window.APP_CONFIG.defaultWatchlist.filter((s) => window.Data.has(s))"
+        )
+        watch_count = page.locator(".watch-item").count()
+        check("기본 관심종목 = 기본 묶음 중 현재 목록에 있는 종목", watch_count == len(expected_seeds), f"{watch_count}/{len(expected_seeds)}")
         symbols_now = page.evaluate("window.Store.watchlist.map((w) => w.symbol)")
-        missing_defaults = [s for s in DEFAULT_WATCHLIST if s not in symbols_now]
-        check("기본 5 + 양자 15종목 모두 포함", not missing_defaults, ",".join(missing_defaults))
-        check("관심종목 개수 배지 20", page.locator("#watchCount").inner_text() == "20", page.locator("#watchCount").inner_text())
-        check("종목명 표시", page.locator("#stockName").inner_text() == "삼성전자", page.locator("#stockName").inner_text())
+        check("기본 관심종목 순서 유지", symbols_now[:len(expected_seeds)] == expected_seeds, json.dumps(symbols_now, ensure_ascii=False))
+        check("관심종목에 목록 밖 종목 없음", not page.evaluate(
+            "() => window.Store.watchlist.some((w) => window.Data.inIndex(w.symbol) === false)"
+        ), json.dumps(symbols_now, ensure_ascii=False))
+        check("관심종목 개수 배지 일치", page.locator("#watchCount").inner_text() == str(watch_count), page.locator("#watchCount").inner_text())
+        first_name = page.evaluate("window.Data.get(window.Store.watchlist[0].symbol).name")
+        check("종목명 표시", page.locator("#stockName").inner_text() == first_name, page.locator("#stockName").inner_text())
         check("현재가 표시", "원" in page.locator("#stockPrice").inner_text(), page.locator("#stockPrice").inner_text())
         check("지표 카드 8개", page.locator(".metric").count() == 8, str(page.locator(".metric").count()))
         check("차트 3패널 렌더", page.locator("#priceChart canvas").count() > 0 and page.locator("#volumeChart canvas").count() > 0 and page.locator("#rsiChart canvas").count() > 0)
@@ -197,6 +205,12 @@ def main() -> int:
         check("신호 마커 텍스트", logic["markerText"] == ["매도", "매수"], str(logic["markerText"]))
         check("신호 안내 문구(투자 권유 아님)", "투자 권유가 아닙니다" in page.locator("body").inner_text())
 
+        # 종목 목록 자동 관리 안내 (index.json 에 기록이 있을 때)
+        if page.evaluate("window.Data.curation"):
+            note = page.locator("#sourceNote").inner_text()
+            check("종목 목록 자동 관리 안내", "종목 목록 자동 관리" in note, note[:160])
+            check("편입·제외 수 표시", "편입" in note and "제외" in note, note[:160])
+
         # 주봉에서도 신호가 주 단위로 계산되는지
         page.click('#intervalSeg button[data-interval="w"]')
         page.wait_for_timeout(700)
@@ -242,17 +256,23 @@ def main() -> int:
         page.keyboard.press("Escape")
         page.wait_for_timeout(300)
 
-        # 5) 검색으로 종목 추가 (사전 번들에 없는 종목)
+        # 5) 검색으로 종목 추가 (지금 목록에 있지만 관심종목에는 없는 종목)
+        target = page.evaluate("""() => {
+          const stocks = window.Data.state.stocks;
+          const sym = Object.keys(stocks).find((s) => !window.Store.has(s) && stocks[s] && stocks[s].name && s !== 'ZZZZ');
+          return sym ? { symbol: sym, name: stocks[sym].name } : null;
+        }""")
+        check("추가할 종목 찾음", bool(target), json.dumps(target, ensure_ascii=False))
         page.click("#searchInput")
-        page.fill("#searchInput", "카카오")
+        page.fill("#searchInput", target["name"])
         page.wait_for_timeout(500)
         results = page.locator(".search-item").count()
         check("검색 결과 표시", results > 0, str(results))
         page.locator(".search-item").first.click()
-        page.wait_for_timeout(2000)
-        check("추가한 종목 표시", page.locator("#stockName").inner_text() == "카카오", page.locator("#stockName").inner_text())
+        page.wait_for_timeout(2500)
+        check("추가한 종목 표시", page.locator("#stockName").inner_text() == target["name"], page.locator("#stockName").inner_text())
         check("추가한 종목 차트 렌더", page.locator("#priceChart canvas").count() > 0)
-        check("관심종목 21개", page.locator(".watch-item").count() == 21, str(page.locator(".watch-item").count()))
+        check("관심종목 +1", page.locator(".watch-item").count() == watch_count + 1, str(page.locator(".watch-item").count()))
 
         # 6) 없는 종목 → 안내 상태
         page.click("#searchInput")
@@ -263,10 +283,10 @@ def main() -> int:
         missing_txt = page.locator("#emptyState h2").inner_text() if page.locator("#emptyState").is_visible() else ""
         check("미지원 종목 안내", "데이터가 없습니다" in missing_txt or "ZZZZ" in missing_txt, missing_txt)
 
-        # 정리: ZZZZ 삭제 후 카카오 선택
+        # 정리: ZZZZ 삭제 후 추가한 종목 선택
         page.locator('.watch-item[data-symbol="ZZZZ"] .w-del').click(force=True)
         page.wait_for_timeout(600)
-        page.locator('.watch-item[data-symbol="035720.KS"]').click()
+        page.locator(f'.watch-item[data-symbol="{target["symbol"]}"]').click()
         page.wait_for_timeout(1200)
 
         # 7) 메모 저장 + 새로고침 후 유지
@@ -276,12 +296,13 @@ def main() -> int:
         check("메모 자동 저장 표시", "저장됨" in page.locator("#memoStatus").inner_text(), page.locator("#memoStatus").inner_text())
         page.reload(wait_until="load")
         page.wait_for_timeout(2500)
-        check("새로고침 후 종목 유지", page.locator("#stockName").inner_text() == "카카오", page.locator("#stockName").inner_text())
+        check("새로고침 후 종목 유지", page.locator("#stockName").inner_text() == target["name"], page.locator("#stockName").inner_text())
         check("새로고침 후 메모 유지", page.input_value("#memo") == memo_text)
 
-        # 8) 삭제 + 실행 취소
+        # 8) 삭제 + 실행 취소 (관심종목 마지막 항목)
         before = page.locator(".watch-item").count()
-        page.locator('.watch-item[data-symbol="TSLA"] .w-del').click(force=True)
+        last_sym = page.evaluate("window.Store.watchlist[window.Store.watchlist.length - 1].symbol")
+        page.locator(f'.watch-item[data-symbol="{last_sym}"] .w-del').click(force=True)
         page.wait_for_timeout(500)
         after = page.locator(".watch-item").count()
         check("관심종목 삭제", after == before - 1, f"{before}→{after}")
@@ -296,7 +317,7 @@ def main() -> int:
         path = os.path.join(SHOTS, "backup.json")
         download.save_as(path)
         data = json.load(open(path, encoding="utf-8"))
-        check("백업 파일 생성", data.get("app") == "stock-dashboard" and len(data.get("watchlist", [])) >= 20,
+        check("백업 파일 생성", data.get("app") == "stock-dashboard" and len(data.get("watchlist", [])) >= watch_count,
               str(len(data.get("watchlist", []))))
 
         # 10) 모바일 레이아웃
@@ -327,17 +348,23 @@ def main() -> int:
         lp.goto(base, wait_until="networkidle")
         lp.wait_for_timeout(2500)
         merged_syms = lp.evaluate("window.Store.watchlist.map((w) => w.symbol)")
-        check("기존 5종목 + 양자 15종목 병합(20종목)", len(merged_syms) == 20, json.dumps(merged_syms, ensure_ascii=False))
-        check("병합 시 기존 순서 유지", merged_syms[:5] == ["005930.KS", "000660.KS", "AAPL", "NVDA", "TSLA"],
-              json.dumps(merged_syms[:6], ensure_ascii=False))
+        legacy_five = ["005930.KS", "000660.KS", "AAPL", "NVDA", "TSLA"]
+        avail_quantum = lp.evaluate(
+            "() => window.APP_CONFIG.quantumSymbols.filter((s) => window.Data.has(s) && !"
+            "['005930.KS','000660.KS','AAPL','NVDA','TSLA'].includes(s))"
+        )
+        check("기존 5종목 + 양자(목록에 있는 종목) 병합", len(merged_syms) == 5 + len(avail_quantum),
+              json.dumps(merged_syms, ensure_ascii=False))
+        check("병합 시 기존 순서 유지", merged_syms[:5] == legacy_five, json.dumps(merged_syms[:6], ensure_ascii=False))
         check("병합 플래그 저장", lp.evaluate("localStorage.getItem('jungjs_quantum_v1_merged')") == "1")
 
-        lp.locator('.watch-item[data-symbol="QBTS"] .w-del').click(force=True)
+        drop_sym = merged_syms[-1]
+        lp.locator(f'.watch-item[data-symbol="{drop_sym}"] .w-del').click(force=True)
         lp.wait_for_timeout(800)
         lp.reload(wait_until="networkidle")
         lp.wait_for_timeout(2500)
         after_reload = lp.evaluate("window.Store.watchlist.map((w) => w.symbol)")
-        check("삭제한 양자 종목이 다시 붙지 않음", "QBTS" not in after_reload and len(after_reload) == 19,
+        check("삭제한 종목이 다시 붙지 않음", drop_sym not in after_reload and len(after_reload) == len(merged_syms) - 1,
               json.dumps(after_reload, ensure_ascii=False))
         legacy.close()
 

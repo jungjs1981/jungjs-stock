@@ -19,6 +19,8 @@
     live: {},          // 이번 세션에서 실시간으로 받아온 종목
     liveMeta: {},      // symbol -> { at, ok, via }
     symbolFileTried: {}, // 상세 파일 요청을 이미 시도한 종목
+    indexSymbols: null, // Set — 최신 목록(index.json)에 있는 심볼
+    curation: null,    // 서버가 남긴 종목 목록 자동 관리 기록(편입·제외)
     loaded: false,
   };
 
@@ -127,16 +129,24 @@
       const res = await fetch(CFG.indexUrl || 'data/index.json', { cache: 'no-cache' });
       if (!res.ok) return [];
       const data = await res.json();
+      const known = new Set();
       let added = 0;
       (data.items || []).forEach((item) => {
         const sym = String(item.symbol || '').toUpperCase();
         if (!sym) return;
-        if (state.stocks[sym]) return; // 이미 상세 데이터가 있음
+        known.add(sym);
+        if (state.stocks[sym]) {
+          // 번들에 이미 있어도 서버가 판정한 추세는 얹어 둔다
+          if (item.trend && !state.stocks[sym].trend) state.stocks[sym].trend = item.trend;
+          return;
+        }
         const st = normalizeStock(item, sym);
         st.summary = true;
         state.stocks[sym] = st;
         added++;
       });
+      state.indexSymbols = known;
+      state.curation = data.curation || null;
       if (!state.generatedAt && data.generatedAt) state.generatedAt = data.generatedAt;
       state.indexCount = Object.keys(state.stocks).length;
       return { added, total: state.indexCount };
@@ -210,6 +220,7 @@
       recommendation: s.recommendation || null,
       source: s.source || '',
       updatedAt: s.updatedAt || null,
+      trend: s.trend || null,
       candles: Array.isArray(s.candles)
         ? s.candles.filter((c) => c && c.t && isFinite(c.c)).map((c) => ({
             t: c.t, o: num(c.o), h: num(c.h), l: num(c.l), c: num(c.c), v: num(c.v) || 0,
@@ -381,6 +392,12 @@
     return Array.from(set);
   }
 
+  /** 최신 종목 목록(index.json)에 들어 있는 심볼인지. 목록을 아직 못 읽었으면 null */
+  function inIndex(symbol) {
+    if (!state.indexSymbols) return null;
+    return state.indexSymbols.has(String(symbol || '').toUpperCase());
+  }
+
   /* ---------------- 검색 ---------------- */
   /** 검색 비교용 정규화 — 소문자, 공백·가운뎃점 제거 */
   function normQuery(v) {
@@ -449,6 +466,29 @@
       consider({ name: st.name, market: st.market, hasData: true }, st.name, k, st.market);
     });
 
+    // 별칭 사전(config.searchAliases)에만 남은 종목도 찾아준다.
+    // 자동 목록(상승 추세)에서 빠졌더라도 검색으로는 열 수 있고, 선택하면 실시간으로 받아온다.
+    if (nq.length >= 2) {
+      const aliasMap = CFG.searchAliases || {};
+      Object.keys(aliasMap).forEach((sym) => {
+        const key = String(sym).toUpperCase();
+        if (seen.has(key)) return;
+        const aliases = (aliasMap[sym] || []).map(normQuery);
+        if (!aliases.some((a) => a === nq || a.startsWith(nq) || a.includes(nq))) return;
+        const st = state.stocks[key] || state.live[key] || null;
+        seen.add(key);
+        scored.push({
+          s: 6,
+          item: {
+            name: st ? st.name : (aliases[0] || key),
+            symbol: key,
+            market: st ? st.market : (/\.(KS|KQ)$/.test(key) ? 'KR' : 'US'),
+            hasData: !!st,
+          },
+        });
+      });
+    }
+
     // 키워드 그룹('양자' 등)은 그룹에 속한 종목을 모두 보여준다 (설정에 적힌 순서 유지)
     const results = [];
     const picked = new Set();
@@ -496,11 +536,13 @@
   global.Data = {
     loadBundled, loadCatalog, loadIndex, loadSymbolFile, ensureFull,
     fetchLive, get, has, hasFull, allSymbols, search, normalizeInput, resolveKorean,
-    keywordSymbols, aliasesOf,
+    keywordSymbols, aliasesOf, inIndex,
     state,
     get generatedAt() { return state.generatedAt; },
     get source() { return state.source; },
     get catalog() { return state.catalog; },
     get liveMeta() { return state.liveMeta; },
+    get indexReady() { return !!state.indexSymbols; },
+    get curation() { return state.curation; },
   };
 })(window);

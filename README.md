@@ -42,6 +42,7 @@ stock-site/
 │       ├── index.json            # 전체 99종목 요약 (검색·관심종목 이름/가격)
 │       ├── catalog.json          # 검색 자동완성용 종목 사전(불러명 포함)
 │       ├── coins.json            # 빗썸 원화 마켓 전체 시세 요약(거래대금 순위)
+│       ├── symbols.json          # ★ 지금 종목 목록(자동 관리 결과, defaults/universe/_auto)
 │       ├── s/
 │       │   └── AAPL.json …       # 종목별 상세(일봉 2년) — 선택할 때만 내려받음
 │       └── c/
@@ -49,11 +50,13 @@ stock-site/
 ├── scripts/
 │   ├── fetch_stocks.py           # 주식 시세 수집(파이썬 표준 라이브러리만 사용)
 │   ├── fetch_coins.py            # 빗썸 코인 시세·일봉 수집(표준 라이브러리만)
-│   ├── symbols.json              # ★ 갱신할 종목 목록(defaults / universe)
+│   ├── curate.py                 # 종목 목록 규칙(상승 편입·하락 제외·안전장치)
+│   ├── symbols.json              # ★ 초기 시드 목록(첫 실행용)
 │   └── appsscript-cors-proxy.gs  # 주식 실시간용 개인 CORS 프록시(Apps Script)
 ├── .github/workflows/
 │   └── update-stocks.yml         # 평일 2회 주식+코인 데이터 갱신 + Firebase 배포
 ├── tests/
+│   ├── curate_test.py            # 종목 목록 규칙 단위 테스트(네트워크 없음)
 │   ├── ui_smoke_test.py          # 주식 탭 스모크 테스트
 │   ├── coin_smoke_test.py        # 코인 탭 스모크 테스트
 │   └── ui-test.workflow.yml      # PR용 CI 정의(.github/workflows/ 로 옮기면 자동 실행)
@@ -127,9 +130,31 @@ Spark 플랜 무료 한도(2024년 기준): 저장 용량 10GB, 전송 360MB/일
 - 수동 실행: Actions 탭 → *시세 갱신 + Firebase Hosting 자동 배포* → **Run workflow**
   (코드만 바꾸었을 때도 이 실행이 배포까지 합니다)
 
-### 4-2. 종목 추가/삭제
+### 4-2. 종목 추가/삭제 (자동 관리 + 직접 추가)
 
-`scripts/symbols.json`의 `universe`에 종목을 넣으면 다음 갱신 때 `data/s/`에 파일이 생깁니다.
+종목 목록(`public/data/symbols.json`)은 **매 갱신 때 자동으로 관리**됩니다(`scripts/curate.py`).
+사이트의 신호 판정(`utils.js`의 `signalState`)과 같은 기준을 씁니다.
+
+| 판정 | 조건 | 처리 |
+|---|---|---|
+| 상승 추세 | 5일선 > 20일선 정배열 **그리고** 현재가 > 60일선 **그리고** RSI(14) < 70 | 국내·미국 거래대금 상위 후보에서 자동 편입 |
+| 하락 추세 | 5일선 < 20일선 역배열 **그리고** 현재가 < 60일선 | **예외 없이 제외**(양자주·기본 종목 포함) |
+| 그 밖 | 중립·과열(RSI≥70)·판정 불가 | 이미 있으면 유지, 새로 넣지 않음 |
+
+- 후보: 국내는 네이버 증권 시가총액 상위(코스피·코스닥 각 200) 중 거래대금 상위, 미국은 Yahoo 스크리너(거래량·상승률)+관심 종목. 최소 거래대금은 국내 100억원 / 미국 $30M입니다.
+- 안전장치: ① 시세를 못 받은 종목은 지우지 않음 ② 목록이 30종목 밑으로 내려가지 않게 하락 종목 중 나은 순으로 채움 ③ 한 번에 30종목까지만 편입.
+- 기본 묶음(`defaults`)도 함께 다시 고릅니다 — 살아남은 기존 기본 종목을 먼저 두고, 모자라면 상승 추세 → 시가총액 순으로 채웁니다.
+- 실행 기록은 목록 파일의 `_auto`(편입·제외 목록과 사유)와 `data/index.json`의 `curation`에 남고, 사이트 하단에 “상승 추세 N종목 편입 · 하락 추세 M종목 제외”로 표시됩니다.
+
+목록 파일은 두 가지입니다.
+
+| 파일 | 역할 |
+|---|---|
+| `public/data/symbols.json` | **지금 목록**(자동 관리 결과). 워크플로가 `public/data` 와 함께 커밋·배포합니다. |
+| `scripts/symbols.json` | 초기 시드. 위 파일이 없을 때(첫 실행·초기화)만 쓰입니다. |
+
+직접 넣고 싶은 종목은 `public/data/symbols.json`의 `universe`에 넣으면 다음 갱신 때 추세 판정을 함께 받습니다
+(하락 추세면 그 실행에서 다시 빠집니다 — 예외는 두지 않습니다).
 
 ```json
 {
@@ -141,6 +166,8 @@ Spark 플랜 무료 한도(2024년 기준): 저장 용량 10GB, 전송 360MB/일
 - 국내: `005930.KS`(코스피) / `247540.KQ`(코스닥) — 6자리 코드만 적어도 `.KS`로 조회
 - 미국: `AAPL`, `NVDA`, `BRK-B`
 - 수동 갱신: `python3 scripts/fetch_stocks.py --only 005380.KS`
+- 목록은 그대로 두고 시세만: `--no-curate` · 계획만 확인: `--curate-dry-run`
+- 목록을 시드 상태로 되돌리려면 `public/data/symbols.json`을 지우고 다시 실행
 
 ### 4-3. 코인 데이터 (빗썸)
 
@@ -262,14 +289,20 @@ proxyUrls: ['https://내-워커.workers.dev/?url={url}', ...],
 | 차트가 안 보임 | CDN(`cdn.jsdelivr.net`) 접근 차단 여부 확인 |
 | 실시간 새로고침 실패 | 정상입니다(프록시 미설정). 5번 항목 참고 |
 | 데이터가 "오래된 데이터"로 표시 | GitHub Actions 워크플로 실행 여부·권한(Read and write) 확인 |
-| 종목을 추가했는데 "데이터가 없습니다" | `scripts/symbols.json`의 `universe`에 추가 후 갱신, 또는 프록시 설정 |
+| 종목을 추가했는데 "데이터가 없습니다" | `public/data/symbols.json`의 `universe`에 추가 후 갱신, 또는 프록시 설정 |
 | Actions에서 커밋 실패(403) | Settings → Actions → General → Workflow permissions |
 
 ---
 
 ## 9. 개발 팁 / 테스트
 
-`tests/ui_smoke_test.py`는 주식 탭 63개 항목(첫 화면, 차트 3패널 정렬, 기간·봉·MA 토글,
+종목 목록 규칙(상승 편입·하락 제외·후보 필터·안전장치)은 네트워크 없이 도는 단위 테스트로 확인합니다.
+
+```bash
+python tests/curate_test.py        # 35개 항목 (지표 일치, 추세 판정, 후보 필터, 계획·안전장치, symbols.json 쓰기/읽기)
+```
+
+`tests/ui_smoke_test.py`는 주식 탭 항목(첫 화면, 차트 3패널 정렬, 기간·봉·MA 토글,
 신호 배지·미니 점·차트 마커·신호 토글·신호 계산 로직, 테마, 검색·추가, 없는 종목 안내, 메모 유지,
 삭제/실행취소, 백업, 모바일 레이아웃, 콘솔 오류)을,
 `tests/coin_smoke_test.py`는 코인 탭 44개 항목(탭 전환, 거래대금 순 목록, 코인 지표·변동성 돌파·RSI,

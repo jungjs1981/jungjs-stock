@@ -303,6 +303,9 @@ html[data-theme="light"] #themeBtn .ico-sun { display: block; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .watch-item .w-code { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 자동 관리 목록(상승 추세)에서 빠진 종목 — 직접 추가해 둔 관심종목은 그대로 보여 준다 */
+.watch-item.is-outside { opacity: 0.62; }
+.watch-item.is-outside .w-code { color: var(--muted); opacity: 0.9; }
 .watch-item .w-price { text-align: right; font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
 .watch-item .w-chg { text-align: right; font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .watch-item .spark { grid-column: 2; justify-self: end; opacity: 0.9; margin-top: -2px; }
