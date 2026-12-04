@@ -91,29 +91,68 @@
   "TECH",
   "IONQ",
   "CSCO",
-  "RBRK"
+  "RBRK",
+  "437730.KQ",
+  "277810.KQ",
+  "092870.KQ",
+  "222800.KQ",
+  "069540.KQ",
+  "402340.KS",
+  "ENTG",
+  "028050.KS",
+  "006360.KS"
  ],
  "_auto": {
-  "updatedAt": "2026-12-04T08:51:00+09:00",
+  "updatedAt": "2026-12-04T09:54:29+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 78,
-  "addedCount": 3,
+  "kept": 81,
+  "addedCount": 9,
   "removedCount": 0,
   "added": [
    {
-    "symbol": "IONQ",
-    "name": "IonQ, Inc.",
-    "momentum20": 17.26
+    "symbol": "437730.KQ",
+    "name": "삼현",
+    "momentum20": 72.78
    },
    {
-    "symbol": "CSCO",
-    "name": "Cisco Systems, Inc.",
-    "momentum20": 5.26
+    "symbol": "277810.KQ",
+    "name": "레인보우로보틱스",
+    "momentum20": 69.47
    },
    {
-    "symbol": "RBRK",
-    "name": "Rubrik, Inc.",
-    "momentum20": -0.21
+    "symbol": "092870.KQ",
+    "name": "엑시콘",
+    "momentum20": 67.55
+   },
+   {
+    "symbol": "222800.KQ",
+    "name": "심텍",
+    "momentum20": 36.58
+   },
+   {
+    "symbol": "069540.KQ",
+    "name": "빛과전자",
+    "momentum20": 30.91
+   },
+   {
+    "symbol": "402340.KS",
+    "name": "SK스퀘어",
+    "momentum20": 23.9
+   },
+   {
+    "symbol": "ENTG",
+    "name": "Entegris, Inc.",
+    "momentum20": 19.54
+   },
+   {
+    "symbol": "028050.KS",
+    "name": "삼성E&A",
+    "momentum20": 10.74
+   },
+   {
+    "symbol": "006360.KS",
+    "name": "GS건설",
+    "momentum20": 8.91
    }
   ],
   "removed": [],
