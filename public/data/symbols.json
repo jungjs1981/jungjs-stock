@@ -109,34 +109,20 @@
   "218410.KQ",
   "053800.KQ",
   "IONQ",
-  "RBRK"
+  "RBRK",
+  "071050.KS"
  ],
  "_auto": {
-  "updatedAt": "2026-12-04T17:38:50+09:00",
+  "updatedAt": "2026-12-04T17:49:09+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 95,
-  "addedCount": 4,
+  "kept": 99,
+  "addedCount": 1,
   "removedCount": 0,
   "added": [
    {
-    "symbol": "218410.KQ",
-    "name": "RFHIC",
-    "momentum20": 76.34
-   },
-   {
-    "symbol": "053800.KQ",
-    "name": "안랩",
-    "momentum20": 67.91
-   },
-   {
-    "symbol": "IONQ",
-    "name": "IonQ, Inc.",
-    "momentum20": 17.26
-   },
-   {
-    "symbol": "RBRK",
-    "name": "Rubrik, Inc.",
-    "momentum20": -0.21
+    "symbol": "071050.KS",
+    "name": "한국금융지주",
+    "momentum20": 29.52
    }
   ],
   "removed": [],
