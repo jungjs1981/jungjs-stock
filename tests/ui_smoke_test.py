@@ -190,7 +190,36 @@ def main() -> int:
         check("상세 화면 표시", page.locator("#detailWrap").is_visible() and page.locator("#stockListView").is_hidden())
         check("상세 종목명 일치", page.locator("#stockName").inner_text() == first_name, page.locator("#stockName").inner_text())
         check("상세 현재가 표시", page.locator("#stockPrice").inner_text() != "—", page.locator("#stockPrice").inner_text())
-        check("지표 카드 8개", page.locator(".metric").count() == 8, str(page.locator(".metric").count()))
+        check("지표 카드 9개", page.locator(".metric").count() == 9, str(page.locator(".metric").count()))
+
+        # 신호 백테스트 카드 — 종목 상세에 과거 신호 승률/평균 수익률이 보여야 한다.
+        bt_card = page.evaluate("""() => {
+          const cards = Array.from(document.querySelectorAll('.metric'));
+          const c = cards.find((el) => (el.querySelector('.k') || {}).textContent
+            && el.querySelector('.k').textContent.indexOf('신호 백테스트') >= 0);
+          if (!c) return null;
+          const st = window.Data.get(decodeURIComponent(location.hash.replace(/^#stock=/, ''))) || {};
+          const bt = st.signalBacktest || null;
+          return {
+            value: (c.querySelector('.v') || {}).textContent || '',
+            sub: (c.querySelector('.s') || {}).textContent || '',
+            trades: bt ? bt.trades : null,
+            winRate: bt ? bt.winRate : null,
+            enough: bt ? !!bt.enough : null,
+          };
+        }""")
+        check("상세에 신호 백테스트 카드", bool(bt_card), json.dumps(bt_card, ensure_ascii=False))
+        check("백테스트 카드 값 = 데이터(승률/표본 부족)",
+              bool(bt_card) and (
+                  (bt_card["enough"] and ("승률" in bt_card["value"])
+                   and (f"{bt_card['trades']}회" in bt_card["value"]))
+                  or (not bt_card["enough"] and bt_card["value"] == "표본 부족")
+              ),
+              json.dumps(bt_card, ensure_ascii=False))
+        check("백테스트 카드에 평균·누적 수익률", bool(bt_card) and (
+              bt_card["enough"] and ("평균" in bt_card["sub"]) and ("누적" in bt_card["sub"])
+              or not bt_card["enough"]),
+              json.dumps(bt_card, ensure_ascii=False))
         check("차트 3패널 렌더", page.locator("#priceChart canvas").count() > 0
               and page.locator("#volumeChart canvas").count() > 0
               and page.locator("#rsiChart canvas").count() > 0)
@@ -430,7 +459,15 @@ def main() -> int:
         mob.wait_for_timeout(2200)
         check("모바일 카드 → 상세", mob.locator("#detailWrap").is_visible() and mob.locator("#priceChart canvas").count() > 0)
         check("모바일 상세 가로 스크롤 없음", mob.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 1)
+        check("모바일 상세에 신호 백테스트 카드", mob.evaluate("""() => {
+          const c = Array.from(document.querySelectorAll('#metrics .metric')).find(
+            (el) => el.textContent.indexOf('신호 백테스트') >= 0);
+          if (!c) return false;
+          const box = c.getBoundingClientRect();
+          return box.width > 0 && box.right <= window.innerWidth + 1 && box.height > 0;
+        }"""))
         mob.screenshot(path=os.path.join(SHOTS, "09-mobile-detail.png"), full_page=True)
+        mob.locator("#metrics").screenshot(path=os.path.join(SHOTS, "09b-mobile-metrics.png"))
         mob.close()
 
         check("콘솔 오류 없음", len(errors) == 0, "; ".join(errors[:3]))

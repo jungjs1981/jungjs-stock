@@ -31,6 +31,7 @@ GitHub Actions(.github/workflows/update-stocks.yml)에서 주기적으로 실행
   python scripts/fetch_stocks.py --no-coins       # 주식만
   python scripts/fetch_stocks.py --no-curate      # 종목 목록은 그대로 두고 시세만
   python scripts/fetch_stocks.py --curate-dry-run # 편입·제외 계획만 출력(파일 변경 없음)
+  python scripts/fetch_stocks.py --backtest-only  # 저장된 일봉으로 신호 백테스트만 재계산
 """
 
 from __future__ import annotations
@@ -59,6 +60,7 @@ SYMBOLS_FILE = os.path.join(ROOT, "scripts", "symbols.json")   # 초기 시드(�
 STATE_FILE = os.path.join(DATA_DIR, "symbols.json")        # 자동 관리 결과(워크플로가 그대로 커밋하는 위치)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import backtest  # noqa: E402  (같은 폴더의 신호 백테스트 모듈)
 import curate  # noqa: E402  (같은 폴더의 종목 목록 규칙 모듈)
 
 KST = timezone(timedelta(hours=9))
@@ -489,6 +491,8 @@ def build_stock(symbol: str) -> dict:
         "source": "yahoo+naver" if market == "KR" else "yahoo",
         "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "candles": base.get("candles", []),
+        # 과거 신호 백테스트 (차트에 찍히는 매수·매도 신호와 같은 규칙)
+        "signalBacktest": backtest.backtest_signals(base.get("candles")),
     }
 
 
@@ -506,6 +510,11 @@ def summarize(stock: dict) -> dict:
     spark = curate.spark_closes(stock.get("candles"), 30)
     if spark:
         out["spark"] = spark
+    # 신호 백테스트 — 봇도 index.json 만 읽어 바로 쓸 수 있게 평면 필드로도 넣는다
+    bt = stock.get("signalBacktest")
+    if bt is None and stock.get("candles"):
+        bt = backtest.backtest_signals(stock.get("candles"))
+    out.update(backtest.summary_fields(bt))
     return out
 
 
@@ -614,6 +623,59 @@ def write_symbols_json(defaults, universe, record) -> None:
     os.replace(tmp, STATE_FILE)
 
 
+def refresh_backtests(universe, index_items, bundle_stocks) -> int:
+    """저장된 일봉(public/data/s/*.json)만으로 신호 백테스트를 다시 계산한다.
+
+    시세 조회가 없어 빠르고, 기존 시세·목록·수집 기록은 건드리지 않는다.
+    index.json 항목과 기본 묶음(stocks.json)에도 같은 값을 써 넣어 봇과 화면이 바로 쓴다.
+    """
+    done, missing = 0, []
+    for sym in universe:
+        path = os.path.join(SYMBOL_DIR, file_slug(sym) + ".json")
+        stock = read_json(path)
+        if not stock or not stock.get("candles"):
+            missing.append(sym)
+            continue
+        bt = backtest.backtest_signals(stock.get("candles"))
+        if stock.get("signalBacktest") != bt:
+            stock["signalBacktest"] = bt
+            write_json(path, stock)
+        if sym in bundle_stocks:
+            bundle_stocks[sym]["signalBacktest"] = bt
+        if sym in index_items:
+            index_items[sym].update(backtest.summary_fields(bt))
+        done += 1
+
+    now = datetime.now(KST).isoformat(timespec="seconds")
+    old_index = read_json(INDEX_FILE, {}) or {}
+    items = sorted(index_items.values(), key=lambda x: (x.get("market") or "", x.get("symbol") or ""))
+    payload = {
+        "generatedAt": old_index.get("generatedAt"),
+        "backtestAt": now,
+        "count": len(items),
+        "items": items,
+    }
+    if old_index.get("curation"):
+        payload["curation"] = old_index["curation"]
+    write_json(INDEX_FILE, payload)
+
+    old_bundle = read_json(BUNDLE_FILE, {}) or {}
+    if old_bundle:
+        bundle = dict(old_bundle)
+        bundle["stocks"] = {k: v for k, v in bundle_stocks.items() if k in (old_bundle.get("stocks") or {})}
+        bundle["symbols"] = [s for s in (old_bundle.get("symbols") or []) if s in bundle["stocks"]]
+        write_json(BUNDLE_FILE, bundle)
+
+    print(
+        f"\n신호 백테스트 재계산 완료 — {done}종목 (일봉 없음 {len(missing)})\n"
+        f"  · public/data/index.json  ({len(items)}종목, backtestAt {now})\n"
+        f"  · public/data/s/*.json · stocks.json 동기화"
+    )
+    if missing:
+        print("  · 일봉이 없어 건너뛴 종목: " + ", ".join(missing[:10]) + (" 외" if len(missing) > 10 else ""))
+    return 0
+
+
 def run_coin_collector(top: int = 50) -> None:
     """빗썸 코인 스냅샷(fetch_coins.py)을 이어서 수집한다. 실패해도 주식 결과는 그대로 둔다."""
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fetch_coins.py")
@@ -633,6 +695,7 @@ def main() -> int:
     ap.add_argument("--no-coins", action="store_true", help="빗썸 코인 수집을 건너뛴다")
     ap.add_argument("--no-curate", action="store_true", help="종목 목록 자동 관리(편입/제외)를 건너뛴다")
     ap.add_argument("--curate-dry-run", action="store_true", help="편입/제외 계획만 출력하고 파일은 그대로 둔다")
+    ap.add_argument("--backtest-only", action="store_true", help="저장된 일봉으로 신호 백테스트만 다시 계산(시세 조회 없음)")
     args = ap.parse_args()
 
     defaults, universe = load_symbols()
@@ -648,6 +711,10 @@ def main() -> int:
     index_items = {i["symbol"]: i for i in (old_index.get("items") or []) if i.get("symbol")}
     old_bundle = read_json(BUNDLE_FILE, {}) or {}
     bundle_stocks = dict(old_bundle.get("stocks") or {})
+
+    # 신호 백테스트만 다시 계산 (시세 조회 없이 저장된 일봉만 쓴다)
+    if args.backtest_only:
+        return refresh_backtests(universe, index_items, bundle_stocks)
 
     ok, failed = 0, []
     collected: dict[str, dict | None] = {}

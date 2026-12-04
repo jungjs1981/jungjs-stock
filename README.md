@@ -169,6 +169,40 @@ Spark 플랜 무료 한도(2024년 기준): 저장 용량 10GB, 전송 360MB/일
 - 목록은 그대로 두고 시세만: `--no-curate` · 계획만 확인: `--curate-dry-run`
 - 목록을 시드 상태로 되돌리려면 `public/data/symbols.json`을 지우고 다시 실행
 
+### 4-2-1. 신호 백테스트 (종목별 과거 신호 승률)
+
+차트에 찍히는 매수(▲)·매도(▼) 신호를 그대로 따라 과거에 사고팔았다면 어땠는지를
+종목마다 계산해 함께 저장합니다(`scripts/backtest.py`). 신호 규칙은 차트와 같은
+`utils.js computeSignals`입니다.
+
+- 매수: 5일선이 20일선 상향 돌파(골든크로스) **또는** RSI(14) 30 이하 → 30 위 회복
+- 매도: 5일선이 20일선 하향 이탈(데드크로스) **또는** RSI(14) 70 이상 → 70 아래 이탈
+- 같은 방향 신호는 5봉 안에서 중복으로 치지 않고, 신호 발생일 **종가**에 사고팔았습니다(수수료·세금 미반영).
+- 매도 신호가 아직 없는 보유분은 완결 매매에 넣지 않고 `open`(진행 중)으로 따로 표시합니다.
+- 3회 미만이면 `enough: false` → 사이트는 `표본 부족`으로 표시합니다.
+
+저장 위치
+
+| 필드 | 어디에 | 뜻 |
+|---|---|---|
+| `signalBacktest` | `data/s/{SYMBOL}.json`, `data/index.json`, `data/stocks.json` | 승률·평균·누적·최고·최저·평균 보유일·기간·진행 중 보유 등 전체 결과 |
+| `signalTrades` / `signalWinRate` / `signalAvgReturn` / `signalTotalReturn` | `data/index.json` | 봇이 바로 읽는 평면 값 (완결 매매 수, 승률 %, 평균 수익률 %, 복리 누적 %) |
+| `signalEnough` | `data/index.json` | 표본 3회 이상 여부 |
+
+```json
+"signalTrades": 15, "signalWinRate": 46.7, "signalAvgReturn": 1.42,
+"signalTotalReturn": 20.95, "signalEnough": true,
+"signalBacktest": { "trades": 15, "wins": 7, "losses": 8, "winRate": 46.7,
+  "avgReturn": 1.42, "totalReturn": 20.95, "best": 18.33, "worst": -5.17,
+  "avgDays": 15.1, "open": { "since": "2026-11-10", "return": -0.48 },
+  "from": "2024-12-04", "to": "2026-12-03", "bars": 501 }
+```
+
+- 시세 갱신(`fetch_stocks.py`) 때마다 자동으로 다시 계산됩니다.
+- 시세를 다시 받지 않고 저장된 일봉만으로 다시 계산: `python3 scripts/fetch_stocks.py --backtest-only`
+  (index.json·종목 파일·기본 묶음이 함께 갱신되고, 발취 시각 `generatedAt` 은 그대로 두고 `backtestAt` 만 남깁니다)
+- 사이트 종목 상세 맨 위 `신호 백테스트` 카드와 목록 카드의 `승률 N%` 칩으로 보입니다.
+
 ### 4-3. 코인 데이터 (빗썸)
 
 코인은 빗썸 원화 마켓 **전체**를 다루지만, 저장소 크기를 아끼기 위해 **일봉 상세는 거래대금 상위 50개**만
@@ -299,11 +333,12 @@ proxyUrls: ['https://내-워커.workers.dev/?url={url}', ...],
 종목 목록 규칙(상승 편입·하락 제외·후보 필터·안전장치)은 네트워크 없이 도는 단위 테스트로 확인합니다.
 
 ```bash
-python tests/curate_test.py        # 35개 항목 (지표 일치, 추세 판정, 후보 필터, 계획·안전장치, symbols.json 쓰기/읽기)
+python tests/curate_test.py        # 38개 항목 (지표 일치, 추세 판정, 후보 필터, 계획·안전장치, symbols.json 쓰기/읽기)
+python tests/backtest_test.py      # 12개 항목 (신호 규칙, 승률·평균·복리 계산, 표본 판정, index 요약 필드)
 ```
 
 `tests/ui_smoke_test.py`는 주식 탭 항목(첫 화면, 차트 3패널 정렬, 기간·봉·MA 토글,
-신호 배지·미니 점·차트 마커·신호 토글·신호 계산 로직, 테마, 검색·추가, 없는 종목 안내, 메모 유지,
+신호 배지·미니 점·차트 마커·신호 토글·신호 계산 로직·신호 백테스트 카드, 테마, 검색·추가, 없는 종목 안내, 메모 유지,
 삭제/실행취소, 백업, 모바일 레이아웃, 콘솔 오류)을,
 `tests/coin_smoke_test.py`는 코인 탭 44개 항목(탭 전환, 거래대금 순 목록, 코인 지표·변동성 돌파·RSI,
 코인 차트 3패널·신호, 기간·봉·신호 토글, 코인 검색, 상위 50 밖 코인 조회, 새로고침·자동 갱신,

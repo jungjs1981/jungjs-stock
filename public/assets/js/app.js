@@ -557,7 +557,14 @@
   function sparkSvg(st) {
     let closes = Array.isArray(st.spark) && st.spark.length ? st.spark : null;
     if (!closes && st.candles && st.candles.length) closes = st.candles.map((c) => c.c);
-    if (!closes || closes.length < 2) return '';
+    if (!closes || closes.length < 2) {
+      // 일봉이 한 개뿐인 종목도 카드 모양이 깨지지 않도록 흐린 자리표시선을 그린다.
+      return (
+        '<svg width="62" height="22" viewBox="0 0 62 22" aria-hidden="true" focusable="false">' +
+        '<line x1="2" y1="11" x2="60" y2="11" stroke="currentColor" stroke-width="1.5" ' +
+        'stroke-linecap="round" stroke-dasharray="3 3" opacity="0.3" /></svg>'
+      );
+    }
     const up = closes[closes.length - 1] >= closes[0];
     return U.sparkline(closes.map((c) => ({ c })), 62, 22, up);
   }
@@ -619,6 +626,10 @@
     const sigHtml = sig
       ? `<span class="sig-badge is-${sig.level}" title="${U.escapeHtml(sig.reason)} (참고용, 투자 권유 아님)"><i></i>${sig.label}</span>`
       : '<span class="sig-badge is-none"><i></i>신호 없음</span>';
+    const bt = st.signalBacktest;
+    const btChip = bt && bt.enough && bt.winRate != null
+      ? `<span class="bt-chip" title="과거 신호 ${bt.trades}회 · 평균 ${U.fmtPercent(bt.avgReturn)} · 누적 ${U.fmtPercent(bt.totalReturn)} (${U.escapeHtml(bt.from || '')}~${U.escapeHtml(bt.to || '')})">승률 ${U.fmtNum(bt.winRate, 0)}%</span>`
+      : '';
 
     node.innerHTML =
       `<div class="sc-top">` +
@@ -634,7 +645,7 @@
       `</div>` +
       `<div class="sc-quote"><span class="sc-price">${U.escapeHtml(price)}</span>` +
         `<span class="sc-chg ${cls}">${U.escapeHtml(chg)}</span></div>` +
-      `<div class="sc-foot">${sigHtml}<span class="sc-spark">${sparkSvg(st)}</span></div>`;
+      `<div class="sc-foot"><span class="sc-foot-left">${sigHtml}${btChip}</span><span class="sc-spark">${sparkSvg(st)}</span></div>`;
     return node;
   }
 
@@ -904,6 +915,8 @@
     const pctFromHigh = stock.high52w && stock.price ? ((stock.price / stock.high52w - 1) * 100) : null;
     const pctFromLow = stock.low52w && stock.price ? ((stock.price / stock.low52w - 1) * 100) : null;
 
+    renderBacktestMetric(stock, box);
+
     card('시가총액', U.fmtMarketCap(stock.marketCap, cur), cur === 'KRW' ? '원화 기준' : '달러 기준');
 
     card(
@@ -953,6 +966,61 @@
         `<span>${U.fmtPriceShort(stock.high52w, cur)}</span></div>`;
       box.appendChild(div);
     }
+  }
+
+  /**
+   * 신호 백테스트 카드 — 차트에 찍히는 매수(▲)·매도(▼) 신호를 그대로 따라
+   * 과거에 사고팔았다면 어땠는지를 승률·평균·누적으로 보여 준다.
+   * (계산은 scripts/backtest.py, 신호 규칙은 차트와 동일)
+   */
+  function renderBacktestMetric(stock, box) {
+    const bt = stock.signalBacktest;
+    const info =
+      '차트의 매수(▲)·매도(▼) 신호와 같은 규칙(5·20일선 교차, RSI(14) 30·70 반전)으로 과거 일봉을 매매한 결과입니다. ' +
+      '신호 발생일 종가에 사고팔았으며 수수료·세금은 반영하지 않았습니다. 과거 성적이 미래 수익을 보장하지 않습니다.';
+    const div = document.createElement('div');
+    div.className = 'metric wide bt-card';
+    const title =
+      '<div class="k">신호 백테스트' +
+      `<span class="info" title="${U.escapeHtml(info)}">?</span></div>`;
+    const period = bt && bt.bars && bt.from && bt.to
+      ? `<div class="s bt-span">${U.escapeHtml(bt.from)}~${U.escapeHtml(bt.to)} · 일봉 ${bt.bars}개</div>`
+      : '';
+
+    if (!bt || !bt.bars || !bt.enough) {
+      const n = (bt && bt.trades) || 0;
+      const value = !bt || !bt.bars ? '—' : '표본 부족';
+      const sub = !bt || !bt.bars
+        ? '계산할 일봉이 없습니다'
+        : `${n ? `완결 매매 ${n}회 — ` : ''}${(bt && bt.minTrades) || 3}회 이상부터 승률 표시`;
+      div.innerHTML = title +
+        `<div class="bt-body"><div class="bt-main">` +
+        `<div class="v">${value}</div><div class="s">${sub}</div>${period}` +
+        '</div></div>';
+      box.appendChild(div);
+      return;
+    }
+
+    const wrText = Number.isInteger(bt.winRate) ? String(bt.winRate) : Number(bt.winRate).toFixed(1);
+    const bits = [
+      `평균 <span class="${U.dirClass(bt.avgReturn)}">${U.fmtPercent(bt.avgReturn)}</span>`,
+      `누적 <span class="${U.dirClass(bt.totalReturn)}">${U.fmtPercent(bt.totalReturn)}</span>`,
+    ];
+    if (bt.open) {
+      bits.push(`보유 중 <span class="${U.dirClass(bt.open.return)}">${U.fmtPercent(bt.open.return)}</span>`);
+    }
+    const wins = bt.wins != null ? bt.wins : Math.round((bt.winRate / 100) * bt.trades);
+    const losses = Math.max(0, bt.trades - wins);
+    const barLabel = `${bt.trades}회 중 ${wins}승 ${losses}패`;
+    const bar =
+      `<div class="bt-bar" role="img" aria-label="${barLabel}" title="${barLabel}">` +
+      `<span class="bt-win" style="width:${Math.max(2, Math.min(98, bt.winRate)).toFixed(1)}%"></span></div>`;
+    div.innerHTML = title +
+      `<div class="bt-body"><div class="bt-main">` +
+      `<div class="v">승률 ${wrText}% <small>(${bt.trades}회 · ${wins}승 ${losses}패)</small></div>` +
+      `<div class="s">${bits.join(' · ')}</div>${period}` +
+      `</div>${bar}</div>`;
+    box.appendChild(div);
   }
 
   /** 헤더 종합 신호 배지 — 화면에 보이는 봉(일/주) 기준 최근 상태를 점수화해 표시한다. */

@@ -145,7 +145,7 @@
           // 일봉(candles)은 번들/상세 파일 것을 그대로 쓴다.
           ['name', 'ticker', 'market', 'exchange', 'currency', 'price', 'prevClose', 'change',
             'changePercent', 'volume', 'marketCap', 'per', 'pbr', 'high52w', 'low52w',
-            'dividendYield', 'updatedAt'].forEach((k) => {
+            'dividendYield', 'updatedAt', 'signalBacktest'].forEach((k) => {
             if (summary[k] !== null && summary[k] !== undefined && summary[k] !== '') cur[k] = summary[k];
           });
           if (item.trend) cur.trend = item.trend;
@@ -233,6 +233,8 @@
       source: s.source || '',
       updatedAt: s.updatedAt || null,
       trend: s.trend || null,
+      // 과거 신호 백테스트 (index.json·종목 파일이 넣어 준다)
+      signalBacktest: s.signalBacktest && typeof s.signalBacktest === 'object' ? s.signalBacktest : null,
       // 메인 목록 카드의 미니 스파크라인용 최근 종가 (index.json 이 넣어 준다)
       spark: Array.isArray(s.spark)
         ? s.spark.map((v) => Number(v)).filter((v) => isFinite(v))
