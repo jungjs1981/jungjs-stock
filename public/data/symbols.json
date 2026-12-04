@@ -113,18 +113,12 @@
   "071050.KS"
  ],
  "_auto": {
-  "updatedAt": "2026-12-04T17:49:09+09:00",
+  "updatedAt": "2026-12-04T18:44:19+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 99,
-  "addedCount": 1,
+  "kept": 100,
+  "addedCount": 0,
   "removedCount": 0,
-  "added": [
-   {
-    "symbol": "071050.KS",
-    "name": "한국금융지주",
-    "momentum20": 29.52
-   }
-  ],
+  "added": [],
   "removed": [],
   "floorKept": [],
   "noData": 0
