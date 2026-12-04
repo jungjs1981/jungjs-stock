@@ -108,60 +108,13 @@
   "BIIB"
  ],
  "_auto": {
-  "updatedAt": "2026-12-04T10:04:29+09:00",
+  "updatedAt": "2026-12-04T11:01:43+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 88,
-  "addedCount": 7,
-  "removedCount": 2,
-  "added": [
-   {
-    "symbol": "307950.KS",
-    "name": "현대오토에버",
-    "momentum20": 50.0
-   },
-   {
-    "symbol": "NTSK",
-    "name": "Netskope, Inc.",
-    "momentum20": 29.67
-   },
-   {
-    "symbol": "489790.KS",
-    "name": "한화비전",
-    "momentum20": 25.2
-   },
-   {
-    "symbol": "ZS",
-    "name": "Zscaler, Inc.",
-    "momentum20": 17.7
-   },
-   {
-    "symbol": "PANW",
-    "name": "Palo Alto Networks, Inc.",
-    "momentum20": 15.53
-   },
-   {
-    "symbol": "003490.KS",
-    "name": "대한항공",
-    "momentum20": 6.89
-   },
-   {
-    "symbol": "BIIB",
-    "name": "Biogen Inc.",
-    "momentum20": 4.31
-   }
-  ],
-  "removed": [
-   {
-    "symbol": "IONQ",
-    "name": "IonQ, Inc.",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 51.2 중립"
-   },
-   {
-    "symbol": "RBRK",
-    "name": "Rubrik, Inc.",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 42.6 중립"
-   }
-  ],
+  "kept": 95,
+  "addedCount": 0,
+  "removedCount": 0,
+  "added": [],
+  "removed": [],
   "floorKept": [],
   "noData": 0
  }
