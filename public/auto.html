@@ -10,7 +10,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="assets/css/styles.css?v=20261203-1" />
-<link rel="stylesheet" href="assets/css/auto.css?v=20261203-1" />
+<link rel="stylesheet" href="assets/css/auto.css?v=20261204-1" />
 <script>
   try {
     var t = localStorage.getItem('sajong.theme') || 'dark';
@@ -84,26 +84,57 @@
 
     <!-- 4) 대시보드 -->
     <section id="board" hidden>
-      <div class="auto-summary">
-        <div class="summary-left">
-          <h1>자동매매 봇 <span id="botCount" class="count">7</span></h1>
-          <p class="muted" id="summaryLine">—</p>
-        </div>
-        <div class="summary-right">
-          <button id="refreshBtn" class="ghost-btn" type="button">새로고침</button>
-          <button id="stopAllBtn" class="danger-btn" type="button">전체 일괄 중지</button>
-        </div>
-      </div>
-
       <p id="boardMsg" class="auto-banner" hidden></p>
 
-      <div id="botGrid" class="bot-grid" aria-live="polite"></div>
+      <div class="auto-tabs" role="tablist" aria-label="자동매매 화면 전환">
+        <button id="tabBots" class="auto-tab is-active" type="button" role="tab"
+                aria-selected="true" aria-controls="botsPanel">봇 제어 <span id="tabBotCount" class="tab-count">7</span></button>
+        <button id="tabToss" class="auto-tab" type="button" role="tab"
+                aria-selected="false" aria-controls="tossPanel">토스 종목 <span id="tabTossCount" class="tab-count">—</span></button>
+      </div>
 
-      <p class="auto-foot muted">
-        · 스위치는 실제 서버의 systemd 유닛을 켜고 끕니다. 켠 뒤에는 봇의 규칙에 따라 실제 주문이 나갈 수 있습니다.<br />
-        · 한투 봇 두 개는 타이머로 돌아 장 시작 시각(08:50·08:52)에 자동 실행됩니다. 장중에 켜면 즉시 실행됩니다.<br />
-        · 화면은 10초마다 자동 갱신됩니다. 제어 서버: <span id="apiHost" class="mono">—</span>
-      </p>
+      <section id="botsPanel" class="auto-panel" role="tabpanel" aria-labelledby="tabBots">
+        <div class="auto-summary">
+          <div class="summary-left">
+            <h1>자동매매 봇 <span id="botCount" class="count">7</span></h1>
+            <p class="muted" id="summaryLine">—</p>
+          </div>
+          <div class="summary-right">
+            <button id="refreshBtn" class="ghost-btn" type="button">새로고침</button>
+            <button id="stopAllBtn" class="danger-btn" type="button">전체 일괄 중지</button>
+          </div>
+        </div>
+
+        <div id="botGrid" class="bot-grid" aria-live="polite"></div>
+
+        <p class="auto-foot muted">
+          · 스위치는 실제 서버의 systemd 유닛을 켜고 끕니다. 켠 뒤에는 봇의 규칙에 따라 실제 주문이 나갈 수 있습니다.<br />
+          · 한투 봇 두 개는 타이머로 돌아 장 시작 시각(08:50·08:52)에 자동 실행됩니다. 장중에 켜면 즉시 실행됩니다.<br />
+          · 화면은 10초마다 자동 갱신됩니다. 제어 서버: <span id="apiHost" class="mono">—</span>
+        </p>
+      </section>
+
+      <section id="tossPanel" class="auto-panel" role="tabpanel" aria-labelledby="tabToss" hidden>
+        <div class="auto-summary">
+          <div class="summary-left">
+            <h1>토스 종목 <span id="tossCount" class="count">0</span></h1>
+            <p class="muted" id="tossSummary">불러오는 중…</p>
+          </div>
+          <div class="summary-right">
+            <button id="tossRefreshBtn" class="ghost-btn" type="button">새로고침</button>
+          </div>
+        </div>
+
+        <p id="tossMsg" class="auto-banner" hidden></p>
+
+        <div id="tossGrid" class="toss-grid" aria-live="polite"></div>
+
+        <p class="auto-foot muted">
+          · 토스 봇(toss-trailing-bot)이 들고 있는 종목만 보입니다. 아래는 봇이 정규장에서 실제로 쓰는 매도 기준입니다.<br />
+          · 1차 1시간봉 MA10 이탈 → 기준 정수주의 30% · 2차 1시간봉 MA15 이탈 → 추가 30% · 3차 일봉 MA20 이탈 → 남은 정수주 전량<br />
+          · 예정가는 그 이평선 값이고, 금액은 예정가 × 해당 단계 수량입니다. 1주 미만 소수점은 봇이 팔지 않습니다. 화면은 10초마다 자동 갱신됩니다.
+        </p>
+      </section>
     </section>
   </main>
 </div>
@@ -122,6 +153,6 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="assets/js/config.js?v=20261203-2"></script>
-<script type="module" src="assets/js/auto.js?v=20261203-2"></script>
+<script type="module" src="assets/js/auto.js?v=20261204-1"></script>
 </body>
 </html>

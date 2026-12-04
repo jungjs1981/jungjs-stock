@@ -26,6 +26,11 @@ const els = {
   apiHost: $('apiHost'), themeBtn: $('themeBtn'), toast: $('toast'),
   dialog: $('confirmDialog'), dialogTitle: $('confirmTitle'), dialogBody: $('confirmBody'),
   confirmOk: $('confirmOk'),
+  // 탭 · 토스 종목
+  tabBots: $('tabBots'), tabToss: $('tabToss'), tabBotCount: $('tabBotCount'),
+  tabTossCount: $('tabTossCount'), botsPanel: $('botsPanel'), tossPanel: $('tossPanel'),
+  tossGrid: $('tossGrid'), tossSummary: $('tossSummary'), tossCount: $('tossCount'),
+  tossMsg: $('tossMsg'), tossRefreshBtn: $('tossRefreshBtn'),
 };
 
 let auth = null;
@@ -34,6 +39,9 @@ let timer = null;
 let busy = false;
 let bots = [];
 let lastFetch = 0;
+let activeTab = 'bots';
+let tossPositions = [];
+let tossBusy = false;
 
 /* ── 작은 도우미 ─────────────────────────────────────────────── */
 function show(section) {
@@ -57,6 +65,31 @@ function fmtTime(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+/* ── 숫자 표기 ──────────────────────────────────────────────── */
+function fmtMoney(value, currency) {
+  if (value === null || value === undefined || value === '') return '—';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '—';
+  if (currency === 'KRW') return '₩' + Math.round(n).toLocaleString('ko-KR');
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtPrice(value, currency) {
+  if (value === null || value === undefined || value === '') return '—';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '—';
+  if (currency === 'KRW') return '₩' + Math.round(n).toLocaleString('ko-KR');
+  const fourDecimals = Math.abs(n - Math.round(n * 100) / 100) > 1e-9;
+  const digits = fourDecimals ? 4 : 2;
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+function fmtQty(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return value === null || value === undefined ? '—' : String(value);
+  return n.toLocaleString('en-US', { maximumFractionDigits: 6 });
 }
 
 function askConfirm(title, body, okLabel) {
@@ -150,6 +183,7 @@ function initAuth() {
       els.signOutBtn.hidden = false;
       els.deniedEmail.textContent = '';
       show('board');
+      selectTab(activeTab);
       startPolling();
     } else if (user) {
       els.whoami.hidden = true;
@@ -162,7 +196,13 @@ function initAuth() {
       els.signOutBtn.hidden = true;
       stopPolling();
       bots = [];
+      tossPositions = [];
       els.botGrid.replaceChildren();
+      if (els.tossGrid) els.tossGrid.replaceChildren();
+      if (els.tossCount) els.tossCount.textContent = '0';
+      if (els.tabTossCount) els.tabTossCount.textContent = '—';
+      if (els.tossSummary) els.tossSummary.textContent = '—';
+      setTossMsg('');
       show('gate');
     }
   });
@@ -221,6 +261,34 @@ function setBanner(message) {
   els.boardMsg.textContent = message;
 }
 
+function setTossMsg(message) {
+  if (!els.tossMsg) return;
+  if (!message) {
+    els.tossMsg.hidden = true;
+    els.tossMsg.textContent = '';
+    return;
+  }
+  els.tossMsg.hidden = false;
+  els.tossMsg.textContent = message;
+}
+
+/* ── 탭 (봇 제어 / 토스 종목) ──────────────────────────────── */
+function selectTab(name) {
+  activeTab = name === 'toss' ? 'toss' : 'bots';
+  const isToss = activeTab === 'toss';
+  if (els.tabBots) {
+    els.tabBots.classList.toggle('is-active', !isToss);
+    els.tabBots.setAttribute('aria-selected', String(!isToss));
+  }
+  if (els.tabToss) {
+    els.tabToss.classList.toggle('is-active', isToss);
+    els.tabToss.setAttribute('aria-selected', String(isToss));
+  }
+  if (els.botsPanel) els.botsPanel.hidden = isToss;
+  if (els.tossPanel) els.tossPanel.hidden = !isToss;
+  if (isToss) loadToss();
+}
+
 async function loadBots({ silent = false } = {}) {
   if (!authReady || !auth || !auth.currentUser) return;
   if (busy) return;
@@ -239,12 +307,33 @@ async function loadBots({ silent = false } = {}) {
   }
 }
 
+async function loadToss({ silent = false } = {}) {
+  if (!authReady || !auth || !auth.currentUser) return;
+  if (tossBusy) return;
+  tossBusy = true;
+  try {
+    const data = await apiFetch('/api/toss/positions');
+    tossPositions = data.positions || [];
+    renderToss(data);
+    setTossMsg('');
+  } catch (err) {
+    const message = err instanceof ApiError && err.status === 0
+      ? '제어 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      : (err && err.message) || '토스 종목을 불러오지 못했습니다.';
+    setTossMsg(message);
+    if (!silent) toast(message);
+  } finally {
+    tossBusy = false;
+  }
+}
+
 function startPolling() {
   stopPolling();
   loadBots();
   timer = setInterval(() => {
     if (document.hidden) return;
     loadBots({ silent: true });
+    if (activeTab === 'toss') loadToss({ silent: true });
   }, REFRESH_MS);
 }
 
@@ -258,7 +347,8 @@ const STATE_LABEL = { running: '실행 중', scheduled: '타이머 대기', stop
 
 function render(data) {
   const list = data.bots || [];
-  els.botCount.textContent = String(list.length);
+  if (els.botCount) els.botCount.textContent = String(list.length);
+  if (els.tabBotCount) els.tabBotCount.textContent = String(list.length);
   const running = list.filter((b) => b.enabled).length;
   els.summaryLine.textContent = `실행 ${running} / 전체 ${list.length} · 마지막 확인 ${fmtTime(data.now) || '—'}` +
     (data.market_window ? ' · 장중' : ' · 장외');
@@ -338,6 +428,144 @@ function renderCard(bot) {
   return card;
 }
 
+/* ── 토스 종목 그리기 ───────────────────────────────────────── */
+function renderToss(data) {
+  const list = data.positions || [];
+  if (els.tossCount) els.tossCount.textContent = String(list.length);
+  if (els.tabTossCount) els.tabTossCount.textContent = String(list.length);
+
+  const totals = { USD: 0, KRW: 0 };
+  let partial = false;
+  for (const pos of list) {
+    if (pos.total_amount === null || pos.total_amount === undefined) { partial = true; continue; }
+    const n = Number(pos.total_amount);
+    if (Number.isFinite(n)) totals[pos.currency === 'KRW' ? 'KRW' : 'USD'] += n;
+  }
+  const parts = [];
+  if (totals.USD) parts.push(fmtMoney(totals.USD, 'USD'));
+  if (totals.KRW) parts.push(fmtMoney(totals.KRW, 'KRW'));
+  if (els.tossSummary) {
+    const head = `보유 ${list.length}종목 · 매도 예정 합계 ${parts.join(' + ') || '—'}${partial ? ' (일부 계산 불가)' : ''}`;
+    const tail = data.ma_at ? ` · 이평선 ${fmtTime(data.ma_at)} 기준` : '';
+    els.tossSummary.textContent = head + tail;
+  }
+
+  const frag = document.createDocumentFragment();
+  if (!list.length) {
+    const empty = document.createElement('p');
+    empty.className = 'muted toss-empty';
+    empty.textContent = '토스 봇이 들고 있는 종목이 없습니다.';
+    frag.appendChild(empty);
+  }
+  for (const pos of list) frag.appendChild(renderTossCard(pos));
+  els.tossGrid.replaceChildren(frag);
+}
+
+function renderTossCard(pos) {
+  const cur = pos.currency === 'KRW' ? 'KRW' : 'USD';
+  const card = document.createElement('article');
+  card.className = 'toss-card' + (pos.excluded ? ' is-excluded' : '');
+
+  const head = document.createElement('header');
+  head.className = 'toss-head';
+  const title = document.createElement('div');
+  title.className = 'toss-title';
+  const h2 = document.createElement('h2');
+  h2.textContent = pos.name && pos.name !== pos.symbol ? pos.name : pos.symbol;
+  const sub = document.createElement('span');
+  sub.className = 'toss-sub mono';
+  sub.textContent = [pos.name !== pos.symbol ? pos.symbol : null, pos.market, `${fmtQty(pos.qty)}주`]
+    .filter(Boolean).join(' · ');
+  title.append(h2, sub);
+
+  const priceBox = document.createElement('div');
+  priceBox.className = 'toss-price';
+  const price = document.createElement('strong');
+  price.textContent = fmtPrice(pos.price, cur);
+  const priceCap = document.createElement('span');
+  priceCap.textContent = `현재가 · 평가 ${fmtMoney(pos.hold_value, cur)}`;
+  priceBox.append(price, priceCap);
+  head.append(title, priceBox);
+
+  const tags = document.createElement('div');
+  tags.className = 'toss-tags';
+  const stage = document.createElement('span');
+  stage.className = 'toss-tag is-stage';
+  stage.textContent = pos.stage_label || '대기';
+  tags.appendChild(stage);
+  if (pos.excluded) {
+    const off = document.createElement('span');
+    off.className = 'toss-tag is-off';
+    off.textContent = '매도 감시 제외';
+    tags.appendChild(off);
+  }
+  if (pos.block && !pos.excluded) {
+    const block = document.createElement('span');
+    block.className = 'toss-tag';
+    block.textContent = pos.block;
+    tags.appendChild(block);
+  }
+
+  const table = document.createElement('table');
+  table.className = 'toss-tiers';
+  const thead = document.createElement('thead');
+  const hrow = document.createElement('tr');
+  for (const label of ['단계', '기준', '매도 예정가', '수량', '예정 금액']) {
+    const th = document.createElement('th');
+    th.textContent = label;
+    hrow.appendChild(th);
+  }
+  thead.appendChild(hrow);
+  const tbody = document.createElement('tbody');
+  for (const tier of pos.tiers || []) {
+    const tr = document.createElement('tr');
+    if (tier.done) tr.className = 'is-done';
+    const stageCell = document.createElement('td');
+    stageCell.textContent = `${tier.label} ${tier.ratio_pct}%`;
+    const basisCell = document.createElement('td');
+    basisCell.className = 'basis';
+    basisCell.textContent = tier.basis;
+    const levelCell = document.createElement('td');
+    levelCell.className = 'num';
+    levelCell.textContent = fmtPrice(tier.level, cur);
+    if (tier.gap_pct !== null && tier.gap_pct !== undefined) {
+      const gap = document.createElement('small');
+      gap.className = Number(tier.gap_pct) <= 0 ? 'gap-down' : 'gap-up';
+      gap.textContent = ` ${Number(tier.gap_pct) > 0 ? '+' : ''}${Number(tier.gap_pct).toFixed(1)}%`;
+      levelCell.appendChild(gap);
+    }
+    const qtyCell = document.createElement('td');
+    qtyCell.className = 'num';
+    qtyCell.textContent = `${tier.qty}주`;
+    const amountCell = document.createElement('td');
+    amountCell.className = 'num amount';
+    amountCell.textContent = fmtMoney(tier.amount, cur);
+    tr.append(stageCell, basisCell, levelCell, qtyCell, amountCell);
+    tbody.appendChild(tr);
+  }
+  table.append(thead, tbody);
+
+  const foot = document.createElement('p');
+  foot.className = 'toss-foot';
+  const total = document.createElement('b');
+  total.textContent = `매도 예정 합계 ${fmtMoney(pos.total_amount, cur)}`;
+  foot.appendChild(total);
+  if (pos.chart_error) {
+    const warn = document.createElement('span');
+    warn.className = 'toss-warn';
+    warn.textContent = ` · 차트 경고: ${pos.chart_error}`;
+    foot.appendChild(warn);
+  } else if (pos.ma_at) {
+    const at = document.createElement('span');
+    at.className = 'muted';
+    at.textContent = ` · 이평선 ${fmtTime(pos.ma_at)} 기준`;
+    foot.appendChild(at);
+  }
+
+  card.append(head, tags, table, foot);
+  return card;
+}
+
 /* ── 제어 ───────────────────────────────────────────────────── */
 async function onToggle(bot) {
   if (busy) return;
@@ -405,14 +633,20 @@ function boot() {
   initTheme();
   show('loading');
   if (els.refreshBtn) els.refreshBtn.addEventListener('click', () => loadBots());
+  if (els.tossRefreshBtn) els.tossRefreshBtn.addEventListener('click', () => loadToss());
+  if (els.tabBots) els.tabBots.addEventListener('click', () => selectTab('bots'));
+  if (els.tabToss) els.tabToss.addEventListener('click', () => selectTab('toss'));
   if (els.stopAllBtn) els.stopAllBtn.addEventListener('click', onStopAll);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && auth && auth.currentUser) loadBots({ silent: true });
+    if (!document.hidden && auth && auth.currentUser) {
+      loadBots({ silent: true });
+      if (activeTab === 'toss') loadToss({ silent: true });
+    }
   });
   window.addEventListener('keydown', (e) => {
     const t = e.target;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
-    if (!typing && (e.key === 'r' || e.key === 'R')) loadBots();
+    if (!typing && (e.key === 'r' || e.key === 'R')) (activeTab === 'toss' ? loadToss() : loadBots());
     if (!typing && (e.key === 't' || e.key === 'T')) els.themeBtn && els.themeBtn.click();
   });
   initAuth();
