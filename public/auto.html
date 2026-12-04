@@ -10,7 +10,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="assets/css/styles.css?v=20261203-1" />
-<link rel="stylesheet" href="assets/css/auto.css?v=20261204-2" />
+<link rel="stylesheet" href="assets/css/auto.css?v=20261204-3" />
 <script>
   try {
     var t = localStorage.getItem('sajong.theme') || 'dark';
@@ -86,12 +86,20 @@
     <section id="board" hidden>
       <p id="boardMsg" class="auto-banner" hidden></p>
 
-      <div class="auto-tabs" role="tablist" aria-label="자동매매 화면 전환">
-        <button id="tabBots" class="auto-tab is-active" type="button" role="tab"
-                aria-selected="true" aria-controls="botsPanel">봇 제어 <span id="tabBotCount" class="tab-count">7</span></button>
-        <button id="tabToss" class="auto-tab" type="button" role="tab"
-                aria-selected="false" aria-controls="tossPanel">토스 종목 <span id="tabTossCount" class="tab-count">—</span></button>
-      </div>
+      <nav class="auto-tabsbar" aria-label="자동매매 화면 이동">
+        <a class="auto-tab auto-tab-link" href="./" title="종목 분석 메인 페이지로 이동">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          <span class="tab-label-full">메인 페이지</span>
+          <span class="tab-label-short">메인</span>
+        </a>
+        <span class="auto-tabs-sep" aria-hidden="true"></span>
+        <div class="auto-tabs" role="tablist" aria-label="자동매매 화면 전환">
+          <button id="tabBots" class="auto-tab is-active" type="button" role="tab"
+                  aria-selected="true" aria-controls="botsPanel">봇 제어 <span id="tabBotCount" class="tab-count">7</span></button>
+          <button id="tabToss" class="auto-tab" type="button" role="tab"
+                  aria-selected="false" aria-controls="tossPanel">토스 종목 <span id="tabTossCount" class="tab-count">—</span></button>
+        </div>
+      </nav>
 
       <section id="botsPanel" class="auto-panel" role="tabpanel" aria-labelledby="tabBots">
         <div class="auto-summary">

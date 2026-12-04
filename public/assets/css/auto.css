@@ -160,11 +160,19 @@
 
 .auto-foot { margin: 20px 2px 0; font-size: 11.5px; line-height: 1.7; }
 
-/* ── 탭 (봇 제어 / 토스 종목) ──────────────────────────────── */
-.auto-tabs {
-  display: flex; gap: 4px; width: fit-content; margin: 0 0 18px; padding: 4px;
+/* ── 탭 (메인 페이지 / 봇 제어 / 토스 종목) ────────────────── */
+.auto-tabsbar {
+  display: flex; align-items: center; gap: 4px; width: fit-content; max-width: 100%;
+  margin: 0 0 18px; padding: 4px;
   background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 13px;
 }
+.auto-tabs { display: flex; gap: 4px; }
+.auto-tabs-sep { flex: 0 0 auto; width: 1px; height: 18px; margin: 0 2px; background: var(--border); }
+.auto-tab-link { text-decoration: none; }
+.auto-tab-link svg { opacity: 0.7; }
+.auto-tab-link:hover { color: var(--accent); }
+.auto-tab-link:hover svg { opacity: 1; }
+.tab-label-short { display: none; }
 .auto-tab {
   display: inline-flex; align-items: center; gap: 7px;
   height: 36px; padding: 0 15px; border: 0; border-radius: 10px;
@@ -256,10 +264,14 @@
   .summary-right { width: 100%; }
   .summary-right .ghost-btn, .summary-right .danger-btn { flex: 1 1 auto; }
   .bot-grid { grid-template-columns: 1fr; }
-  .auto-crumb { display: none; }
+  .auto-crumb .sep, .auto-crumb .link-btn[aria-current="page"] { display: none; }
+  .auto-crumb { font-size: 11.5px; }
   .auto-who { display: none; }
-  .auto-tabs { width: 100%; }
-  .auto-tab { flex: 1 1 0; justify-content: center; padding: 0 8px; }
+  .auto-tabsbar { width: 100%; }
+  .auto-tabs { flex: 1 1 auto; min-width: 0; }
+  .auto-tab { flex: 1 1 0; justify-content: center; padding: 0 6px; font-size: 12px; }
+  .tab-label-full { display: none; }
+  .tab-label-short { display: inline; }
   .toss-grid { grid-template-columns: 1fr; }
   .toss-tiers { font-size: 11px; }
   .toss-tiers td.basis { font-size: 10px; }

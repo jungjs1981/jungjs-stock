@@ -475,6 +475,49 @@ def main() -> int:
               json.dumps(after_reload, ensure_ascii=False))
         legacy.close()
 
+        # ── 16) /auto ↔ 메인 페이지 오가기 ───────────────────────
+        navctx = browser.new_context(viewport={"width": 1280, "height": 900})
+        np = navctx.new_page()
+        np.goto(base + "auto.html", wait_until="domcontentloaded")
+        np.wait_for_timeout(800)
+        # 로그인 게이트는 서버 응답이 필요하므로, 탭 영역만 보이게 해서 DOM 을 확인한다.
+        np.evaluate("""
+          () => {
+            ['loadingCard', 'gateCard', 'deniedCard'].forEach(function (id) {
+              var el = document.getElementById(id); if (el) el.hidden = true;
+            });
+            var board = document.getElementById('board'); if (board) board.hidden = false;
+          }
+        """)
+        np.wait_for_timeout(200)
+        home_tab = np.locator(".auto-tabsbar a.auto-tab-link")
+        check("/auto 탭바에 메인 페이지 탭", home_tab.count() == 1)
+        check("/auto 메인 페이지 탭 링크 = /",
+              (home_tab.first.get_attribute("href") or "") in ("./", "/") and
+              "메인" in home_tab.first.inner_text(),
+              str(home_tab.first.get_attribute("href")))
+        check("/auto 탭 순서: 메인 → 봇 제어 → 토스 종목",
+              np.evaluate("""
+                () => {
+                  const labels = Array.from(document.querySelectorAll('.auto-tabsbar .auto-tab'))
+                      .map((el) => el.innerText.replace(/\\s+/g, ' ').trim());
+                  return labels.length === 3 && labels[0].includes('메인')
+                      && labels[1].includes('봇 제어') && labels[2].includes('토스 종목');
+                }
+              """))
+        check("/auto 상단 이동 표시(주식 링크)",
+              np.locator('.auto-crumb a[href="./"]').count() == 1)
+        home_tab.first.click()
+        np.wait_for_load_state("domcontentloaded")
+        np.wait_for_timeout(1200)
+        check("/auto 메인 페이지 탭 클릭 → 메인으로 이동",
+              np.url.rstrip("/").endswith(str(port)) and np.locator("#tabStock").is_visible(),
+              np.url)
+        auto_link = np.locator("#autoNavLink")
+        check("메인 헤더에 자동매매 링크", auto_link.count() == 1 and (auto_link.get_attribute("href") or "") == "auto",
+              str(auto_link.get_attribute("href") if auto_link.count() else None))
+        navctx.close()
+
         browser.close()
 
     httpd.shutdown()
