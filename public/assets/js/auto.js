@@ -544,6 +544,9 @@ function renderTossCard(pos) {
     tbody.appendChild(tr);
   }
   table.append(thead, tbody);
+  const tableWrap = document.createElement('div');
+  tableWrap.className = 'toss-tiers-wrap';
+  tableWrap.appendChild(table);
 
   const foot = document.createElement('p');
   foot.className = 'toss-foot';
@@ -562,7 +565,7 @@ function renderTossCard(pos) {
     foot.appendChild(at);
   }
 
-  card.append(head, tags, table, foot);
+  card.append(head, tags, tableWrap, foot);
   return card;
 }
 
