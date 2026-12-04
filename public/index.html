@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="preconnect" href="https://api.bithumb.com" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="assets/css/styles.css?v=20261203-4" />
+<link rel="stylesheet" href="assets/css/styles.css?v=20261204-1" />
 <script>
   // 첫 페인트 전에 테마를 정해 깜빡임을 막습니다.
   try {
@@ -24,7 +24,7 @@
 
 <div class="app">
   <!-- ── 상단 바 ───────────────────────────────────────────── -->
-  <header class="topbar">
+  <header class="topbar topbar-main">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 6-8"/><path d="M14 6h4v4"/></svg>
@@ -48,14 +48,15 @@
       <div id="searchResults" class="search-results" role="listbox" aria-label="검색 결과" hidden></div>
     </div>
 
+    <button id="dataChip" class="data-chip" type="button" title="데이터 기준 시각과 출처">
+      <span class="dot" id="dataDot"></span><span id="dataChipText">데이터 불러오는 중…</span>
+    </button>
+
     <div class="topbar-right">
       <a id="autoNavLink" class="auto-nav" href="auto" title="자동매매 봇 관리 (로그인 필요)">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="3.4"/></svg>
         자동매매
       </a>
-      <button id="dataChip" class="data-chip" type="button" title="데이터 기준 시각과 출처">
-        <span class="dot" id="dataDot"></span><span id="dataChipText">데이터 불러오는 중…</span>
-      </button>
       <button id="refreshBtn" class="icon-btn" type="button" title="실시간 시세로 새로고침 (R)" aria-label="실시간 시세로 새로고침">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.6 5.9"/><path d="M20 5v6h-6"/></svg>
       </button>
@@ -78,13 +79,18 @@
             <p class="list-sub">종목을 누르면 차트·지표·메모 상세로 넘어갑니다. <b>★</b>를 누르면 관심종목에 담깁니다.</p>
           </div>
           <div class="list-actions">
-            <button id="addBtn" class="ghost-btn" type="button">
+            <button id="addBtn" class="tool-btn tool-btn-primary" type="button">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
               종목 추가
             </button>
-            <button id="exportBtn" class="link-btn" type="button">백업 내보내기</button>
-            <span class="sep">·</span>
-            <button id="importBtn" class="link-btn" type="button">가져오기</button>
+            <button id="exportBtn" class="tool-btn" type="button">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 20h15"/></svg>
+              백업 내보내기
+            </button>
+            <button id="importBtn" class="tool-btn" type="button">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V9"/><path d="M7.5 13.5L12 9l4.5 4.5"/><path d="M4.5 4h15"/></svg>
+              가져오기
+            </button>
           </div>
         </header>
 
@@ -96,7 +102,7 @@
             <button type="button" data-filter="watch" title="내 관심종목">★ 관심<span class="n" id="cntWatch">0</span></button>
             <button type="button" data-filter="buy" title="매수 우위 신호 종목만">매수 우위<span class="n" id="cntBuy">0</span></button>
           </div>
-          <div class="seg sm sort-seg" id="sortSeg" role="group" aria-label="정렬">
+          <div class="seg sort-seg" id="sortSeg" role="group" aria-label="정렬">
             <button type="button" data-sort="signal" class="active" title="신호 점수가 높은 순">신호점수순</button>
             <button type="button" data-sort="change" title="오늘 등락률이 높은 순">등락률순</button>
             <button type="button" data-sort="default" title="데이터에 담긴 기본 순서">기본순</button>

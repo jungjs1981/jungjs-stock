@@ -5,12 +5,18 @@
 
 .auto-app { min-height: 100vh; }
 
+/* 상단 바도 본문(최대 1180px)과 같은 폭으로 맞춰 로고·탭이 나란히 서게 한다 */
+.auto-app .topbar { padding-left: max(14px, calc((100vw - 1180px) / 2)); padding-right: max(14px, calc((100vw - 1180px) / 2)); gap: 14px; }
+.auto-app .topbar-right { margin-left: auto; }
+
 .auto-crumb {
-  display: inline-flex; align-items: center; gap: 6px;
+  display: inline-flex; align-items: center; gap: 4px;
   font-size: 12px; color: var(--muted); flex: 0 0 auto;
 }
-.auto-crumb .link-btn { color: var(--text-dim); text-decoration: none; }
+.auto-crumb .link-btn { color: var(--text-dim); text-decoration: none; display: inline-flex; align-items: center; padding: 4px 6px; border-radius: 8px; }
+.auto-crumb .link-btn:hover { color: var(--accent); background: var(--panel-2); text-decoration: none; }
 .auto-crumb .link-btn[aria-current="page"] { color: var(--accent); font-weight: 600; }
+.auto-crumb .link-btn[aria-current="page"]:hover { background: none; }
 .auto-crumb .sep { opacity: 0.5; }
 
 .auto-who {
@@ -21,8 +27,8 @@
 }
 
 .auto-main {
-  width: min(1180px, calc(100% - 32px));
-  margin: 26px auto 60px;
+  width: min(1180px, calc(100% - 28px));
+  margin: 24px auto 60px;
   outline: none;
 }
 
@@ -73,7 +79,9 @@
 .auto-summary h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.03em; }
 .auto-summary .muted { margin: 0; font-size: 12.5px; }
 .summary-right { display: flex; align-items: center; gap: 8px; }
-.summary-right .ghost-btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.summary-right .ghost-btn,
+.summary-right .danger-btn { height: 40px; padding: 0 16px; font-size: 13px; border-radius: 10px; }
+.summary-right .ghost-btn { justify-content: center; }
 
 .auto-banner {
   margin: 0 0 14px; padding: 11px 14px; border-radius: 11px;
@@ -258,18 +266,25 @@
 
 /* ── 반응형 ────────────────────────────────────────────────── */
 @media (max-width: 720px) {
-  .auto-main { width: calc(100% - 20px); margin-top: 16px; }
+  .auto-app .topbar { gap: 10px; padding: 10px 14px; }
+  .auto-main { width: calc(100% - 28px); margin-top: 14px; }
   .auto-card { padding: 20px 16px; }
-  .auto-summary { align-items: flex-start; }
-  .summary-right { width: 100%; }
-  .summary-right .ghost-btn, .summary-right .danger-btn { flex: 1 1 auto; }
+  .auto-summary { align-items: flex-start; gap: 12px; }
+  .summary-right { width: 100%; gap: 8px; }
+  .summary-right .ghost-btn, .summary-right .danger-btn { flex: 1 1 0; height: 42px; padding: 0 12px; }
   .bot-grid { grid-template-columns: 1fr; }
+  /* 로고 옵의 '주식' 은 뒤로가기 칩으로 */
+  .auto-crumb { font-size: 12px; }
   .auto-crumb .sep, .auto-crumb .link-btn[aria-current="page"] { display: none; }
-  .auto-crumb { font-size: 11.5px; }
+  .auto-crumb .link-btn {
+    height: 34px; padding: 0 12px; font-weight: 600; color: var(--text-dim);
+    border: 1px solid var(--border); background: var(--panel); border-radius: 10px;
+  }
+  .auto-crumb .link-btn::before { content: "←"; margin-right: 5px; opacity: 0.65; }
   .auto-who { display: none; }
-  .auto-tabsbar { width: 100%; }
-  .auto-tabs { flex: 1 1 auto; min-width: 0; }
-  .auto-tab { flex: 1 1 0; justify-content: center; padding: 0 6px; font-size: 12px; }
+  .auto-tabsbar { width: 100%; padding: 4px; gap: 2px; margin-bottom: 14px; }
+  .auto-tabs { flex: 1 1 auto; min-width: 0; gap: 2px; }
+  .auto-tab { flex: 1 1 0; justify-content: center; padding: 0 6px; font-size: 12px; height: 38px; }
   .tab-label-full { display: none; }
   .tab-label-short { display: inline; }
   .toss-grid { grid-template-columns: 1fr; }
