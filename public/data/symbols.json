@@ -89,9 +89,7 @@
   "OKTA",
   "CRWD",
   "TECH",
-  "IONQ",
   "CSCO",
-  "RBRK",
   "437730.KQ",
   "277810.KQ",
   "092870.KQ",
@@ -100,62 +98,70 @@
   "402340.KS",
   "ENTG",
   "028050.KS",
-  "006360.KS"
+  "006360.KS",
+  "307950.KS",
+  "NTSK",
+  "489790.KS",
+  "ZS",
+  "PANW",
+  "003490.KS",
+  "BIIB"
  ],
  "_auto": {
-  "updatedAt": "2026-12-04T09:54:29+09:00",
+  "updatedAt": "2026-12-04T10:04:29+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 81,
-  "addedCount": 9,
-  "removedCount": 0,
+  "kept": 88,
+  "addedCount": 7,
+  "removedCount": 2,
   "added": [
    {
-    "symbol": "437730.KQ",
-    "name": "삼현",
-    "momentum20": 72.78
+    "symbol": "307950.KS",
+    "name": "현대오토에버",
+    "momentum20": 50.0
    },
    {
-    "symbol": "277810.KQ",
-    "name": "레인보우로보틱스",
-    "momentum20": 69.47
+    "symbol": "NTSK",
+    "name": "Netskope, Inc.",
+    "momentum20": 29.67
    },
    {
-    "symbol": "092870.KQ",
-    "name": "엑시콘",
-    "momentum20": 67.55
+    "symbol": "489790.KS",
+    "name": "한화비전",
+    "momentum20": 25.2
    },
    {
-    "symbol": "222800.KQ",
-    "name": "심텍",
-    "momentum20": 36.58
+    "symbol": "ZS",
+    "name": "Zscaler, Inc.",
+    "momentum20": 17.7
    },
    {
-    "symbol": "069540.KQ",
-    "name": "빛과전자",
-    "momentum20": 30.91
+    "symbol": "PANW",
+    "name": "Palo Alto Networks, Inc.",
+    "momentum20": 15.53
    },
    {
-    "symbol": "402340.KS",
-    "name": "SK스퀘어",
-    "momentum20": 23.9
+    "symbol": "003490.KS",
+    "name": "대한항공",
+    "momentum20": 6.89
    },
    {
-    "symbol": "ENTG",
-    "name": "Entegris, Inc.",
-    "momentum20": 19.54
-   },
-   {
-    "symbol": "028050.KS",
-    "name": "삼성E&A",
-    "momentum20": 10.74
-   },
-   {
-    "symbol": "006360.KS",
-    "name": "GS건설",
-    "momentum20": 8.91
+    "symbol": "BIIB",
+    "name": "Biogen Inc.",
+    "momentum20": 4.31
    }
   ],
-  "removed": [],
+  "removed": [
+   {
+    "symbol": "IONQ",
+    "name": "IonQ, Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 51.2 중립"
+   },
+   {
+    "symbol": "RBRK",
+    "name": "Rubrik, Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 42.6 중립"
+   }
+  ],
   "floorKept": [],
   "noData": 0
  }
