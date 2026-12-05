@@ -16,9 +16,10 @@
   const CFG = global.APP_CONFIG || {};
   const BASE_TITLE = '주식·코인 분석 대시보드 · 국내·미국·빗썸';
 
-  const FILTERS = ['all', 'kr', 'us', 'watch', 'buy'];
+  const FILTERS = ['all', 'kr', 'us', 'watch', 'buy', 'swing'];
   const SORTS = ['signal', 'change', 'default'];
   const SIGNAL_LABELS = { buy: '매수 우위', neutral: '중립', sell: '매도 주의' };
+  const SWING_BADGE = { short: '🔥 단기', mid: '📈 중기' };
 
   const state = {
     selected: null,
@@ -161,10 +162,10 @@
     [
       'searchInput', 'searchResults', 'searchWrap', 'dataChip', 'dataChipText', 'dataDot', 'refreshBtn', 'themeBtn',
       'stockListView', 'stockGrid', 'listCount', 'listEmpty', 'listNote', 'filterSeg', 'sortSeg',
-      'cntAll', 'cntKr', 'cntUs', 'cntWatch', 'cntBuy', 'addBtn', 'exportBtn', 'importBtn', 'importFile',
+      'cntAll', 'cntKr', 'cntUs', 'cntWatch', 'cntBuy', 'cntSwing', 'addBtn', 'exportBtn', 'importBtn', 'importFile',
       'detailWrap', 'backToListBtn', 'detailStarBtn', 'emptyState', 'stockView', 'mainPanel', 'stockLayout', 'coinLayout', 'tabNav',
-      'stockName', 'stockTicker', 'stockMarket', 'stockSource', 'stockPrice', 'stockChange', 'stockSub',
-      'metrics', 'rangeSeg', 'intervalSeg', 'maSeg', 'signalSeg', 'signalToggle', 'signalBadge',
+      'stockName', 'stockTicker', 'stockMarket', 'stockSwing', 'stockSource', 'stockPrice', 'stockChange', 'stockSub',
+      'metrics', 'swingCard', 'rangeSeg', 'intervalSeg', 'maSeg', 'signalSeg', 'signalToggle', 'signalBadge',
       'priceChart', 'volumeChart', 'rsiChart', 'chartStack', 'chartNotice',
       'rsiValue', 'volumeNote', 'chartFallback', 'memo', 'memoStatus', 'memoMeta', 'memoCount', 'sourceNote',
       'toast',
@@ -523,6 +524,7 @@
     if (state.filter === 'kr') return out.filter((s) => s.market === 'KR');
     if (state.filter === 'us') return out.filter((s) => s.market === 'US');
     if (state.filter === 'buy') return out.filter((s) => { const g = signalOf(s); return g && g.level === 'buy'; });
+    if (state.filter === 'swing') return out.filter((s) => !!Data.swingOf(s.symbol));
     return out;
   }
 
@@ -573,6 +575,9 @@
     let kr = 0;
     let us = 0;
     let buy = 0;
+    let swing = 0;
+    let swingShort = 0;
+    let swingMid = 0;
     Data.indexList.forEach((sym) => {
       const st = Data.get(sym);
       if (!st) return;
@@ -580,6 +585,12 @@
       else if (st.market === 'US') us++;
       const g = signalOf(st);
       if (g && g.level === 'buy') buy++;
+      const sw = Data.swingOf(sym);
+      if (sw) {
+        swing++;
+        if (sw.type === 'short') swingShort++;
+        else if (sw.type === 'mid') swingMid++;
+      }
     });
     const total = Data.indexList.length;
     if (els.listCount) els.listCount.textContent = String(total);
@@ -588,11 +599,13 @@
     if (els.cntUs) els.cntUs.textContent = String(us);
     if (els.cntWatch) els.cntWatch.textContent = String(Store.watchlist.length);
     if (els.cntBuy) els.cntBuy.textContent = String(buy);
+    if (els.cntSwing) els.cntSwing.textContent = String(swing);
 
     if (els.listNote) {
       const gen = Data.generatedAt;
       const bits = [`국내 ${kr} · 미국 ${us}종목`];
       if (gen) bits.push(`데이터 ${U.fmtDateTime(gen)} (KST)`);
+      if (swing) bits.push(`스윙 추천 🔥단기 ${swingShort} · 📈중기 ${swingMid}`);
       const cur = Data.curation;
       if (cur && cur.updatedAt) {
         bits.push(`자동 관리: 상승 추세 ${cur.addedCount || 0}종목 편입 · 하락 추세 ${cur.removedCount || 0}종목 제외`);
@@ -630,6 +643,10 @@
     const btChip = bt && bt.enough && bt.winRate != null
       ? `<span class="bt-chip" title="과거 신호 ${bt.trades}회 · 평균 ${U.fmtPercent(bt.avgReturn)} · 누적 ${U.fmtPercent(bt.totalReturn)} (${U.escapeHtml(bt.from || '')}~${U.escapeHtml(bt.to || '')})">승률 ${U.fmtNum(bt.winRate, 0)}%</span>`
       : '';
+    const sw = Data.swingOf(sym);
+    const swTag = sw
+      ? `<span class="swing-tag is-${sw.type}" title="${U.escapeHtml(`${sw.label || ''} (${sw.period || ''}) — ${sw.reason || ''}`)}">${SWING_BADGE[sw.type] || '스윙'}</span>`
+      : '';
 
     node.innerHTML =
       `<div class="sc-top">` +
@@ -641,6 +658,7 @@
       `<div class="sc-meta">` +
         `<span class="tag ${st.market === 'KR' ? 'kr' : 'us'}">${marketTag}</span>` +
         `<span class="ticker">${U.escapeHtml(ticker)}</span>` +
+        swTag +
         (outside ? '<span class="outside-tag">목록 밖</span>' : '') +
       `</div>` +
       `<div class="sc-quote"><span class="sc-price">${U.escapeHtml(price)}</span>` +
@@ -671,6 +689,7 @@
   function emptyListMessage() {
     if (state.filter === 'watch') return '관심종목이 비어 있습니다.<br />카드의 <b>☆</b>를 누르거나 위 검색창에서 종목을 찾아 담아 보세요.';
     if (state.filter === 'buy') return '지금은 <b>매수 우위</b> 신호인 종목이 없습니다.<br />필터를 <b>전체</b>로 바꿔 확인해 보세요.';
+    if (state.filter === 'swing') return '지금은 <b>스윙 추천</b> 조건을 넘는 종목이 없습니다.<br />필터를 <b>전체</b>로 바꿔 확인해 보세요.';
     if (!Data.indexList.length) return '종목 목록을 불러오지 못했습니다.<br />잠시 후 <b>↻</b> 새로고침을 눌러 주세요.';
     return '조건에 맞는 종목이 없습니다.';
   }
@@ -888,6 +907,7 @@
     els.stockSub.textContent = parts.join('   ') || '일봉 기준';
 
     renderMetrics(stock);
+    renderSwingCard(stock);
     renderChart();
     loadMemo(stock.symbol);
     renderSourceNote(stock);
@@ -1044,6 +1064,85 @@
     const tip = `${sig.label} — ${sig.reason}\n${unitKo}·이동평균·RSI 기반 참고용 기술적 지표이며 투자 권유가 아닙니다.`;
     box.title = tip;
     box.setAttribute('aria-label', `기술적 신호 ${sig.label}. ${sig.reason}. ${unitKo} 참고용 지표이며 투자 권유가 아닙니다.`);
+  }
+
+  /**
+   * 스윙 관점 요약 카드 — 추천 종목이면 유형(단기/중기)·이유·참고 매수 구간·이탈(손절)
+   * 기준선을, 추천이 아니면 사유 한 줄을 보여 준다. (값은 index.json 의 swing · swingSkip)
+   */
+  function renderSwingCard(stock) {
+    const box = els.swingCard;
+    const head = els.stockSwing;
+    if (!box) return;
+    const sym = stock.symbol;
+    const cur = stock.currency;
+    const sw = Data.swingOf(sym);
+
+    if (head) {
+      if (sw) {
+        head.className = 'swing-badge is-' + sw.type;
+        head.textContent = (sw.type === 'short' ? '🔥 ' : '📈 ') + (sw.label || '스윙') +
+          (sw.period ? ' · ' + sw.period : '');
+        head.title = `${sw.label || '스윙'} (${sw.period || ''}) — ${sw.reason || ''}`;
+        head.hidden = false;
+      } else {
+        head.hidden = true;
+        head.textContent = '';
+        head.title = '';
+      }
+    }
+
+    if (!sw) {
+      const skip = Data.swingSkipOf(sym);
+      if (!skip) {
+        box.hidden = true;
+        box.innerHTML = '';
+        return;
+      }
+      box.className = 'card swing-card is-skip';
+      box.hidden = false;
+      box.innerHTML =
+        `<p class="swing-skip"><span class="swing-skip-k">스윙 추천 아님</span>` +
+        `<span>${U.escapeHtml(skip)}</span></p>`;
+      return;
+    }
+
+    box.className = 'card swing-card is-' + sw.type;
+    box.hidden = false;
+
+    const range = (sw.entryLow != null && sw.entryHigh != null)
+      ? `${U.fmtPriceShort(sw.entryLow, cur)} ~ ${U.fmtPrice(sw.entryHigh, cur)}`
+      : '—';
+    const above = sw.aboveEntryPct;
+    let posText = '—';
+    let posCls = '';
+    if (above != null) {
+      if (above > 1) { posText = `구간 위 ${U.fmtPercent(above)}`; }
+      else if (above < -1) { posText = `구간 아래 ${U.fmtPercent(above)}`; }
+      else { posText = '구간 안'; posCls = 'is-in'; }
+    }
+    const risk = sw.riskPct != null ? `손실 ${U.fmtPercent(-Math.abs(sw.riskPct))}` : '';
+    const badge = (sw.type === 'short' ? '🔥' : '📈') + ' ' + (sw.label || '스윙');
+
+    box.innerHTML =
+      `<header class="swing-head">` +
+        `<span class="swing-badge is-${U.escapeHtml(sw.type)}">${U.escapeHtml(badge)}</span>` +
+        `<span class="swing-period">예상 기간 ${U.escapeHtml(sw.period || '—')}</span>` +
+        (sw.winRate != null ? `<span class="swing-wr" title="차트 신호(5·20일 교차, RSI)로 과거 2년을 매매한 승률">과거 승률 ${U.fmtNum(sw.winRate, 1)}%</span>` : '') +
+      `</header>` +
+      `<p class="swing-reason">${U.escapeHtml(sw.reason || '')}</p>` +
+      `<div class="swing-grid">` +
+        `<div class="swing-item"><span class="k">참고 매수 구간</span>` +
+          `<strong>${U.escapeHtml(range)}</strong>` +
+          `<span class="s">${U.escapeHtml(sw.entryBasis || '')}</span></div>` +
+        `<div class="swing-item"><span class="k">이탈(손절) 기준선</span>` +
+          `<strong>${sw.stop != null ? U.escapeHtml(U.fmtPrice(sw.stop, cur)) : '—'}</strong>` +
+          `<span class="s">${U.escapeHtml(sw.stopBasis || '')}${risk ? ' · ' + risk : ''}</span></div>` +
+        `<div class="swing-item"><span class="k">현재가 위치</span>` +
+          `<strong class="${posCls}">${U.escapeHtml(posText)}</strong>` +
+          `<span class="s">${U.escapeHtml(U.fmtPrice(stock.price, cur))}</span></div>` +
+      `</div>` +
+      `<p class="swing-note">이동평균·RSI·과거 신호 승률로 계산한 참고 기준입니다. 손절선은 종가 기준이며 투자 권유가 아닙니다.</p>`;
   }
 
   function renderChart() {

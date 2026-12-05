@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="preconnect" href="https://api.bithumb.com" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="assets/css/styles.css?v=20261204-2" />
+<link rel="stylesheet" href="assets/css/styles.css?v=20261205-1" />
 <script>
   // 첫 페인트 전에 테마를 정해 깜빡임을 막습니다.
   try {
@@ -101,6 +101,7 @@
             <button type="button" data-filter="us" title="미국(나스닥·뉴욕)">미국<span class="n" id="cntUs">0</span></button>
             <button type="button" data-filter="watch" title="내 관심종목">★ 관심<span class="n" id="cntWatch">0</span></button>
             <button type="button" data-filter="buy" title="매수 우위 신호 종목만">매수 우위<span class="n" id="cntBuy">0</span></button>
+            <button type="button" data-filter="swing" title="스윙으로 볼 만한 추천 종목만 (단기·중기)">🔥 스윙<span class="n" id="cntSwing">0</span></button>
           </div>
           <div class="seg sort-seg" id="sortSeg" role="group" aria-label="정렬">
             <button type="button" data-sort="signal" class="active" title="신호 점수가 높은 순">신호점수순</button>
@@ -139,6 +140,7 @@
               <div class="stock-meta">
                 <span id="stockTicker" class="ticker">—</span>
                 <span id="stockMarket" class="badge">—</span>
+                <span id="stockSwing" class="swing-badge" hidden></span>
                 <span id="stockSource" class="src"></span>
               </div>
               <div id="signalBadge" class="signal-badge is-neutral" title="참고용 기술적 지표이며 투자 권유가 아닙니다." hidden>
@@ -155,6 +157,9 @@
           </header>
 
           <div class="metrics" id="metrics"></div>
+
+          <!-- 스윙 관점 요약 — 추천 종목은 이유·매수 구간·손절선, 아니면 사유 한 줄 -->
+          <section id="swingCard" class="card swing-card" aria-label="스윙 관점 요약" hidden></section>
 
           <section class="card chart-card" aria-label="가격 차트">
             <div class="chart-toolbar">
@@ -359,10 +364,10 @@
 <script src="assets/js/config.js?v=20261203-3"></script>
 <script src="assets/js/utils.js?v=20261203-3"></script>
 <script src="assets/js/store.js?v=20261203-3"></script>
-<script src="assets/js/data.js?v=20261204-1"></script>
+<script src="assets/js/data.js?v=20261205-1"></script>
 <script src="assets/js/coins.js?v=20261129-1"></script>
 <script src="assets/js/charts.js?v=20261129-1"></script>
-<script src="assets/js/app.js?v=20261204-1"></script>
+<script src="assets/js/app.js?v=20261205-1"></script>
 <script src="assets/js/coinview.js?v=20261129-1"></script>
 </body>
 </html>

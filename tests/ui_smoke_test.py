@@ -22,6 +22,7 @@ import socketserver
 import sys
 import threading
 import time
+import urllib.parse
 
 try:
     from playwright.sync_api import sync_playwright
@@ -134,6 +135,35 @@ def main() -> int:
           .every((c) => c.querySelector('.sig-badge').classList.contains('is-buy'))""")
         check("매수 우위 필터", buy_ok and page.locator(".stock-card").count() == int(counts["buy"]),
               str(page.locator(".stock-card").count()))
+
+        # ── 2-1) 스윙 추천 필터·배지 ──────────────────────────────────
+        swing_data = page.evaluate("""() => {
+          const out = { picked: [], short: 0, mid: 0 };
+          window.Data.indexList.forEach((s) => {
+            const sw = window.Data.swingOf(s);
+            if (!sw) return;
+            out.picked.push(s);
+            if (sw.type === 'short') out.short++;
+            else if (sw.type === 'mid') out.mid++;
+          });
+          return out;
+        }""")
+        swing_n = int(page.locator("#cntSwing").inner_text())
+        check("스윙 추천 개수 = index.json", swing_n == len(swing_data["picked"]) and swing_n > 0,
+              f"{swing_n}/{len(swing_data['picked'])}")
+        check("스윙 추천에 단기·중기가 모두 있음", swing_data["short"] > 0 and swing_data["mid"] > 0,
+              json.dumps({k: swing_data[k] for k in ("short", "mid")}))
+        page.click('#filterSeg button[data-filter="swing"]')
+        page.wait_for_timeout(450)
+        swing_cards = page.evaluate("""() => Array.from(document.querySelectorAll('.stock-card'))
+          .map((c) => ({ sym: c.dataset.symbol, tag: (c.querySelector('.swing-tag') || {}).textContent || '' }))""")
+        check("스윙 필터 = 추천 종목만", len(swing_cards) == swing_n
+              and all(c["tag"].strip() for c in swing_cards),
+              json.dumps(swing_cards[:4], ensure_ascii=False))
+        check("스윙 카드 배지 = 단기/중기",
+              all(("단기" in c["tag"]) or ("중기" in c["tag"]) for c in swing_cards),
+              json.dumps([c["tag"] for c in swing_cards][:6], ensure_ascii=False))
+        page.screenshot(path=os.path.join(SHOTS, "01b-swing-filter.png"), full_page=True)
         page.click('#filterSeg button[data-filter="watch"]')
         page.wait_for_timeout(400)
         watch_n = page.evaluate("window.Store.watchlist.length")
@@ -263,6 +293,47 @@ def main() -> int:
               direct.locator("#stockName").inner_text())
         check("직접 연 상세도 차트 렌더", direct.locator("#priceChart canvas").count() > 0)
         direct.close()
+
+        # ── 6-2) 스윙 관점 요약 카드 ───────────────────────────────
+        if swing_data["picked"]:
+            sw_sym = swing_data["picked"][0]
+            sw_page = ctx.new_page()
+            sw_page.set_viewport_size({"width": 1440, "height": 1000})
+            sw_page.goto(base + "#stock=" + urllib.parse.quote(sw_sym), wait_until="networkidle")
+            sw_page.wait_for_timeout(2400)
+            sw = sw_page.evaluate("window.Data.swingOf(decodeURIComponent(location.hash.replace(/^#stock=/, '')))")
+            card_text = sw_page.locator("#swingCard").inner_text() if sw_page.locator("#swingCard").is_visible() else ""
+            check("스윙 상세 카드 표시", sw_page.locator("#swingCard").is_visible() and bool(sw),
+                  sw_sym)
+            check("스윙 카드에 유형·기간", sw["label"] in card_text and sw["period"] in card_text, card_text[:120])
+            check("스윙 카드에 이유·매수 구간·손절선",
+                  ("참고 매수 구간" in card_text) and ("이탈(손절) 기준선" in card_text)
+                  and (sw["reason"].split(" · ")[0] in card_text),
+                  card_text[:160])
+            check("헤더 스윙 배지", sw_page.locator("#stockSwing").is_visible()
+                  and sw["label"] in sw_page.locator("#stockSwing").inner_text(),
+                  sw_page.locator("#stockSwing").inner_text())
+            check("스윙 카드 가로 넘침 없음", sw_page.evaluate("""() => {
+              const el = document.getElementById('swingCard');
+              if (!el) return false;
+              const box = el.getBoundingClientRect();
+              return box.width > 0 && box.right <= window.innerWidth + 1;
+            }"""))
+            sw_page.locator("#swingCard").screenshot(path=os.path.join(SHOTS, "06b-swing-card.png"))
+            sw_page.close()
+
+            skip_sym = page.evaluate("""() => {
+              const s = window.Data.indexList.find((x) => !window.Data.swingOf(x) && window.Data.swingSkipOf(x));
+              return s || null;
+            }""")
+            if skip_sym:
+                sk = ctx.new_page()
+                sk.goto(base + "#stock=" + urllib.parse.quote(skip_sym), wait_until="networkidle")
+                sk.wait_for_timeout(2200)
+                skip_text = sk.locator("#swingCard").inner_text() if sk.locator("#swingCard").is_visible() else ""
+                check("비추천 종목은 사유 한 줄", "스윙 추천 아님" in skip_text and len(skip_text) < 160, skip_text[:120])
+                check("비추천 종목은 배지 없음", sk.locator("#stockSwing").is_hidden())
+                sk.close()
 
         # ── 7) 상세: 기간/봉/이동평균 토글 + 신호 ───────────────────
         if not page.locator("#detailWrap").is_visible():
@@ -455,6 +526,22 @@ def main() -> int:
         cols = mob.evaluate("getComputedStyle(document.querySelector('.stock-grid')).gridTemplateColumns.split(' ').length")
         check("모바일 목록 2열", cols == 2, str(cols))
         check("모바일에서도 전체 목록", mob.locator(".stock-card").count() == card_count, str(mob.locator(".stock-card").count()))
+        check("모바일 필터 줄에 스윙 버튼", mob.locator('#filterSeg button[data-filter="swing"]').is_visible())
+        check("모바일 필터 가로 넘침 없음", mob.evaluate("""() => {
+          const seg = document.getElementById('filterSeg');
+          return !!seg && seg.getBoundingClientRect().right <= window.innerWidth + 1;
+        }"""))
+        check("모바일 스윙 필터 동작", mob.evaluate("""() => {
+          const btn = document.querySelector('#filterSeg button[data-filter="swing"]');
+          btn.click();
+          const cards = Array.from(document.querySelectorAll('.stock-card'));
+          return cards.length > 0 && cards.every((c) => c.querySelector('.swing-tag'))
+            && cards.length === Number(document.getElementById('cntSwing').textContent);
+        }"""))
+        mob.wait_for_timeout(400)
+        mob.screenshot(path=os.path.join(SHOTS, "09a-mobile-swing.png"), full_page=True)
+        mob.locator('#filterSeg button[data-filter="all"]').click()
+        mob.wait_for_timeout(350)
         mob.locator(".stock-card").first.click()
         mob.wait_for_timeout(2200)
         check("모바일 카드 → 상세", mob.locator("#detailWrap").is_visible() and mob.locator("#priceChart canvas").count() > 0)
@@ -466,6 +553,7 @@ def main() -> int:
           const box = c.getBoundingClientRect();
           return box.width > 0 && box.right <= window.innerWidth + 1 && box.height > 0;
         }"""))
+        check("모바일 필터 줄에 스윙 버튼", mob.locator('#filterSeg button[data-filter="swing"]').count() == 1)
         mob.screenshot(path=os.path.join(SHOTS, "09-mobile-detail.png"), full_page=True)
         mob.locator("#metrics").screenshot(path=os.path.join(SHOTS, "09b-mobile-metrics.png"))
         mob.close()

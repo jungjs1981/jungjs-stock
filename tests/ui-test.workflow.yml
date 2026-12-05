@@ -30,6 +30,12 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: 단위 테스트 (지표·목록·백테스트·스윙)
+        run: |
+          python tests/curate_test.py
+          python tests/backtest_test.py
+          python tests/swing_test.py
+
       - name: Playwright 설치
         run: |
           pip install playwright

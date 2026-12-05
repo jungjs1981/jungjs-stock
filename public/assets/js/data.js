@@ -22,6 +22,9 @@
     indexSymbols: null, // Set — 최신 목록(index.json)에 있는 심볼
     indexList: [],      // index.json 순서대로의 심볼 배열 (메인 전체 목록)
     curation: null,    // 서버가 남긴 종목 목록 자동 관리 기록(편입·제외)
+    swing: {},         // symbol -> 스윙 추천 정보(index.json 의 swing)
+    swingSkip: {},     // symbol -> 스윙 비추천 사유 한 줄
+    swingMeta: null,   // index.json 의 스윙 요약(규칙·개수)
     loaded: false,
   };
 
@@ -132,12 +135,18 @@
       const data = await res.json();
       const known = new Set();
       const list = [];
+      const swingMap = {};
+      const swingSkipMap = {};
       let added = 0;
       (data.items || []).forEach((item) => {
         const sym = String(item.symbol || '').toUpperCase();
         if (!sym) return;
         known.add(sym);
         list.push(sym);
+        // 스윙 추천은 종목 객체가 아니라 심볼 기준으로 따로 들고 있는다.
+        // (상세 파일·실시간 시세로 종목 객체가 바뀌어도 추천 정보가 유지된다)
+        if (item.swing && item.swing.type) swingMap[sym] = item.swing;
+        if (item.swingSkip) swingSkipMap[sym] = item.swingSkip;
         const summary = normalizeStock(item, sym);
         const cur = state.stocks[sym];
         if (cur) {
@@ -159,6 +168,9 @@
       state.indexSymbols = known;
       state.indexList = list;
       state.curation = data.curation || null;
+      state.swing = swingMap;
+      state.swingSkip = swingSkipMap;
+      state.swingMeta = data.swing || null;
       if (!state.generatedAt && data.generatedAt) state.generatedAt = data.generatedAt;
       state.indexCount = Object.keys(state.stocks).length;
       return { added, total: state.indexCount };
@@ -416,6 +428,16 @@
     return state.indexSymbols.has(String(symbol || '').toUpperCase());
   }
 
+  /** 스윙 추천 정보(단기/중기·이유·매수 구간·손절선) — 없으면 null */
+  function swingOf(symbol) {
+    return state.swing[String(symbol || '').toUpperCase()] || null;
+  }
+
+  /** 스윙 비추천 사유 한 줄 — 없으면 null */
+  function swingSkipOf(symbol) {
+    return state.swingSkip[String(symbol || '').toUpperCase()] || null;
+  }
+
   /* ---------------- 검색 ---------------- */
   /** 검색 비교용 정규화 — 소문자, 공백·가운뎃점 제거 */
   function normQuery(v) {
@@ -554,7 +576,7 @@
   global.Data = {
     loadBundled, loadCatalog, loadIndex, loadSymbolFile, ensureFull,
     fetchLive, get, has, hasFull, allSymbols, search, normalizeInput, resolveKorean,
-    keywordSymbols, aliasesOf, inIndex,
+    keywordSymbols, aliasesOf, inIndex, swingOf, swingSkipOf,
     state,
     get indexList() { return state.indexList.slice(); },
     get generatedAt() { return state.generatedAt; },
@@ -563,5 +585,6 @@
     get liveMeta() { return state.liveMeta; },
     get indexReady() { return !!state.indexSymbols; },
     get curation() { return state.curation; },
+    get swingMeta() { return state.swingMeta; },
   };
 })(window);

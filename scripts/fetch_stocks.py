@@ -21,6 +21,11 @@
   · 시세를 못 받은 종목은 건드리지 않고, 목록이 최소 30종목 밑으로 내려가지 않게 안전장치
 결과는 public/data/symbols.json 에 되쓰고 감사 기록(_auto)을 남긴다(워크플로가 이 폴더를 커밋한다).
 
+시세를 다 받은 뒤에는 스윙 추천(scripts/swing.py)을 다시 계산해 index.json 에 싣는다.
+  · 단기 스윙(며칠~2주): 매수 우위 + 5일선>20일선 정배열 + 5일선 눌림/단기 모멘텀, 손절 5일선
+  · 중기 스윙(2~4주): 매수 우위 + 20일선>60일선 우상향 + 20일선 지지/높은 승률, 손절 20일선
+  · 시장별 단기 4·중기 3종목까지, 나머지 종목에는 비추천 사유(swingSkip) 한 줄
+
 GitHub Actions(.github/workflows/update-stocks.yml)에서 주기적으로 실행되어
 정적 사이트가 항상 '최근 데이터'를 들고 있도록 한다.
 
@@ -62,6 +67,7 @@ STATE_FILE = os.path.join(DATA_DIR, "symbols.json")        # 자동 관리 결�
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import backtest  # noqa: E402  (같은 폴더의 신호 백테스트 모듈)
 import curate  # noqa: E402  (같은 폴더의 종목 목록 규칙 모듈)
+import swing  # noqa: E402  (같은 폴더의 스윙 추천 모듈)
 
 KST = timezone(timedelta(hours=9))
 
@@ -623,13 +629,32 @@ def write_symbols_json(defaults, universe, record) -> None:
     os.replace(tmp, STATE_FILE)
 
 
+def apply_swing(items, evaluations, now: str) -> dict | None:
+    """index.json 항목에 스윙 추천(swing·swingSkip)을 채우고 요약(meta)을 돌려준다."""
+    evs = {s: e for s, e in (evaluations or {}).items() if e}
+    if not evs:
+        return None
+    try:
+        result = swing.apply(items, evs)
+        meta = swing.meta(result, now)
+        print("\n· 스윙 추천 (단기 며칠~2주 / 중기 2~4주)")
+        print(swing.summary(result, evs))
+        print(f"  · 단기 {meta['shortCount']} · 중기 {meta['midCount']}종목 — public/data/index.json")
+        return meta
+    except Exception as e:  # noqa: BLE001 - 스윙 계산 실패가 시세 저장을 막지 않게
+        print(f"  · 스윙 추천을 건너뜁니다(기존 값 유지): {e}", file=sys.stderr)
+        return None
+
+
 def refresh_backtests(universe, index_items, bundle_stocks) -> int:
     """저장된 일봉(public/data/s/*.json)만으로 신호 백테스트를 다시 계산한다.
 
     시세 조회가 없어 빠르고, 기존 시세·목록·수집 기록은 건드리지 않는다.
     index.json 항목과 기본 묶음(stocks.json)에도 같은 값을 써 넣어 봇과 화면이 바로 쓴다.
+    스윙 추천도 같은 일봉으로 함께 다시 계산한다.
     """
     done, missing = 0, []
+    swing_evals = {}
     for sym in universe:
         path = os.path.join(SYMBOL_DIR, file_slug(sym) + ".json")
         stock = read_json(path)
@@ -644,17 +669,23 @@ def refresh_backtests(universe, index_items, bundle_stocks) -> int:
             bundle_stocks[sym]["signalBacktest"] = bt
         if sym in index_items:
             index_items[sym].update(backtest.summary_fields(bt))
+        ev = swing.evaluate(stock, sym)
+        if ev:
+            swing_evals[sym] = ev
         done += 1
 
     now = datetime.now(KST).isoformat(timespec="seconds")
     old_index = read_json(INDEX_FILE, {}) or {}
     items = sorted(index_items.values(), key=lambda x: (x.get("market") or "", x.get("symbol") or ""))
+    swing_meta = apply_swing(items, swing_evals, now)
     payload = {
         "generatedAt": old_index.get("generatedAt"),
         "backtestAt": now,
         "count": len(items),
         "items": items,
     }
+    if swing_meta:
+        payload["swing"] = swing_meta
     if old_index.get("curation"):
         payload["curation"] = old_index["curation"]
     write_json(INDEX_FILE, payload)
@@ -805,9 +836,21 @@ def main() -> int:
         allowed = set(universe)
         index_items = {k: v for k, v in index_items.items() if k in allowed}
 
-    # 1) 전체 요약 인덱스
+    # 1) 전체 요약 인덱스 (스윙 추천 포함)
     items = sorted(index_items.values(), key=lambda x: (x.get("market") or "", x.get("symbol") or ""))
+    # 스윙 추천은 전체 종목을 모아 시장별 상한을 정해야 하므로 전체 갱신일 때만 다시 계산한다
+    swing_evals = {}
+    if not args.only and not args.defaults_only:
+        for sym, stock in collected.items():
+            if not stock:
+                continue
+            ev = swing.evaluate(stock, sym)
+            if ev:
+                swing_evals[sym] = ev
+    swing_meta = apply_swing(items, swing_evals, now)
     index_payload = {"generatedAt": now, "count": len(items), "items": items}
+    if swing_meta:
+        index_payload["swing"] = swing_meta
     if curation:
         index_payload["curation"] = curation
     write_json(INDEX_FILE, index_payload)

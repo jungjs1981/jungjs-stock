@@ -757,6 +757,72 @@ html[data-theme="light"] .toast { background: #10151f; }
 .sig-badge.is-sell { color: var(--down); }
 .sig-badge.is-sell i { background: var(--down); }
 .sig-badge.is-none { color: var(--muted); }
+
+/* ── 스윙 추천 (목록 카드 태그 · 상세 카드) ─────────────────── */
+.swing-tag {
+  flex: 0 0 auto; margin-left: auto; padding: 0 6px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--panel-2); color: var(--text-dim);
+  font-size: 9.5px; font-weight: 700; line-height: 15px; white-space: nowrap;
+}
+.swing-tag.is-short {
+  color: #f97316; border-color: color-mix(in srgb, #f97316 40%, var(--border));
+  background: rgba(249, 115, 22, 0.12);
+}
+.swing-tag.is-mid {
+  color: #0d9488; border-color: color-mix(in srgb, #0d9488 42%, var(--border));
+  background: rgba(13, 148, 136, 0.12);
+}
+
+.swing-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--panel-2); color: var(--text-dim);
+  font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.swing-badge.is-short {
+  color: #f97316; border-color: color-mix(in srgb, #f97316 42%, var(--border));
+  background: rgba(249, 115, 22, 0.12);
+}
+.swing-badge.is-mid {
+  color: #0d9488; border-color: color-mix(in srgb, #0d9488 44%, var(--border));
+  background: rgba(13, 148, 136, 0.12);
+}
+
+.swing-card { display: flex; flex-direction: column; gap: 8px; padding: 13px 15px 12px; }
+.swing-card.is-short { border-color: color-mix(in srgb, #f97316 32%, var(--border)); }
+.swing-card.is-mid { border-color: color-mix(in srgb, #0d9488 34%, var(--border)); }
+.swing-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.swing-period { font-size: 11.5px; color: var(--muted); }
+.swing-wr { margin-left: auto; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.swing-reason { margin: 0; font-size: 12.5px; font-weight: 650; color: var(--text); letter-spacing: -0.01em; }
+.swing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.swing-item {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--border-soft); background: var(--panel-2);
+}
+.swing-item .k { font-size: 10.5px; color: var(--muted); }
+.swing-item strong {
+  font-size: 13.5px; font-weight: 700; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.swing-item strong.is-in { color: #16a34a; }
+.swing-item .s { font-size: 10.5px; color: var(--muted); }
+.swing-note { margin: 0; font-size: 10.5px; color: var(--muted); }
+.swing-card.is-skip { padding: 10px 14px; }
+.swing-skip {
+  margin: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  font-size: 11.5px; color: var(--muted);
+}
+.swing-skip-k { flex: 0 0 auto; font-weight: 700; color: var(--text-dim); }
+
+@media (max-width: 620px) {
+  .swing-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .swing-item { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 1px; }
+  .swing-item strong { justify-self: end; text-align: right; }
+  .swing-item .s { grid-column: 1 / -1; text-align: right; }
+  .swing-wr { margin-left: 0; }
+}
 .sc-spark { flex: 0 0 auto; line-height: 0; opacity: 0.9; }
 .sc-spark svg { display: block; }
 
@@ -805,9 +871,9 @@ html[data-theme="light"] .toast { background: #10151f; }
   .list-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
   .list-toolbar .seg { display: flex; width: 100%; }
   .list-toolbar .seg button { flex: 1 1 0; justify-content: center; padding: 0 4px; font-size: 11.5px; }
-  .filter-seg { flex-wrap: nowrap; }
-  .filter-seg button { gap: 4px; }
-  .filter-seg button .n { padding: 0 4px; font-size: 9px; min-width: 14px; }
+  .filter-seg { flex-wrap: wrap; row-gap: 4px; }
+  .list-toolbar .filter-seg button { flex: 1 1 calc(33.333% - 4px); min-width: 0; gap: 3px; }
+  .list-toolbar .filter-seg button .n { padding: 0 4px; font-size: 9px; min-width: 14px; }
   .sort-seg { margin-left: 0; }
 }
 
