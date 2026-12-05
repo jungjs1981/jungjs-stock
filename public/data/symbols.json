@@ -113,43 +113,35 @@
   "AKAM",
   "DOCU",
   "ULTA",
-  "CMCSA"
+  "CMCSA",
+  "RBLX",
+  "S",
+  "AVGO"
  ],
  "_auto": {
-  "updatedAt": "2026-12-05T07:59:44+09:00",
+  "updatedAt": "2026-12-05T10:42:37+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 99,
-  "addedCount": 4,
-  "removedCount": 1,
+  "kept": 103,
+  "addedCount": 3,
+  "removedCount": 0,
   "added": [
    {
-    "symbol": "AKAM",
-    "name": "Akamai Technologies, Inc.",
-    "momentum20": 39.8
+    "symbol": "RBLX",
+    "name": "Roblox Corporation",
+    "momentum20": 15.8
    },
    {
-    "symbol": "DOCU",
-    "name": "DocuSign, Inc.",
-    "momentum20": 11.86
+    "symbol": "S",
+    "name": "SentinelOne, Inc.",
+    "momentum20": 13.15
    },
    {
-    "symbol": "ULTA",
-    "name": "Ulta Beauty, Inc.",
-    "momentum20": 3.71
-   },
-   {
-    "symbol": "CMCSA",
-    "name": "Comcast Corporation",
-    "momentum20": -2.0
+    "symbol": "AVGO",
+    "name": "Broadcom Inc.",
+    "momentum20": 5.71
    }
   ],
-  "removed": [
-   {
-    "symbol": "AMZN",
-    "name": "Amazon.com, Inc.",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 48.0 중립"
-   }
-  ],
+  "removed": [],
   "floorKept": [],
   "noData": 0
  }
