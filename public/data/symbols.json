@@ -116,29 +116,20 @@
   "CMCSA",
   "RBLX",
   "S",
-  "AVGO"
+  "AVGO",
+  "TTD"
  ],
  "_auto": {
-  "updatedAt": "2026-12-05T10:42:37+09:00",
+  "updatedAt": "2026-12-05T10:55:40+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 103,
-  "addedCount": 3,
+  "kept": 106,
+  "addedCount": 1,
   "removedCount": 0,
   "added": [
    {
-    "symbol": "RBLX",
-    "name": "Roblox Corporation",
-    "momentum20": 15.8
-   },
-   {
-    "symbol": "S",
-    "name": "SentinelOne, Inc.",
-    "momentum20": 13.15
-   },
-   {
-    "symbol": "AVGO",
-    "name": "Broadcom Inc.",
-    "momentum20": 5.71
+    "symbol": "TTD",
+    "name": "The Trade Desk, Inc.",
+    "momentum20": 11.72
    }
   ],
   "removed": [],
