@@ -1111,15 +1111,21 @@
     box.hidden = false;
 
     const range = (sw.entryLow != null && sw.entryHigh != null)
-      ? `${U.fmtPriceShort(sw.entryLow, cur)} ~ ${U.fmtPrice(sw.entryHigh, cur)}`
+      ? `${U.fmtPrice(sw.entryLow, cur)} ~ ${U.fmtPrice(sw.entryHigh, cur)}`
       : '—';
-    const above = sw.aboveEntryPct;
+    // 현재가가 참고 매수 구간 안/위/아래 어디인지 (구간 경계 기준)
+    const price = stock.price;
     let posText = '—';
     let posCls = '';
-    if (above != null) {
-      if (above > 1) { posText = `구간 위 ${U.fmtPercent(above)}`; }
-      else if (above < -1) { posText = `구간 아래 ${U.fmtPercent(above)}`; }
-      else { posText = '구간 안'; posCls = 'is-in'; }
+    if (price != null && sw.entryLow != null && sw.entryHigh != null) {
+      if (price > sw.entryHigh) {
+        posText = `구간 위 ${U.fmtPercent((price / sw.entryHigh - 1) * 100)}`;
+      } else if (price < sw.entryLow) {
+        posText = `구간 아래 ${U.fmtPercent((price / sw.entryLow - 1) * 100)}`;
+      } else {
+        posText = '구간 안';
+        posCls = 'is-in';
+      }
     }
     const risk = sw.riskPct != null ? `손실 ${U.fmtPercent(-Math.abs(sw.riskPct))}` : '';
     const badge = (sw.type === 'short' ? '🔥' : '📈') + ' ' + (sw.label || '스윙');
