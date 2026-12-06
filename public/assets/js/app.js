@@ -74,7 +74,8 @@
     }
 
     // 설정 복원 (좁은 화면에서는 6개월을 기본으로)
-    state.range = Store.setting('range', window.innerWidth < 700 ? '6m' : '1y');
+    // 좁은 화면은 봉이 뭉개지지 않도록 3개월을 기본값으로
+    state.range = Store.setting('range', window.innerWidth < 700 ? '3m' : '1y');
     state.interval = Store.setting('interval', 'd');
     const ma = Store.setting('ma', null);
     if (ma && typeof ma === 'object') state.ma = { 5: ma[5] !== false, 20: ma[20] !== false, 60: ma[60] !== false };
@@ -160,7 +161,7 @@
 
   function cacheEls() {
     [
-      'searchInput', 'searchResults', 'searchWrap', 'dataChip', 'dataChipText', 'dataDot', 'refreshBtn', 'themeBtn',
+      'searchInput', 'searchResults', 'searchWrap', 'dataChip', 'dataChipText', 'dataChipShort', 'dataDot', 'refreshBtn', 'themeBtn',
       'stockListView', 'stockGrid', 'listCount', 'listEmpty', 'listNote', 'filterSeg', 'sortSeg',
       'cntAll', 'cntKr', 'cntUs', 'cntWatch', 'cntBuy', 'cntSwing', 'addBtn', 'exportBtn', 'importBtn', 'importFile',
       'detailWrap', 'backToListBtn', 'detailStarBtn', 'emptyState', 'stockView', 'mainPanel', 'stockLayout', 'coinLayout', 'tabNav',
@@ -1355,6 +1356,7 @@
       setChip({
         mode: 'live',
         text: `실시간 · ${t}`,
+        short: '실시간',
         title: `실시간 시세를 받아 표시 중입니다 (${t} 기준).`,
       });
       return;
@@ -1362,6 +1364,7 @@
     setChip({
       mode: stale ? 'stale' : 'bundled',
       text: `${stale ? '오래된 데이터' : '내장 데이터'} · ${U.fmtRelative(gen)}`,
+      short: `${U.fmtRelative(gen)}${stale ? ' · 오래됨' : ''}`,
       title: `출처: ${Data.source || 'Yahoo Finance'}\n갱신: ${U.fmtDateTime(gen)} (KST)${stale ? '\n데이터가 오래되었습니다. GitHub Actions 워크플로를 확인하세요.' : ''}`,
     });
   }
@@ -1375,6 +1378,7 @@
     const modes = { live: 'is-live', bundled: 'is-bundled', stale: 'is-stale', error: 'is-error' };
     if (o && modes[o.mode]) chip.classList.add(modes[o.mode]);
     text.textContent = (o && o.text) || '—';
+    if (els.dataChipShort) els.dataChipShort.textContent = (o && (o.short || o.text)) || '—';
     chip.title = (o && o.title) || '';
   }
 

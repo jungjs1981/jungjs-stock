@@ -29,7 +29,11 @@
     searchIndex: -1,
     lastLive: null,
     memoPending: null,
+    view: 'list',
   };
+
+  const MOBILE_QUERY = '(max-width: 860px)';
+  const isMobile = () => window.matchMedia(MOBILE_QUERY).matches;
 
   let toastFn = null;
   let chipFn = null;
@@ -38,6 +42,53 @@
 
   function toast(message, opts) {
     if (toastFn) toastFn(message, opts);
+  }
+
+  /* ───────────────── 모바일: 목록 ↔ 상세 전환 ───────────────── */
+  let listScrollY = 0;
+  let pushedDetail = false;   // 상세로 들어갈 때 history에 쌓았는지 (뒤로가기 처리용)
+
+  /**
+   * 모바일에서는 코인 목록과 상세를 한 화면에 같이 띄우지 않고 번갈아 보여준다.
+   * (주식 탭의 '전체 목록 ↔ 종목 상세'와 같은 방식)
+   * CSS(#coinLayout.view-list / .view-detail)가 실제 표시를 바꾸고,
+   * 데스크톱에서는 두 단이 그대로 함께 보인다.
+   * 상세로 들어갈 때 history를 하나 쌓아, 폰의 뒤로가기로 목록에 돌아온다.
+   */
+  function setView(view, opts) {
+    const o = opts || {};
+    const next = view === 'detail' ? 'detail' : 'list';
+    const changed = state.view !== next;
+    state.view = next;
+    if (els.coinLayout) {
+      els.coinLayout.classList.toggle('view-list', next === 'list');
+      els.coinLayout.classList.toggle('view-detail', next === 'detail');
+    }
+    try { global.Store.setSetting('coinView', next); } catch (e) {}
+    if (!isMobile() || !changed) return;
+
+    if (next === 'detail') {
+      listScrollY = window.scrollY || window.pageYOffset || 0;
+      window.scrollTo(0, 0);
+      if (!pushedDetail && !o.fromHistory) {
+        try {
+          history.pushState({ coinDetail: state.selected || '' }, '', location.href);
+          pushedDetail = true;
+        } catch (e) {}
+      }
+    } else {
+      // 브라우저가 history 스크롤을 되돌린 뒤에 우리 위치로 다시 맞춘다
+      const toList = () => window.scrollTo(0, listScrollY);
+      toList();
+      setTimeout(toList, 0);
+      setTimeout(toList, 120);
+      if (pushedDetail && !o.fromHistory) {
+        // 쌓아 둔 기록을 되돌리면 popstate → setView('list', {fromHistory:true})
+        pushedDetail = false;
+        try { history.back(); } catch (e) {}
+      }
+    }
+    setTimeout(() => { if (global.Charts) global.Charts.resize(); }, 60);
   }
 
   /* ─────────────────────────── 초기화 ─────────────────────────── */
@@ -50,6 +101,7 @@
       'coinSignalBadge', 'coinMetrics', 'coinRangeSeg', 'coinIntervalSeg', 'coinMaSeg', 'coinSignalToggle',
       'coinPriceChart', 'coinVolumeChart', 'coinRsiChart', 'coinChartStack', 'coinChartNotice',
       'coinRsiValue', 'coinVolumeNote', 'coinMemo', 'coinMemoStatus', 'coinMemoMeta', 'coinMemoCount', 'coinSourceNote',
+      'coinLayout', 'coinBackBtn',
     ].forEach((id) => { els[id] = $(id); });
 
     // 설정 복원
@@ -62,6 +114,7 @@
     state.auto = global.Store.setting('coinAuto', false) === true;
     syncToolbar();
     syncAutoBtn();
+    setView(global.Store.setting('coinView', 'list'));
 
     bindEvents();
   }
@@ -125,15 +178,38 @@
     if (els.coinList) {
       els.coinList.addEventListener('click', (e) => {
         const li = e.target.closest('.coin-item');
-        if (li) selectCoin(li.dataset.market);
+        if (li) selectCoin(li.dataset.market, { user: true });
       });
       els.coinList.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           const li = e.target.closest('.coin-item');
-          if (li) { e.preventDefault(); selectCoin(li.dataset.market); }
+          if (li) { e.preventDefault(); selectCoin(li.dataset.market, { user: true }); }
         }
       });
     }
+
+    if (els.coinBackBtn) {
+      els.coinBackBtn.addEventListener('click', () => setView('list'));
+    }
+
+    // 폰의 뒤로가기(안드로이드 제스처·버튼) → 코인 목록
+    //  · 코인 탭이 열려 있을 때만 반응한다(주식 탭 뒤로가기는 app.js의 해시 라우팅이 맡는다).
+    window.addEventListener('popstate', () => {
+      if (state.view !== 'detail') return;
+      if (document.body.getAttribute('data-tab') !== 'coin') return;
+      pushedDetail = false;
+      setView('list', { fromHistory: true });
+    });
+
+    // 화면 폭이 바뀌면(폰 가로↔세로·회전) 목록/상세 상태를 다시 맞춘다
+    const mq = window.matchMedia(MOBILE_QUERY);
+    const onMq = () => {
+      if (!mq.matches) return;              // 데스크톱은 두 단 그대로
+      if (state.view === 'list') setView('list');
+      if (global.Charts) global.Charts.resize();
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onMq);
+    else if (mq.addListener) mq.addListener(onMq);
 
     if (els.coinSearchInput) {
       els.coinSearchInput.addEventListener('input', onSearchInput);
@@ -264,6 +340,7 @@
     state.selected = m;
     global.Store.setSetting('coinSelected', m);
     if (!o.silent) hideSearch();
+    if (o.user) setView('detail');
     markActive();
 
     const item = C().get(m);
@@ -552,7 +629,7 @@
         `<small>${U.escapeHtml(it.symbol)} · 빗썸 원화${it.rank ? ' · 거래대금 ' + it.rank + '위' : ''}</small></span>` +
         `<span class="c-price">${U.escapeHtml(price)}</span>` +
         `<span class="c-chg ${U.dirClass(it.changePercent)}">${U.escapeHtml(it.changePercent == null ? '—' : U.fmtPercent(it.changePercent))}</span>`;
-      btn.addEventListener('click', () => { els.coinSearchInput.value = ''; selectCoin(it.market); });
+      btn.addEventListener('click', () => { els.coinSearchInput.value = ''; selectCoin(it.market, { user: true }); });
       box.appendChild(btn);
     });
     box.hidden = false;
@@ -561,7 +638,7 @@
   function onSearchKey(e) {
     const box = els.coinSearchResults;
     if (!box || box.hidden) {
-      if (e.key === 'Enter' && state.searchResults[0]) selectCoin(state.searchResults[0].market);
+      if (e.key === 'Enter' && state.searchResults[0]) selectCoin(state.searchResults[0].market, { user: true });
       return;
     }
     const items = box.querySelectorAll('.search-item');
@@ -576,7 +653,7 @@
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const pick = state.searchResults[state.searchIndex >= 0 ? state.searchIndex : 0];
-      if (pick) { els.coinSearchInput.value = ''; selectCoin(pick.market); }
+      if (pick) { els.coinSearchInput.value = ''; selectCoin(pick.market, { user: true }); }
     } else if (e.key === 'Escape') {
       hideSearch();
     }
@@ -683,7 +760,7 @@
     const liveAt = state.lastLive || C().lastLiveAt;
     if (liveAt && Date.now() - liveAt < 10 * 60 * 1000) {
       const t = new Date(liveAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
-      chipFn({ mode: 'live', text: `실시간 · ${t}`, title: `빗썸에서 방금 받은 시세입니다 (${t} 기준).` });
+      chipFn({ mode: 'live', text: `실시간 · ${t}`, short: '실시간', title: `빗썸에서 방금 받은 시세입니다 (${t} 기준).` });
       return;
     }
     const ageDays = (Date.now() - new Date(gen).getTime()) / 86400000;
@@ -691,6 +768,7 @@
     chipFn({
       mode: stale ? 'stale' : 'bundled',
       text: `빗썸 스냅샷 · ${U.fmtRelative(gen)}`,
+      short: `빗썸 ${U.fmtRelative(gen)}`,
       title: `출처: 빗썸 공개 API\n갱신: ${U.fmtDateTime(gen)} (KST)${stale ? '\n스냅샷이 오래되었습니다. 새로고침(R)을 눌러 주세요.' : ''}`,
     });
   }

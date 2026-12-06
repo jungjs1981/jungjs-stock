@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="preconnect" href="https://api.bithumb.com" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="assets/css/styles.css?v=20261205-1" />
+<link rel="stylesheet" href="assets/css/styles.css?v=20261206-1" />
 <script>
   // 첫 페인트 전에 테마를 정해 깜빡임을 막습니다.
   try {
@@ -49,7 +49,7 @@
     </div>
 
     <button id="dataChip" class="data-chip" type="button" title="데이터 기준 시각과 출처">
-      <span class="dot" id="dataDot"></span><span id="dataChipText">데이터 불러오는 중…</span>
+      <span class="dot" id="dataDot"></span><span id="dataChipText">데이터 불러오는 중…</span><span id="dataChipShort">—</span>
     </button>
 
     <div class="topbar-right">
@@ -76,7 +76,7 @@
         <header class="list-head">
           <div class="list-title">
             <h1>전체 종목<span id="listCount" class="count">0</span></h1>
-            <p class="list-sub">종목을 누르면 차트·지표·메모 상세로 넘어갑니다. <b>★</b>를 누르면 관심종목에 담깁니다.</p>
+            <p class="list-sub">종목을 누르면 상세로, <b>★</b>는 관심종목 담기.</p>
           </div>
           <div class="list-actions">
             <button id="addBtn" class="tool-btn tool-btn-primary" type="button">
@@ -257,6 +257,12 @@
     </aside>
 
     <section class="main-panel" id="coinPanel" tabindex="-1">
+      <div class="detail-bar coin-detail-bar" id="coinDetailBar">
+        <button id="coinBackBtn" class="back-btn" type="button">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          코인 목록
+        </button>
+      </div>
       <div id="coinEmpty" class="empty-state" hidden>
         <div class="empty-icon">🪙</div>
         <h2>코인을 선택하세요</h2>
@@ -367,7 +373,7 @@
 <script src="assets/js/data.js?v=20261205-1"></script>
 <script src="assets/js/coins.js?v=20261129-1"></script>
 <script src="assets/js/charts.js?v=20261129-1"></script>
-<script src="assets/js/app.js?v=20261205-2"></script>
-<script src="assets/js/coinview.js?v=20261129-1"></script>
+<script src="assets/js/app.js?v=20261206-1"></script>
+<script src="assets/js/coinview.js?v=20261206-1"></script>
 </body>
 </html>

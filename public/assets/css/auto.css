@@ -291,3 +291,33 @@
   .toss-tiers { font-size: 11px; }
   .toss-tiers td.basis { font-size: 10px; }
 }
+
+/* 좁은 화면: 토스 매도 예정가 표를 두 줄짜리 카드형으로 */
+@media (max-width: 620px) {
+  .toss-tiers-wrap { overflow: visible; }
+  .toss-tiers { display: block; width: 100%; font-size: 12px; }
+  .toss-tiers thead {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .toss-tiers tbody { display: block; }
+  .toss-tiers tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "stage level  level"
+      "basis qty    amount";
+    align-items: baseline;
+    column-gap: 8px; row-gap: 1px;
+    padding: 8px 0 7px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .toss-tiers tr:last-child { border-bottom: 0; }
+  .toss-tiers td { display: block; padding: 0; border: 0; white-space: nowrap; }
+  .toss-tiers td:nth-child(1) { grid-area: stage; font-weight: 600; color: var(--text); }
+  .toss-tiers td:nth-child(2) { grid-area: basis; font-size: 10.5px; color: var(--muted); white-space: normal; }
+  .toss-tiers td:nth-child(3) { grid-area: level; text-align: right; font-weight: 600; color: var(--text); }
+  .toss-tiers td:nth-child(4) { grid-area: qty; text-align: right; font-size: 11px; color: var(--text-dim); }
+  .toss-tiers td:nth-child(5) { grid-area: amount; text-align: right; font-weight: 600; }
+  .toss-tiers small.gap-down, .toss-tiers small.gap-up { font-size: 10px; }
+}
