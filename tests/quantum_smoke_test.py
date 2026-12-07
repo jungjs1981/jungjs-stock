@@ -235,7 +235,7 @@ def main() -> int:
             }""")
             check(f"모바일 {w}px 탭 바가 화면 안에", tabbar["right"] <= tabbar["vw"] + 1, json.dumps(tabbar, ensure_ascii=False))
             same_row = len({b["top"] for b in tabbar["btns"]}) == 1
-            check(f"모바일 {w}px 탭 3개가 한 줄", same_row and len(tabbar["btns"]) == 3, json.dumps(tabbar["btns"], ensure_ascii=False))
+            check(f"모바일 {w}px 탭 {len(tabbar['btns'])}개가 한 줄", same_row and len(tabbar["btns"]) == 4, json.dumps(tabbar["btns"], ensure_ascii=False))
             names = mp.evaluate("Array.from(document.querySelectorAll('#qHoldGrid .qname')).map(n=>n.textContent)")
             check(f"모바일 {w}px 보유 종목 이름(한글)", "아이온큐" in names, json.dumps(names, ensure_ascii=False))
             mp.screenshot(path=os.path.join(SHOTS, f"41-quantum-mobile-{tag}.png"), full_page=True)

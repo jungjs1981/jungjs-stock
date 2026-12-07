@@ -11,7 +11,7 @@
 - 참고용 매수·매도 신호: 5·20 골든/데드크로스와 RSI(14) 반등·이탈 지점을 차트에 ▲매수 / ▼매도 마커로 표시(툴바 `신호` 토글, 기본 ON)하고, 종목 헤더에 종합 신호 배지(매수 우위/중립/매도 주의)와 관심종목 미니 상태 점 표시
 - 밸류에이션: 현재가·등락률·시가총액·PER·PBR·EPS·BPS·52주 최고/최저·배당수익률
 - **코인 탭**: 빗썸 원화 마켓 전체(400여 종목) 검색, 거래대금 상위 50개 목록(거래대금·상승·하락 정렬), 24시간 거래대금/거래량, 52주 최고·최저, RSI, 이동평균선, **변동성 돌파 기준가(K=0.5)**, 같은 차트·신호 체계, 코인별 메모
-- **⚛️ 양자주 탭**: 보유 양자주 6종목(아이온큐·리게티 컴퓨팅·퀀텀 컴퓨팅·큐트렉스·아킷 퀀텀·실SQ, 앞의 둘은 `정찰병` 표시)을 `보유` 배지로 강조하고, 추가 양자 관련주 4종목(디웨이브 퀀텀·디파이언스 양자 ETF(QTUM)·IBM·허니웰)과 국내 양자보안 4종목(엑스게이트·SK텔레콤·케이씨에스·우리로, 원화 표기)을 아래에 섹션으로 나눠 보여 줍니다. 카드마다 상태 배지(RSI 과매도/30 돌파 반등/20일선 지지·5일선 회복/1차 예상 저점 근접/20일선 위 숨고르기/하락 추세)와 **1차 예상 저점(MA20)·2차 바닥(6개월 최저)**, MA5·MA20·RSI(14), 30일 스파크라인을 표시하고 누르면 그 종목 상세 차트로 이동 (`scripts/quantum.py` → `data/quantum.json`)
+- **⭐ 종수 관심종목 탭**: 사용자가 직접 고른 두산에너빌리티(정찰병 1주 보유)·펩트론 두 종목을 양자주 탭과 같은 기준으로 보여 줍니다. 보유/지켜보는 종목 섹션, 상태 배지, **1차 예상 저점(MA20)·2차 바닥(6개월 최저)**, MA5·MA20·RSI(14), **6개월 스파크라인**, 원화 표기, 카드 클릭 시 상세 차트 이동 (`scripts/watchlist.py` → `data/watchlist.json`)
 - 실시간 새로고침(R): 주식은 프록시 경유 Yahoo, 코인은 빗썸 공개 API를 브라우저에서 직접 조회 (코인 탭은 30초 자동 갱신 토글)
 - 종목별 개인 분석 메모(자동 저장)
 - **스윙 추천**: 단기(며칠~2주)·중기(2~4주)를 나눠 추천 종목을 목록 필터(`🔥 스윙`)와 카드 배지(🔥 단기 / 📈 중기)로 보여 주고, 상세 화면의 `스윙 관점 요약` 카드에 추천 이유·참고 매수 구간·이탈(손절) 기준선을 표시 (`scripts/swing.py`, `index.json`의 `swing`·`swingSkip`)
@@ -379,7 +379,9 @@ python tests/backtest_test.py      # 12개 항목 (신호 규칙, 승률·평균
 코인 차트 3패널·신호, 기간·봉·신호 토글, 코인 검색, 상위 50 밖 코인 조회, 새로고침·자동 갱신,
 코인 메모·탭 유지, 모바일, 콘솔 오류)을,
 `tests/quantum_smoke_test.py`는 양자주 탭 30개 항목(탭 전환, 보유 6/추가 4 카드 분리, 보유 배지,
-1차·2차 저점·MA·RSI·스파크, 상세 차트 이동, 360/390px 가로 오버플로 0)을 실제 Chromium으로 확인합니다.
+1차·2차 저점·MA·RSI·스파크, 상세 차트 이동, 360/390px 가로 오버플로 0)을,
+`tests/watchlist_smoke_test.py`는 ⭐ 종수 관심종목 탭 47개 항목(데이터 파일 검사, 탭 순서, 보유·지켜보는 카드 분리,
+원화 표기, 6개월 스파크라인, 상세 차트 이동, 새로고침 유지, 360/390px 탭 4개 한 줄·가로 오버플로 0)을 실제 Chromium으로 확인합니다.
 (선택 사항 — playwright 필요)
 
 ```bash
@@ -387,6 +389,7 @@ pip install playwright && python -m playwright install chromium
 python tests/ui_smoke_test.py      # 스크린샷: tests/screenshots/
 python tests/coin_smoke_test.py
 python tests/quantum_smoke_test.py # 스크린샷: screenshots/ (보고용)
+python tests/watchlist_smoke_test.py
 ```
 
 PR을 올리면 GitHub Actions가 두 테스트를 자동으로 돌리려면 `tests/ui-test.workflow.yml`을
@@ -409,6 +412,22 @@ python3 tests/quantum_smoke_test.py   # 양자주 탭 화면 테스트 (스크�
 - 종목 목록·보유 여부는 `scripts/quantum.py` 의 `UNIVERSE` 에서 고칩니다 (`holding: true/false`, `note: "정찰병"`).
 - 목록 자동 관리(`curate.py`)가 하락 추세로 `index.json` 에서 빼도 양자주 탭에는 항상 남습니다.
   목록에 없는 종목은 상세 화면용 `data/s/{SYMBOL}.json` 도 이 스크립트가 만들어 둡니다.
+
+### 9-2. ⭐ 종수 관심종목 탭 데이터
+
+`scripts/watchlist.py` 가 `data/watchlist.json` 을 만듭니다. `fetch_stocks.py` 가 양자주 탭 다음에
+자동으로 호출하므로 정기 갱신(평일 16:10·07:10 KST)마다 함께 갱신됩니다.
+
+```bash
+python3 scripts/watchlist.py            # 시세를 새로 받아 watchlist.json 갱신 (data/s/*.json 도 채움)
+python3 scripts/watchlist.py --static   # 저장된 일봉만으로 다시 계산(네트워크 없음)
+python3 tests/watchlist_smoke_test.py   # 관심종목 탭 화면 테스트 (스크린샷: screenshots/)
+```
+
+- 종목 목록·보유 여부는 `scripts/watchlist.py` 의 `UNIVERSE` 에서 고칩니다.
+  한 줄 추가하면 다음 갱신부터 탭에 카드가 하나 늘어납니다 (`holding: true/false`, `note: "정찰병 1주"`).
+- 카드 계산은 양자주 탭과 같은 함수(`quantum.compute_item`)를 써서 두 탭의 지지선 기준이 같고,
+  스파크라인만 최근 6개월(약 126거래일)로 깁니다.
 
 ---
 

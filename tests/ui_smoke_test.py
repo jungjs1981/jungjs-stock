@@ -551,6 +551,36 @@ def main() -> int:
         page.click("#tabStock")
         page.wait_for_timeout(700)
 
+        # ── 13c) ⭐ 종수 관심종목 탭 ────────────────────────────────
+        check("탭 바에 종수 관심종목 탭", page.locator('#tabNav .tab[data-tab="watchlist"]').count() == 1)
+        page.click("#tabWatchlist")
+        page.wait_for_timeout(1500)
+        check("관심종목 탭 전환", page.locator("#watchlistLayout").is_visible()
+              and page.locator("#stockLayout").is_hidden() and page.locator("#quantumLayout").is_hidden())
+        w_hold = page.locator("#wHoldGrid .qcard").count()
+        w_watch = page.locator("#wWatchGrid .qcard").count()
+        check("관심종목 보유 1 · 지켜보는 1", w_hold == 1 and w_watch == 1, f"{w_hold}/{w_watch}")
+        check("관심종목 카드 심볼(두산에너빌리티·펩트론)", page.evaluate(
+            "Array.from(document.querySelectorAll('#watchlistLayout .qcard')).map(c=>c.dataset.symbol).join(',')")
+            == "034020.KS,087010.KQ")
+        check("관심종목 원화 표기", page.evaluate("""() => {
+          const t = Array.from(document.querySelectorAll('#watchlistLayout .qprice')).map((e) => e.textContent.trim());
+          return t.length === 2 && t.every((x) => x.endsWith('원'));
+        }"""))
+        check("관심종목 카드 구성(배지·지지선 2개·MA/RSI·스파크)", page.evaluate("""() => {
+          const cards = Array.from(document.querySelectorAll('#watchlistLayout .qcard'));
+          return cards.length === 2 && cards.every((c) => {
+            const ind = c.querySelector('.qinds');
+            return !!c.querySelector('.qstatus') && c.querySelectorAll('.qlevel').length >= 2
+              && !!c.querySelector('.qspark svg') && !!ind
+              && /MA5/.test(ind.textContent) && /MA20/.test(ind.textContent) && /RSI/.test(ind.textContent);
+          });
+        }"""))
+        check("관심종목 보유 배지 1개", page.locator("#watchlistLayout .qtag-hold").count() == 1)
+        page.screenshot(path=os.path.join(SHOTS, "10c-watchlist-tab.png"), full_page=True)
+        page.click("#tabStock")
+        page.wait_for_timeout(700)
+
         # ── 14) 모바일 ────────────────────────────────────────────
         mob = ctx.new_page()
         mob.set_viewport_size({"width": 390, "height": 844})
@@ -601,6 +631,20 @@ def main() -> int:
         check("모바일 양자주 보유 카드", mob.locator("#qHoldGrid .qcard").count() == 6,
               str(mob.locator("#qHoldGrid .qcard").count()))
         mob.screenshot(path=os.path.join(SHOTS, "10b-quantum-mobile.png"), full_page=True)
+
+        # 모바일 종수 관심종목 탭
+        mob.click("#tabWatchlist")
+        mob.wait_for_timeout(1200)
+        check("모바일 관심종목 탭 진입", mob.locator("#watchlistLayout").is_visible())
+        check("모바일 관심종목 가로 스크롤 없음",
+              mob.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 1)
+        check("모바일 관심종목 카드 2", mob.locator("#watchlistLayout .qcard").count() == 2,
+              str(mob.locator("#watchlistLayout .qcard").count()))
+        check("모바일 탭 4개 한 줄", mob.evaluate("""() => {
+          const btns = Array.from(document.querySelectorAll('#tabNav .tab'));
+          return btns.length === 4 && new Set(btns.map((b) => Math.round(b.getBoundingClientRect().top))).size === 1;
+        }"""))
+        mob.screenshot(path=os.path.join(SHOTS, "10d-watchlist-mobile.png"), full_page=True)
         mob.close()
 
         check("콘솔 오류 없음", len(errors) == 0, "; ".join(errors[:3]))

@@ -1106,3 +1106,39 @@ body[data-tab="quantum"] .topbar-main .topbar-right { margin-left: 0; }
   .q-head-meta { width: 100%; }
   .q-updated { font-size: 11px; }
 }
+
+/* ==========================================================================
+   ⭐ 종수 관심종목 탭 (2026-12-08)
+   · 양자주 탭과 같은 카드(.qcard)·섹션(.q-section) 스타일을 그대로 쓰고,
+     레이아웃과 상단 바 동작만 이 탭에 맞춰 준다.
+   · 네 번째 탭이 붙어도 360px·390px 에서 탭 바가 한 줄에 들어가도록
+     좁은 화면에서는 탭 여백·글자 크기를 조금 줄인다.
+   ========================================================================== */
+.watchlist-layout { display: block; }
+#watchlistLayout .main-panel { max-width: 1100px; margin: 0 auto; }
+
+/* 양자주 탭처럼 관심종목 탭에서도 주식용 상단 검색을 숨긴다 */
+body[data-tab="watchlist"] .topbar .search { display: none; }
+body[data-tab="watchlist"] #dataChip { margin-left: auto; }
+body[data-tab="watchlist"] .topbar-main .topbar-right { margin-left: 0; }
+
+@media (max-width: 860px) {
+  body[data-tab="watchlist"] .topbar-main {
+    grid-template-areas:
+      "brand right"
+      "tabs  chip";
+  }
+  body[data-tab="watchlist"] .topbar-main #dataChip { margin-left: 0; }
+}
+
+@media (max-width: 480px) {
+  /* 탭 4개(주식·코인·양자주·종수 관심종목)가 한 줄에 들어가도록 압축 */
+  .tabs { gap: 1px; padding: 2px; }
+  .tabs .tab { padding: 0 7px; font-size: 11.5px; gap: 4px; }
+  .tabs .tab .tab-emoji { font-size: 11px; }
+  .tabs .tab-watchlist { letter-spacing: -0.03em; }
+}
+
+@media (max-width: 360px) {
+  .tabs .tab { padding: 0 6px; font-size: 11px; gap: 3px; }
+}

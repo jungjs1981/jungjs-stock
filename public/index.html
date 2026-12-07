@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="preconnect" href="https://api.bithumb.com" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="assets/css/styles.css?v=20261208-1" />
+<link rel="stylesheet" href="assets/css/styles.css?v=20261208-2" />
 <script>
   // 첫 페인트 전에 테마를 정해 깜빡임을 막습니다.
   try {
@@ -39,6 +39,7 @@
       <button type="button" class="tab is-active" role="tab" id="tabStock" data-tab="stock" aria-selected="true" aria-controls="stockLayout">주식</button>
       <button type="button" class="tab" role="tab" id="tabCoin" data-tab="coin" aria-selected="false" aria-controls="coinLayout">코인<span class="tab-badge">빗썸</span></button>
       <button type="button" class="tab tab-quantum" role="tab" id="tabQuantum" data-tab="quantum" aria-selected="false" aria-controls="quantumLayout"><span class="tab-emoji" aria-hidden="true">⚛️</span>양자주</button>
+      <button type="button" class="tab tab-watchlist" role="tab" id="tabWatchlist" data-tab="watchlist" aria-selected="false" aria-controls="watchlistLayout"><span class="tab-emoji" aria-hidden="true">⭐</span>종수 관심종목</button>
     </nav>
 
     <div class="search" id="searchWrap">
@@ -407,6 +408,46 @@
       </p>
     </section>
   </main>
+
+  <!-- ── 본문: ⭐ 종수 관심종목 탭 (두산에너빌리티·펩트론 저점·지지선 현황) ── -->
+  <main class="layout watchlist-layout" id="watchlistLayout" role="tabpanel" aria-labelledby="tabWatchlist" hidden>
+    <section class="main-panel" id="watchlistPanel" tabindex="-1">
+      <header class="q-head">
+        <div class="q-head-main">
+          <h1>⭐ 종수 관심종목</h1>
+          <p class="q-guide" id="wGuide">양자주 탭과 같은 기준 — 20일선 지지 후 5일선 회복 · RSI 30 탈출 때 분할 진입 참고</p>
+        </div>
+        <div class="q-head-meta">
+          <span id="wUpdated" class="q-updated">—</span>
+        </div>
+      </header>
+
+      <div id="wSummary" class="q-summary" aria-label="관심종목 요약"></div>
+
+      <section class="q-section" id="wHoldSection" aria-labelledby="wHoldTitle">
+        <header class="q-section-head">
+          <h2 id="wHoldTitle">💼 보유 종목<span id="wHoldCount" class="count">0</span></h2>
+          <p class="q-section-sub">들고 있는 종목 — 1차 예상 저점(20일선)까지 거리</p>
+        </header>
+        <div id="wHoldGrid" class="q-grid" role="list"></div>
+      </section>
+
+      <section class="q-section" id="wWatchSection" aria-labelledby="wWatchTitle">
+        <header class="q-section-head">
+          <h2 id="wWatchTitle">👀 지켜보는 종목<span id="wWatchCount" class="count">0</span></h2>
+          <p class="q-section-sub">아직 안 들고 있는 종목 — 같은 기준으로 눌림 자리만 확인</p>
+        </header>
+        <div id="wWatchGrid" class="q-grid" role="list"></div>
+      </section>
+
+      <p class="q-loading" id="wLoading">관심종목 데이터를 불러오는 중…</p>
+      <p class="q-empty" id="wEmpty" hidden></p>
+      <p class="q-note muted">
+        지지선은 이동평균(20일)과 최근 저점으로 계산한 참고 값입니다. 카드를 누르면 그 종목의 상세 차트로 이동합니다.
+        종목을 늘리거나 보유 표시를 바꾸려면 <code>scripts/watchlist.py</code> 의 <code>UNIVERSE</code> 를 고치면 됩니다.
+      </p>
+    </section>
+  </main>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -415,14 +456,15 @@
 <!-- CDN: 차트 라이브러리 (Lightweight Charts 4.2.3) --><script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <!-- assets/*.js·css는 firebase.json에서 7일 캐시됩니다. 파일을 고치면 ?v= 값을 올려
      방문자의 브라우저가 새 파일을 받도록 하세요. (index.html은 no-cache) -->
-<script src="assets/js/config.js?v=20261208-2"></script>
+<script src="assets/js/config.js?v=20261208-3"></script>
 <script src="assets/js/utils.js?v=20261203-3"></script>
 <script src="assets/js/store.js?v=20261203-3"></script>
 <script src="assets/js/data.js?v=20261205-1"></script>
 <script src="assets/js/coins.js?v=20261129-1"></script>
 <script src="assets/js/charts.js?v=20261129-1"></script>
-<script src="assets/js/app.js?v=20261208-1"></script>
+<script src="assets/js/app.js?v=20261208-2"></script>
 <script src="assets/js/coinview.js?v=20261206-1"></script>
 <script src="assets/js/quantum.js?v=20261208-3"></script>
+<script src="assets/js/watchlist.js?v=20261208-1"></script>
 </body>
 </html>

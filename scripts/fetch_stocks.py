@@ -68,6 +68,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import backtest  # noqa: E402  (같은 폴더의 신호 백테스트 모듈)
 import curate  # noqa: E402  (같은 폴더의 종목 목록 규칙 모듈)
 import quantum  # noqa: E402  (같은 폴더의 양자주 탭 데이터 모듈)
+import watchlist  # noqa: E402  (같은 폴더의 ⭐ 종수 관심종목 탭 데이터 모듈)
 import swing  # noqa: E402  (같은 폴더의 스윙 추천 모듈)
 
 KST = timezone(timedelta(hours=9))
@@ -894,6 +895,17 @@ def main() -> int:
             print(quantum.summary_text(quantum_payload))
         except Exception as e:  # noqa: BLE001
             print(f"  · 양자주 데이터를 건너뜁니다: {e}", file=sys.stderr)
+
+    # 6) ⭐ 종수 관심종목 탭 데이터 — 사용자가 직접 고른 종목(두산에너빌리티·펩트론).
+    #    양자주와 같은 이유로 목록 자동 관리와 무관하게 매번 갱신하고,
+    #    목록에 없는 종목은 상세 화면용 data/s/{SYMBOL}.json 도 여기서 만든다.
+    if not args.only and not args.defaults_only:
+        print("\n· ⭐ 종수 관심종목 탭 데이터 (scripts/watchlist.py)")
+        try:
+            watch_payload = watchlist.collect(universe=set(universe), prefetched=collected)
+            print(watchlist.summary_text(watch_payload))
+        except Exception as e:  # noqa: BLE001
+            print(f"  · 관심종목 데이터를 건너뜁니다: {e}", file=sys.stderr)
 
     total_kb = sum(
         os.path.getsize(os.path.join(SYMBOL_DIR, f)) for f in os.listdir(SYMBOL_DIR) if f.endswith(".json")

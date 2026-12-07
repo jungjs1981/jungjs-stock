@@ -43,6 +43,9 @@ window.APP_CONFIG = {
   /** 양자주 전용 탭 데이터 (scripts/quantum.py — 보유 6 + 관련주 4종목 지지선 현황) */
   quantumDataUrl: 'data/quantum.json',
 
+  /** ⭐ 종수 관심종목 전용 탭 데이터 (scripts/watchlist.py — 직접 고른 종목 지지선 현황) */
+  watchlistDataUrl: 'data/watchlist.json',
+
   /** 실시간 시세 조회용 프록시 ({url} 자리에 인코딩된 원본 URL이 들어갑니다) */
   proxyUrls: [
     // 개인용 Google Apps Script 프록시 (stock-cors-proxy 웹 앱) — Yahoo/네이버 JSON 전달
@@ -102,6 +105,8 @@ window.APP_CONFIG = {
     '062970.KQ': ['한국첨단소재'],
     '017670.KS': ['에스케이텔레콤', 'SKT'],
     '030200.KS': ['케이티'],
+    '034020.KS': ['두산에너빌', '두산에너빌리티', '두빌'],
+    '087010.KQ': ['펩트론', '펩트론주식'],
     GOOGL: ['구글', '알파벳'],
   },
 
@@ -120,6 +125,8 @@ window.APP_CONFIG = {
     '양자컴퓨터': ['IONQ', 'RGTI', 'QBTS', 'QUBT', 'ARQQ', 'QTEX', 'LAES', 'QTUM', 'IBM', 'HON', 'GOOGL', 'MSFT'],
     '양자암호': ['046970.KQ', '115500.KQ', '356680.KQ', '056360.KQ', '203650.KQ', '158430.KQ', '123010.KQ', '062970.KQ'],
     '양자보안': ['046970.KQ', '115500.KQ', '356680.KQ', '056360.KQ', '203650.KQ', '158430.KQ', '123010.KQ', '062970.KQ'],
+    '관심종목': ['034020.KS', '087010.KQ'],
+    '종수': ['034020.KS', '087010.KQ'],
   },
 
   /** 메모 자동 저장 지연(ms) */
