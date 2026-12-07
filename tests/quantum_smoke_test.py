@@ -146,6 +146,16 @@ def main() -> int:
               str(page.locator("#qSummary .qchip").count()))
         page.screenshot(path=os.path.join(SHOTS, "40-quantum-desktop.png"), full_page=True)
 
+        # ── 2b) 새로고침해도 양자주 탭 유지 ──────────────────────────
+        page.reload(wait_until="networkidle")
+        page.wait_for_timeout(1200)
+        check("새로고침 후 양자주 탭 유지",
+              page.locator("#tabQuantum").get_attribute("aria-selected") == "true"
+              and page.locator("#quantumLayout").is_visible())
+        check("새로고침 후 카드 유지",
+              page.locator("#qHoldGrid .qcard").count() == len(exp_hold),
+              str(page.locator("#qHoldGrid .qcard").count()))
+
         # ── 3) 카드 클릭 → 상세 차트 (index.json 에 없는 QTEX) ──────
         page.click('#qHoldGrid .qcard[data-symbol="QTEX"]')
         page.wait_for_timeout(2500)
