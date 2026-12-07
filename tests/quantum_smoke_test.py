@@ -5,7 +5,7 @@ public/ 을 로컬로 띄워 Playwright(Chromium)로 양자주 탭을 실제로 
 
   · 탭 바에 '⚛️ 양자주'가 있고, 누르면 quantum.json 으로 현황판이 그려지는지
   · 보유 6종목(보유 배지 + 강조) / 추가 관련주 4종목이 섞이지 않고 나뉘는지
-  · 카드마다 현재가·등락률·상태 배지·1차/2차 지지선·MA5/MA20/RSI14 가 있는지
+  · 카드마다 현재가·등락률·상태 배지·1차 예상 저점/2차 바닥·MA5/MA20/RSI14 가 있는지
   · 카드를 누르면 #stock=SYMBOL 상세 차트로 이동하는지 (index.json 에 없는 QTEX 포함)
   · 360x800 · 390x844 모바일에서 가로 오버플로 0건인지
 
@@ -134,8 +134,8 @@ def main() -> int:
             statusSample: first.querySelector('.qstatus').textContent.trim(),
           };
         }""")
-        check("카드 구성(이름·현재가·등락·배지·지지선 2개·MA/RSI·스파크)", parts["ok"], json.dumps(parts, ensure_ascii=False)[:400])
-        check("1차·2차 지지선 모두 표시", all("1차 지지" in t or "2차 지지" in t for t in parts["levelSample"]),
+        check("카드 구성(이름·현재가·등락·배지·저점 2개·MA/RSI·스파크)", parts["ok"], json.dumps(parts, ensure_ascii=False)[:400])
+        check("1차 예상 저점·2차 바닥 모두 표시", all("1차 예상 저점" in t or "2차 바닥" in t for t in parts["levelSample"]),
               json.dumps(parts["levelSample"], ensure_ascii=False))
 
         guide = page.locator("#qGuide").inner_text()

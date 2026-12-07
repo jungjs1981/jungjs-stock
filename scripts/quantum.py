@@ -5,11 +5,11 @@
 
   · 현재가·전일대비 등락률·최근 30일 종가(스파크라인)
   · 이동평균 MA5·MA20·MA60, RSI(14)
-  · 1차 지지선(단기): MA20 — 20일선을 밑돌면 직전 20일 저점(low20)을 함께 적는다
-  · 2차 지지선(바닥): 최근 6개월 최저점(low6m)
+  · 1차 예상 저점(단기): MA20 — 20일선을 밑돌면 직전 20일 저점(low20)을 함께 적는다
+  · 2차 바닥: 최근 6개월 최저점(low6m)
   · 현재가 → 각 지지선까지 거리(%)
   · 상태 배지: RSI 과매도 / RSI 30 돌파 반등 / 20일선 지지·5일선 회복 /
-              1차 지지선 근접(±3%) / 20일선 위 숨고르기 / 하락 추세(대기)
+              1차 예상 저점 근접(±3%) / 20일선 위 숨고르기 / 하락 추세(대기)
 
 대상 종목은 메인 목록(index.json)의 자동 관리와 무관하게 항상 조회한다.
 (하락 추세로 index.json 에서 빠져도 양자주 탭에는 그대로 남는다)
@@ -61,7 +61,7 @@ UNIVERSE = [
 
 LOW20_DAYS = 20
 LOW6M_DAYS = 126  # 6개월 ≈ 126 거래일
-NEAR_PCT = 3.0    # 1차 지지선 '근접' 기준(%)
+NEAR_PCT = 3.0    # 1차 예상 저점 '근접' 기준(%)
 
 
 # --------------------------------------------------------------------------- #
@@ -145,7 +145,7 @@ def status_of(price, ma5, ma20, rsi, prev_rsi, d_ma20):
                     "hint": "20일선 위로 올라섰지만 정배열은 아직"}
         if d_ma20 is not None and abs(d_ma20) <= NEAR_PCT:
             where = "위" if d_ma20 < 0 else "아래"
-            return {"code": "near_ma20", "label": f"1차 지지선 근접 ({abs(d_ma20):.1f}% {where})", "tone": "watch",
+            return {"code": "near_ma20", "label": f"1차 예상 저점 근접 ({abs(d_ma20):.1f}% {where})", "tone": "watch",
                     "hint": "20일선 부근 — 지지 확인 대기"}
         if price > ma20:
             return {"code": "hold_above", "label": "20일선 위 숨고르기", "tone": "wait",
@@ -201,11 +201,11 @@ def compute_item(meta: dict, stock: dict) -> dict:
 
     support1 = {
         "label": "MA20",
-        "caption": "1차 지지 (단기)",
+        "caption": "1차 예상 저점 (단기)",
         "value": r_price(ma20),
         "distPct": d_ma20,
     }
-    # 20일선을 밑돌고 있으면 '직전 20일 저점'을 1차 지지 후보로 함께 적는다
+    # 20일선을 밑돌고 있으면 '직전 20일 저점'을 1차 예상 저점 후보로 함께 적는다
     if ma20 is not None and price < ma20 and low20:
         support1["alt"] = {
             "label": "20일 저점",
@@ -244,7 +244,7 @@ def compute_item(meta: dict, stock: dict) -> dict:
         "support1": support1,
         "support2": {
             "label": "6개월 최저",
-            "caption": "2차 지지 (바닥)",
+            "caption": "2차 바닥 (6개월 최저)",
             "value": r_price(low6m),
             "distPct": d_low6m,
         },

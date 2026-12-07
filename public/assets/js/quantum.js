@@ -131,7 +131,7 @@
     const buy = Number(s.buyCount || 0);
     if (buy) chips.push(`<span class="qchip tone-buy">분할 참고 <b>${buy}</b></span>`);
     if (over) chips.push(`<span class="qchip tone-buy">RSI 과매도 <b>${over}</b></span>`);
-    if (near) chips.push(`<span class="qchip tone-watch">지지선 근접 <b>${near}</b></span>`);
+    if (near) chips.push(`<span class="qchip tone-watch">저점 근접 <b>${near}</b></span>`);
     if (hot) chips.push(`<span class="qchip tone-hot">과매수 주의 <b>${hot}</b></span>`);
     if (down) chips.push(`<span class="qchip tone-avoid">하락 추세 <b>${down}</b></span>`);
     chips.push(`<span class="qchip">총 <b>${items.length}</b>종목</span>`);
@@ -195,9 +195,9 @@
       </div>
 
       <div class="qlevels">
-        ${levelHtml('1차 지지', s1.label || 'MA20', s1)}
+        ${levelHtml('1차 예상 저점', s1.label || 'MA20', s1)}
         ${s1.alt ? levelHtml('└ 20일 저점', '', s1.alt, true) : ''}
-        ${levelHtml('2차 지지', s2.label || '6개월 최저', s2)}
+        ${levelHtml('2차 바닥', s2.label || '6개월 최저', s2)}
       </div>
 
       <div class="qinds">
