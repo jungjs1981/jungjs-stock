@@ -927,3 +927,182 @@ html[data-theme="light"] .toast { background: #10151f; }
   .stock-grid { display: block; }
   .stock-card { break-inside: avoid; margin-bottom: 8px; }
 }
+
+/* ==========================================================================
+   ⚛️ 양자주 탭 (2026-12-08)
+   · 보유 종목(💼)과 추가 관련주(👀)를 섹션으로 나누고, 보유 카드는 강조 테두리 + '보유' 배지
+   · 카드 한 장에 현재가·등락 / 상태 배지 / 1차·2차 지지선 / MA5·MA20·RSI / 스파크라인
+   · 360px 폭에서도 가로 스크롤이 생기지 않도록 모든 줄을 flex-wrap + min-width:0 으로 둔다
+   ========================================================================== */
+.quantum-layout { display: block; }
+#quantumLayout .main-panel { max-width: 1100px; margin: 0 auto; }
+
+/* 코인 탭처럼 양자주 탭에서는 주식용 상단 검색을 숨긴다 */
+body[data-tab="quantum"] .topbar .search { display: none; }
+body[data-tab="quantum"] #dataChip { margin-left: auto; }
+body[data-tab="quantum"] .topbar-main .topbar-right { margin-left: 0; }
+
+.tabs .tab-emoji { font-size: 13px; line-height: 1; }
+
+.q-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; margin: 2px 2px 12px;
+}
+.q-head-main { min-width: 0; }
+.q-head h1 { font-size: 22px; letter-spacing: -0.03em; display: flex; align-items: center; gap: 6px; }
+.q-guide {
+  margin: 5px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--text-dim);
+  word-break: keep-all;
+}
+.q-guide b { color: var(--text); font-weight: 700; }
+.q-head-meta { flex: 0 0 auto; }
+.q-updated {
+  display: inline-block; font-size: 11.5px; color: var(--muted);
+  padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-soft); background: var(--panel-2);
+  white-space: nowrap;
+}
+
+.q-summary { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 2px 16px; }
+.qchip {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11.5px; font-weight: 600; color: var(--text-dim);
+  padding: 4px 10px; border-radius: 999px;
+  background: var(--panel-2); border: 1px solid var(--border-soft);
+  white-space: nowrap;
+}
+.qchip b { font-weight: 700; color: var(--text); }
+.qchip.tone-buy { color: #16a34a; border-color: color-mix(in srgb, #22c55e 35%, var(--border)); background: rgba(34, 197, 94, 0.1); }
+.qchip.tone-buy b { color: #16a34a; }
+.qchip.tone-watch { color: #d97706; border-color: color-mix(in srgb, #f59e0b 35%, var(--border)); background: rgba(245, 158, 11, 0.1); }
+.qchip.tone-watch b { color: #d97706; }
+.qchip.tone-hot { color: var(--up); border-color: color-mix(in srgb, var(--up) 35%, var(--border)); background: var(--up-bg); }
+.qchip.tone-hot b { color: var(--up); }
+.qchip.tone-avoid { color: var(--muted); }
+
+.q-section { margin-bottom: 18px; }
+.q-section-head { margin: 0 2px 9px; }
+.q-section-head h2 {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 15px; letter-spacing: -0.02em;
+}
+.q-section-head .count {
+  font-size: 11px; font-weight: 700; color: var(--muted);
+  background: var(--panel-2); border: 1px solid var(--border-soft);
+  padding: 1px 7px; border-radius: 999px;
+}
+.q-section-sub { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); word-break: keep-all; }
+
+.q-grid {
+  display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(288px, 1fr));
+}
+
+/* ── 카드 ─────────────────────────────────────────────────── */
+.qcard {
+  position: relative; min-width: 0;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 13px 10px;
+  border-radius: 14px; border: 1px solid var(--border);
+  background: var(--panel); box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.qcard:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); transform: translateY(-1px); }
+.qcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* 보유 종목: 왼쪽 강조 띠 + 테두리 */
+.qcard[data-holding="true"] {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--panel)) 0%, var(--panel) 55%);
+  box-shadow: 0 4px 16px rgba(76, 141, 255, 0.12);
+}
+.qcard[data-holding="true"]::before {
+  content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, #4c8dff, #8b5cf6);
+}
+
+.qcard-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.qid { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.qname { font-size: 14.5px; font-weight: 700; letter-spacing: -0.02em; }
+.qticker { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+.qtag {
+  font-size: 10px; font-weight: 700; line-height: 1.5;
+  padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+}
+.qtag-hold { color: #fff; background: linear-gradient(135deg, #4c8dff 0%, #8b5cf6 100%); }
+.qtag-note { color: var(--muted); background: var(--panel-2); border: 1px solid var(--border-soft); }
+
+.qquote { display: flex; flex-direction: column; align-items: flex-end; flex: 0 0 auto; }
+.qprice { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.qchg { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.qstatus {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+  max-width: 100%; padding: 4px 9px; border-radius: 8px;
+  font-size: 11.5px; font-weight: 700; line-height: 1.35;
+  border: 1px solid var(--border-soft); background: var(--panel-2); color: var(--text-dim);
+  word-break: keep-all;
+}
+.qstatus .qdot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.qstatus.tone-buy { color: #16a34a; background: rgba(34, 197, 94, 0.12); border-color: color-mix(in srgb, #22c55e 38%, var(--border)); }
+.qstatus.tone-hot { color: var(--up); background: var(--up-bg); border-color: color-mix(in srgb, var(--up) 38%, var(--border)); }
+.qstatus.tone-watch { color: #d97706; background: rgba(245, 158, 11, 0.12); border-color: color-mix(in srgb, #f59e0b 38%, var(--border)); }
+.qstatus.tone-wait { color: var(--text-dim); }
+.qstatus.tone-avoid { color: var(--muted); border-style: dashed; }
+
+.qlevels { display: flex; flex-direction: column; gap: 3px; }
+.qlevel {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  padding: 4px 0; border-top: 1px dashed var(--border-soft);
+}
+.qlevel:first-child { border-top: 0; }
+.qlevel.is-alt { padding-top: 1px; border-top: 0; opacity: 0.95; }
+.qk { display: flex; align-items: baseline; gap: 5px; font-size: 11.5px; color: var(--text-dim); min-width: 0; }
+.qk small { font-size: 10.5px; color: var(--muted); }
+.qv {
+  display: inline-flex; align-items: baseline; gap: 6px; flex: 0 0 auto;
+  font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.qdist { font-style: normal; font-size: 11px; font-weight: 600; color: var(--muted); }
+.qlevel.is-alt .qk, .qlevel.is-alt .qv { color: var(--muted); font-weight: 600; }
+
+.qinds {
+  display: flex; flex-wrap: wrap; gap: 4px 12px;
+  font-size: 11px; color: var(--muted);
+  padding-top: 6px; border-top: 1px solid var(--border-soft);
+}
+.qinds b { color: var(--text-dim); font-weight: 700; font-variant-numeric: tabular-nums; }
+.qinds .hot b { color: var(--up); }
+.qinds .cool b { color: var(--down); }
+
+.qspark { margin-top: 2px; line-height: 0; }
+.qspark svg { display: block; width: 100%; height: 34px; }
+
+.q-grid-empty { font-size: 12px; }
+.q-loading, .q-empty { margin: 10px 2px; font-size: 12.5px; color: var(--muted); }
+.q-note { margin: 4px 2px 10px; font-size: 11.5px; line-height: 1.6; word-break: keep-all; }
+.q-note code { font-size: 11px; padding: 1px 4px; border-radius: 4px; background: var(--panel-2); }
+
+@media (max-width: 860px) {
+  body[data-tab="quantum"] .topbar-main {
+    grid-template-areas:
+      "brand right"
+      "tabs  chip";
+  }
+  body[data-tab="quantum"] .topbar-main #dataChip { margin-left: 0; }
+  .q-head { margin-bottom: 10px; }
+  .q-head h1 { font-size: 19px; }
+  .q-guide { font-size: 12px; }
+  .q-grid { grid-template-columns: 1fr; gap: 9px; }
+}
+
+@media (max-width: 420px) {
+  .tabs .tab { padding: 0 9px; font-size: 12px; }
+  .tabs .tab .tab-badge { display: none; }
+  .tabs .tab[data-tab="quantum"] .tab-emoji { font-size: 12px; }
+  .qcard { padding: 11px 11px 9px; }
+  .qname { font-size: 14px; }
+  .qprice { font-size: 15px; }
+  .q-head-meta { width: 100%; }
+  .q-updated { font-size: 11px; }
+}

@@ -59,7 +59,11 @@
         chip: setChip,
       });
     }
-    const initialTab = Store.setting('tab', 'stock') === 'coin' ? 'coin' : 'stock';
+    // 양자주 탭 — 화면 조립은 quantum.js, 데이터는 data/quantum.json
+    if (global.Quantum) global.Quantum.init();
+    global.AppShell = { setTab, openStock };
+    const savedTab = Store.setting('tab', 'stock');
+    const initialTab = savedTab === 'coin' || savedTab === 'quantum' ? savedTab : 'stock';
 
     // (선택) Firestore 동기화 — config.js의 firebase.enabled=true 일 때만 동작
     if (CFG.firebase && CFG.firebase.enabled) {
@@ -93,7 +97,7 @@
       await Data.loadBundled();
     } catch (e) {
       showFatal('데이터를 불러오지 못했습니다', 'public/data/stocks.json 을 읽을 수 없습니다. 로컬에서 열었다면 간단한 웹 서버로 실행해 주세요.<br><code>python3 -m http.server 8080 --directory public</code>');
-      if (initialTab === 'coin') setTab('coin');
+      if (initialTab !== 'stock') setTab(initialTab);
       return;
     }
     // 나머지 종목 요약(검색·목록용)은 화면을 막지 않고 이어서 읽는다
@@ -164,7 +168,7 @@
       'searchInput', 'searchResults', 'searchWrap', 'dataChip', 'dataChipText', 'dataChipShort', 'dataDot', 'refreshBtn', 'themeBtn',
       'stockListView', 'stockGrid', 'listCount', 'listEmpty', 'listNote', 'filterSeg', 'sortSeg',
       'cntAll', 'cntKr', 'cntUs', 'cntWatch', 'cntBuy', 'cntSwing', 'addBtn', 'exportBtn', 'importBtn', 'importFile',
-      'detailWrap', 'backToListBtn', 'detailStarBtn', 'emptyState', 'stockView', 'mainPanel', 'stockLayout', 'coinLayout', 'tabNav',
+      'detailWrap', 'backToListBtn', 'detailStarBtn', 'emptyState', 'stockView', 'mainPanel', 'stockLayout', 'coinLayout', 'quantumLayout', 'tabNav',
       'stockName', 'stockTicker', 'stockMarket', 'stockSwing', 'stockSource', 'stockPrice', 'stockChange', 'stockSub',
       'metrics', 'swingCard', 'rangeSeg', 'intervalSeg', 'maSeg', 'signalSeg', 'signalToggle', 'signalBadge',
       'priceChart', 'volumeChart', 'rsiChart', 'chartStack', 'chartNotice',
@@ -321,7 +325,10 @@
       if (e.key === '/' && !typing) {
         e.preventDefault();
         if (state.tab === 'coin') focusCoinSearch();
-        else focusSearch(true);
+        else {
+          if (state.tab !== 'stock') setTab('stock');
+          focusSearch(true);
+        }
       }
       else if ((e.key === 'r' || e.key === 'R') && !typing && !e.metaKey && !e.ctrlKey) refreshCurrent({});
       else if ((e.key === 't' || e.key === 'T') && !typing && !e.metaKey && !e.ctrlKey) toggleTheme();
@@ -332,18 +339,19 @@
     });
   }
 
-  /* ─────────────────────────── 탭(주식 / 코인) ─────────────────────────── */
+  /* ─────────────────────────── 탭(주식 / 코인 / 양자주) ─────────────────────────── */
   /**
-   * 탭 전환 — 주식 레이아웃과 코인 레이아웃을 번갈아 보여준다.
-   * 코인 탭은 처음 열 때 목록(coins.json)을 읽고, 마지막에 보던 코인을 기억한다.
+   * 탭 전환 — 주식·코인·양자주 레이아웃을 번갈아 보여준다.
+   * 코인 탭은 처음 열 때 목록(coins.json)을, 양자주 탭은 quantum.json 을 읽는다.
    */
   function setTab(tab) {
-    const t = tab === 'coin' ? 'coin' : 'stock';
+    const t = tab === 'coin' || tab === 'quantum' ? tab : 'stock';
     state.tab = t;
     Store.setSetting('tab', t);
     document.body.setAttribute('data-tab', t);
     if (els.stockLayout) els.stockLayout.hidden = t !== 'stock';
     if (els.coinLayout) els.coinLayout.hidden = t !== 'coin';
+    if (els.quantumLayout) els.quantumLayout.hidden = t !== 'quantum';
     if (els.tabNav) {
       els.tabNav.querySelectorAll('.tab').forEach((b) => {
         const on = b.dataset.tab === t;
@@ -356,6 +364,11 @@
     if (t === 'coin') {
       hideSearch();
       if (global.CoinView) global.CoinView.show();
+    } else if (t === 'quantum') {
+      hideSearch();
+      if (global.CoinView) global.CoinView.hide();
+      if (global.Quantum) global.Quantum.show();
+      updateChip();
     } else {
       if (global.CoinView) global.CoinView.hide();
       updateChip();
@@ -433,6 +446,7 @@
   function openStock(symbol) {
     const sym = String(symbol || '').toUpperCase();
     if (!sym) return;
+    if (state.tab !== 'stock') setTab('stock');   // 양자주·코인 탭에서 눌렀을 때
     hideSearch();
     els.searchInput.value = '';
     const h = '#stock=' + encodeURIComponent(sym);
@@ -1294,6 +1308,20 @@
       els.refreshBtn.classList.add('spin');
       try {
         await global.CoinView.refresh(o);
+      } finally {
+        els.refreshBtn.classList.remove('spin');
+      }
+      return;
+    }
+
+    // 양자주 탭에서는 quantum.json 을 다시 읽는다 (워크되가 방금 갱신했을 수 있다)
+    if (state.tab === 'quantum') {
+      if (!global.Quantum) return;
+      els.refreshBtn.classList.add('spin');
+      try {
+        const meta = await global.Quantum.load(true);
+        updateChip();
+        if (!o.silent) toast(meta ? '양자주 현황을 새로 읽었습니다.' : '양자주 데이터를 읽지 못했습니다.');
       } finally {
         els.refreshBtn.classList.remove('spin');
       }

@@ -11,6 +11,7 @@
 - 참고용 매수·매도 신호: 5·20 골든/데드크로스와 RSI(14) 반등·이탈 지점을 차트에 ▲매수 / ▼매도 마커로 표시(툴바 `신호` 토글, 기본 ON)하고, 종목 헤더에 종합 신호 배지(매수 우위/중립/매도 주의)와 관심종목 미니 상태 점 표시
 - 밸류에이션: 현재가·등락률·시가총액·PER·PBR·EPS·BPS·52주 최고/최저·배당수익률
 - **코인 탭**: 빗썸 원화 마켓 전체(400여 종목) 검색, 거래대금 상위 50개 목록(거래대금·상승·하락 정렬), 24시간 거래대금/거래량, 52주 최고·최저, RSI, 이동평균선, **변동성 돌파 기준가(K=0.5)**, 같은 차트·신호 체계, 코인별 메모
+- **⚛️ 양자주 탭**: 보유 양자주 6종목(아이온큐·리게티 컴퓨팅·퀀텀 컴퓨팅·큐트렉스·아킷 퀀텀·실SQ, 앞의 둘은 `정찰병` 표시)을 `보유` 배지로 강조하고, 추가 양자 관련주 4종목(디웨이브 퀀텀·퀀텀 코퍼레이션·IBM·허니웰)을 아래에 따로 보여 줍니다. 카드마다 상태 배지(RSI 과매도/30 돌파 반등/20일선 지지·5일선 회복/1차 지지선 근접/20일선 위 숨고르기/하락 추세)와 **1차 지지(MA20)·2차 지지(6개월 최저)**, MA5·MA20·RSI(14), 30일 스파크라인을 표시하고 누르면 그 종목 상세 차트로 이동 (`scripts/quantum.py` → `data/quantum.json`)
 - 실시간 새로고침(R): 주식은 프록시 경유 Yahoo, 코인은 빗썸 공개 API를 브라우저에서 직접 조회 (코인 탭은 30초 자동 갱신 토글)
 - 종목별 개인 분석 메모(자동 저장)
 - **스윙 추천**: 단기(며칠~2주)·중기(2~4주)를 나눠 추천 종목을 목록 필터(`🔥 스윙`)와 카드 배지(🔥 단기 / 📈 중기)로 보여 주고, 상세 화면의 `스윙 관점 요약` 카드에 추천 이유·참고 매수 구간·이탈(손절) 기준선을 표시 (`scripts/swing.py`, `index.json`의 `swing`·`swingSkip`)
@@ -376,12 +377,16 @@ python tests/backtest_test.py      # 12개 항목 (신호 규칙, 승률·평균
 삭제/실행취소, 백업, 모바일 레이아웃, 콘솔 오류)을,
 `tests/coin_smoke_test.py`는 코인 탭 44개 항목(탭 전환, 거래대금 순 목록, 코인 지표·변동성 돌파·RSI,
 코인 차트 3패널·신호, 기간·봉·신호 토글, 코인 검색, 상위 50 밖 코인 조회, 새로고침·자동 갱신,
-코인 메모·탭 유지, 모바일, 콘솔 오류)을 실제 Chromium으로 확인합니다. (선택 사항 — playwright 필요)
+코인 메모·탭 유지, 모바일, 콘솔 오류)을,
+`tests/quantum_smoke_test.py`는 양자주 탭 30개 항목(탭 전환, 보유 6/추가 4 카드 분리, 보유 배지,
+1차·2차 지지선·MA·RSI·스파크, 상세 차트 이동, 360/390px 가로 오버플로 0)을 실제 Chromium으로 확인합니다.
+(선택 사항 — playwright 필요)
 
 ```bash
 pip install playwright && python -m playwright install chromium
 python tests/ui_smoke_test.py      # 스크린샷: tests/screenshots/
 python tests/coin_smoke_test.py
+python tests/quantum_smoke_test.py # 스크린샷: screenshots/ (보고용)
 ```
 
 PR을 올리면 GitHub Actions가 두 테스트를 자동으로 돌리려면 `tests/ui-test.workflow.yml`을
@@ -389,6 +394,21 @@ PR을 올리면 GitHub Actions가 두 테스트를 자동으로 돌리려면 `te
 이번에는 `tests/` 에 두었습니다. GitHub 웹에서 직접 추가해도 됩니다.)
 
 데이터만 다시 받고 싶을 때: `python3 scripts/fetch_stocks.py --only 005930.KS AAPL`
+
+### 9-1. ⚛️ 양자주 탭 데이터
+
+`scripts/quantum.py` 가 `data/quantum.json` 을 만듭니다. `fetch_stocks.py` 가 시세 수집을 마친 뒤
+자동으로 호출하므로, 워크플로가 도는 평일 16:10·07:10(KST)마다 함께 갱신됩니다.
+
+```bash
+python3 scripts/quantum.py            # 시세를 새로 받아 quantum.json 갱신 (data/s/*.json 도 채움)
+python3 scripts/quantum.py --static   # 저장된 일봉만으로 다시 계산(네트워크 없음)
+python3 tests/quantum_smoke_test.py   # 양자주 탭 화면 테스트 (스크린샷: screenshots/)
+```
+
+- 종목 목록·보유 여부는 `scripts/quantum.py` 의 `UNIVERSE` 에서 고칩니다 (`holding: true/false`, `note: "정찰병"`).
+- 목록 자동 관리(`curate.py`)가 하락 추세로 `index.json` 에서 빼도 양자주 탭에는 항상 남습니다.
+  목록에 없는 종목은 상세 화면용 `data/s/{SYMBOL}.json` 도 이 스크립트가 만들어 둡니다.
 
 ---
 

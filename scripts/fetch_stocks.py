@@ -67,6 +67,7 @@ STATE_FILE = os.path.join(DATA_DIR, "symbols.json")        # 자동 관리 결�
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import backtest  # noqa: E402  (같은 폴더의 신호 백테스트 모듈)
 import curate  # noqa: E402  (같은 폴더의 종목 목록 규칙 모듈)
+import quantum  # noqa: E402  (같은 폴더의 양자주 탭 데이터 모듈)
 import swing  # noqa: E402  (같은 폴더의 스윙 추천 모듈)
 
 KST = timezone(timedelta(hours=9))
@@ -882,6 +883,17 @@ def main() -> int:
                 os.remove(os.path.join(SYMBOL_DIR, name))
             except OSError:
                 pass
+
+    # 5) 양자주 전용 탭 데이터 — 목록 자동 관리와 무관하게 보유 6 + 관련주 4종목을 항상 갱신한다.
+    #    (목록에서 빠진 종목은 상세 화면용 data/s/{SYMBOL}.json 도 여기서 다시 만든다)
+    quantum_payload = None
+    if not args.only and not args.defaults_only:
+        print("\n· 양자주 탭 데이터 (scripts/quantum.py)")
+        try:
+            quantum_payload = quantum.collect(universe=set(universe), prefetched=collected)
+            print(quantum.summary_text(quantum_payload))
+        except Exception as e:  # noqa: BLE001
+            print(f"  · 양자주 데이터를 건너뜁니다: {e}", file=sys.stderr)
 
     total_kb = sum(
         os.path.getsize(os.path.join(SYMBOL_DIR, f)) for f in os.listdir(SYMBOL_DIR) if f.endswith(".json")

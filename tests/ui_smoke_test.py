@@ -516,6 +516,33 @@ def main() -> int:
         check("주식 목록 카드 유지", page.locator(".stock-card").count() == card_count or page.locator("#detailWrap").is_visible(),
               str(page.locator(".stock-card").count()))
 
+        # ── 13b) ⚛️ 양자주 탭 ────────────────────────────────────
+        check("탭 바에 양자주 탭", page.locator('#tabNav .tab[data-tab="quantum"]').count() == 1)
+        page.click("#tabQuantum")
+        page.wait_for_timeout(1500)
+        check("양자주 탭 전환", page.locator("#quantumLayout").is_visible()
+              and page.locator("#stockLayout").is_hidden() and page.locator("#coinLayout").is_hidden())
+        q_hold = page.locator("#qHoldGrid .qcard").count()
+        q_extra = page.locator("#qWatchGrid .qcard").count()
+        check("양자주 보유 카드 6", q_hold == 6, str(q_hold))
+        check("양자주 추가 관련주 카드 4", q_extra == 4, str(q_extra))
+        check("보유 배지 = 보유 카드", page.locator("#qHoldGrid .qtag-hold").count() == q_hold
+              and page.locator("#qWatchGrid .qtag-hold").count() == 0)
+        check("양자주 카드 구성(지지선 2개·MA/RSI·스파크)", page.evaluate("""() => {
+          const cards = Array.from(document.querySelectorAll('#quantumLayout .qcard'));
+          return cards.length === 10 && cards.every((c) => {
+            const lv = c.querySelectorAll('.qlevel').length;
+            const ind = c.querySelector('.qinds');
+            return !!c.querySelector('.qname') && !!c.querySelector('.qprice')
+              && !!c.querySelector('.qstatus') && lv >= 2 && !!c.querySelector('.qspark svg')
+              && !!ind && /MA20/.test(ind.textContent) && /RSI/.test(ind.textContent);
+          });
+        }"""))
+        check("양자주 가이드 문구", "20일선 지지" in page.locator("#qGuide").inner_text())
+        page.screenshot(path=os.path.join(SHOTS, "10-quantum-tab.png"), full_page=True)
+        page.click("#tabStock")
+        page.wait_for_timeout(700)
+
         # ── 14) 모바일 ────────────────────────────────────────────
         mob = ctx.new_page()
         mob.set_viewport_size({"width": 390, "height": 844})
@@ -556,6 +583,16 @@ def main() -> int:
         check("모바일 필터 줄에 스윙 버튼", mob.locator('#filterSeg button[data-filter="swing"]').count() == 1)
         mob.screenshot(path=os.path.join(SHOTS, "09-mobile-detail.png"), full_page=True)
         mob.locator("#metrics").screenshot(path=os.path.join(SHOTS, "09b-mobile-metrics.png"))
+
+        # 모바일 양자주 탭
+        mob.click("#tabQuantum")
+        mob.wait_for_timeout(1200)
+        check("모바일 양자주 탭 진입", mob.locator("#quantumLayout").is_visible())
+        check("모바일 양자주 가로 스크롤 없음",
+              mob.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 1)
+        check("모바일 양자주 보유 카드", mob.locator("#qHoldGrid .qcard").count() == 6,
+              str(mob.locator("#qHoldGrid .qcard").count()))
+        mob.screenshot(path=os.path.join(SHOTS, "10b-quantum-mobile.png"), full_page=True)
         mob.close()
 
         check("콘솔 오류 없음", len(errors) == 0, "; ".join(errors[:3]))

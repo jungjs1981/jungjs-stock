@@ -11,3 +11,6 @@ Thumbs.db
 
 # 로컬 실험 파일
 tests/screenshots/
+
+# 보고용 스크린샷(로컬)
+screenshots/
