@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """양자주 전용 탭 데이터 (public/data/quantum.json)
 
-보유 양자주 6종목 + 추가 양자 관련주 4종목의 '저점·지지선 현황'을 계산한다.
+보유 양자주 6종목 + 추가 양자 관련주 4종목 + 국내 양자보안 4종목의 '저점·지지선 현황'을 계산한다.
 
   · 현재가·전일대비 등락률·최근 30일 종가(스파크라인)
   · 이동평균 MA5·MA20·MA60, RSI(14)
@@ -57,6 +57,11 @@ UNIVERSE = [
     {"symbol": "QTUM", "nameKo": "디파이언스 양자 ETF", "holding": False},
     {"symbol": "IBM", "nameKo": "IBM", "holding": False},
     {"symbol": "HON", "nameKo": "허니웰", "holding": False},
+    # ── 국내 양자보안 (KRX) ───────────────────────────────────────────────
+    {"symbol": "356680.KQ", "nameKo": "엑스게이트", "holding": False, "group": "kr"},
+    {"symbol": "017670.KS", "nameKo": "SK텔레콤", "holding": False, "group": "kr"},
+    {"symbol": "115500.KQ", "nameKo": "케이씨에스", "holding": False, "group": "kr"},
+    {"symbol": "046970.KQ", "nameKo": "우리로", "holding": False, "group": "kr"},
 ]
 
 # QMCO(퀀텀 코퍼레이션)는 데이터 스토리지 회사로 양자 기술 기업이 아니어서 2026-12-08 제외하고
@@ -92,10 +97,12 @@ def r1(v):
     return None if v is None else round(float(v), 1)
 
 
-def r_price(v):
+def r_price(v, currency: str = "USD"):
     if v is None:
         return None
     v = float(v)
+    if currency == "KRW":
+        return int(round(v))
     if abs(v) >= 1000:
         return round(v, 1)
     if abs(v) >= 10:
@@ -198,6 +205,9 @@ def compute_item(meta: dict, stock: dict) -> dict:
     if highs:
         high6m = max(highs)
 
+    cur = stock.get("currency") or meta.get("currency") or "USD"
+    rp = lambda v: r_price(v, cur)  # noqa: E731  (통화별 표기 — KRW 는 원 단위 정수)
+
     d_ma20 = dist_pct(price, ma20)
     d_low20 = dist_pct(price, low20)
     d_low6m = dist_pct(price, low6m)
@@ -205,14 +215,14 @@ def compute_item(meta: dict, stock: dict) -> dict:
     support1 = {
         "label": "MA20",
         "caption": "1차 예상 저점 (단기)",
-        "value": r_price(ma20),
+        "value": rp(ma20),
         "distPct": d_ma20,
     }
     # 20일선을 밑돌고 있으면 '직전 20일 저점'을 1차 예상 저점 후보로 함께 적는다
     if ma20 is not None and price < ma20 and low20:
         support1["alt"] = {
             "label": "20일 저점",
-            "value": r_price(low20),
+            "value": rp(low20),
             "distPct": d_low20,
         }
 
@@ -225,22 +235,23 @@ def compute_item(meta: dict, stock: dict) -> dict:
         "name": meta["nameKo"],
         "nameKo": meta["nameKo"],
         "nameEn": stock.get("nameEn") or stock.get("name") or meta["symbol"],
-        "market": "US",
-        "currency": stock.get("currency") or "USD",
+        "market": meta.get("market") or ("KR" if cur == "KRW" else "US"),
+        "group": meta.get("group") or ("kr" if cur == "KRW" else "us"),
+        "currency": cur,
         "holding": bool(meta.get("holding")),
         "note": meta.get("note"),
-        "price": r_price(price),
-        "prevClose": r_price(prev_close),
-        "change": r_price(change),
+        "price": rp(price),
+        "prevClose": rp(prev_close),
+        "change": rp(change),
         "changePercent": round(change / prev_close * 100, 2) if prev_close else None,
-        "ma5": r_price(ma5),
-        "ma20": r_price(ma20),
-        "ma60": r_price(ma60),
+        "ma5": rp(ma5),
+        "ma20": rp(ma20),
+        "ma60": rp(ma60),
         "rsi14": r1(rsi),
         "prevRsi14": r1(prev_rsi),
-        "low20": r_price(low20),
-        "low6m": r_price(low6m),
-        "high6m": r_price(high6m),
+        "low20": rp(low20),
+        "low6m": rp(low6m),
+        "high6m": rp(high6m),
         "distMa20": d_ma20,
         "distLow20": d_low20,
         "distLow6m": d_low6m,
@@ -248,7 +259,7 @@ def compute_item(meta: dict, stock: dict) -> dict:
         "support2": {
             "label": "6개월 최저",
             "caption": "2차 바닥 (6개월 최저)",
-            "value": r_price(low6m),
+            "value": rp(low6m),
             "distPct": d_low6m,
         },
         "status": status,

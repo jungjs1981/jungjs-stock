@@ -4,7 +4,8 @@
 public/ 을 로컬로 띄워 Playwright(Chromium)로 양자주 탭을 실제로 렌더링해 확인한다.
 
   · 탭 바에 '⚛️ 양자주'가 있고, 누르면 quantum.json 으로 현황판이 그려지는지
-  · 보유 6종목(보유 배지 + 강조) / 추가 관련주 4종목(QTUM 디파이언스 양자 ETF 포함, QMCO 제외)이 섞이지 않고 나뉘는지
+  · 보유 6종목(보유 배지 + 강조) / 추가 관련주 4종목(QTUM 디파이언스 양자 ETF 포함, QMCO 제외) /
+    국내 양자보안 4종목이 세 섹션으로 섞이지 않고 나뉘는지, 국내 종목이 '원' 표기로 나오는지
   · 카드마다 현재가·등락률·상태 배지·1차 예상 저점/2차 바닥·MA5/MA20/RSI14 가 있는지
   · 카드를 누르면 #stock=SYMBOL 상세 차트로 이동하는지 (index.json 에 없는 QTEX 포함)
   · 360x800 · 390x844 모바일에서 가로 오버플로 0건인지
@@ -69,7 +70,10 @@ def main() -> int:
     expected = json.load(open(DATA, encoding="utf-8"))
     exp_items = expected.get("items") or []
     exp_hold = [i["symbol"] for i in exp_items if i.get("holding")]
-    exp_extra = [i["symbol"] for i in exp_items if not i.get("holding")]
+    exp_kr = [i["symbol"] for i in exp_items
+              if not i.get("holding") and (i.get("group") == "kr" or i.get("currency") == "KRW"
+                                           or i.get("symbol", "").endswith((".KQ", ".KS")))]
+    exp_extra = [i["symbol"] for i in exp_items if not i.get("holding") and i["symbol"] not in exp_kr]
 
     httpd = socketserver.TCPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -102,10 +106,18 @@ def main() -> int:
         # ── 2) 데이터 · 카드 구성 ─────────────────────────────────
         hold_syms = page.evaluate("Array.from(document.querySelectorAll('#qHoldGrid .qcard')).map(c=>c.dataset.symbol)")
         extra_syms = page.evaluate("Array.from(document.querySelectorAll('#qWatchGrid .qcard')).map(c=>c.dataset.symbol)")
+        kr_syms = page.evaluate("Array.from(document.querySelectorAll('#qKrGrid .qcard')).map(c=>c.dataset.symbol)")
         check("보유 6종목 카드", hold_syms == exp_hold, json.dumps(hold_syms))
         check("추가 관련주 4종목 카드", extra_syms == exp_extra, json.dumps(extra_syms))
         check("QTUM(디파이언스 양자 ETF) 카드 포함", "QTUM" in (hold_syms + extra_syms), json.dumps(extra_syms))
-        check("QMCO 카드 없음", "QMCO" not in (hold_syms + extra_syms), json.dumps(hold_syms + extra_syms))
+        check("QMCO 카드 없음", "QMCO" not in (hold_syms + extra_syms + kr_syms), json.dumps(hold_syms + extra_syms))
+        check("국내 양자보안 4종목 카드", kr_syms == exp_kr, json.dumps(kr_syms))
+        kr_prices = page.evaluate("Array.from(document.querySelectorAll('#qKrGrid .qcard .qprice')).map(e=>e.textContent.trim())")
+        check("국내 종목 원화 표기(‘원’)", bool(kr_prices) and all(t.endswith("원") and "," in t for t in kr_prices),
+              json.dumps(kr_prices, ensure_ascii=False))
+        us_prices = page.evaluate("Array.from(document.querySelectorAll('#qWatchGrid .qcard .qprice')).map(e=>e.textContent.trim())")
+        check("해외 종목 달러 표기($)", bool(us_prices) and all(t.startswith("$") for t in us_prices),
+              json.dumps(us_prices, ensure_ascii=False))
         check("보유 배지 = 보유 종목 수",
               page.locator('#qHoldGrid .qtag-hold').count() == len(exp_hold),
               str(page.locator('#qHoldGrid .qtag-hold').count()))
@@ -123,7 +135,8 @@ def main() -> int:
             const levels = c.querySelectorAll('.qlevel');
             const inds = c.querySelector('.qinds');
             const spark = c.querySelector('.qspark svg');
-            return !!(name && name.textContent.trim() && price && price.textContent.includes('$')
+            const q = price ? price.textContent.trim() : '';
+            return !!(name && name.textContent.trim() && price && (q.includes('$') || q.endsWith('원'))
               && chg && /%/.test(chg.textContent) && status && status.textContent.trim()
               && levels.length >= 2 && inds && /MA5/.test(inds.textContent) && /MA20/.test(inds.textContent)
               && /RSI/.test(inds.textContent) && spark);
@@ -146,6 +159,11 @@ def main() -> int:
         check("갱신 시각 표시", "갱신" in updated and "—" not in updated, updated)
         check("요약 칩 표시", page.locator("#qSummary .qchip").count() >= 2,
               str(page.locator("#qSummary .qchip").count()))
+        summary_txt = " ".join(page.locator("#qSummary").inner_text().split())
+        check(f"요약 칩 총 {len(exp_items)}종목", f"총 {len(exp_items)} 종목" in summary_txt or f"총 {len(exp_items)}종목" in summary_txt,
+              summary_txt)
+        check("섹션 제목 3개(보유·추가·국내)",
+              all(page.locator(f"#{i}").count() == 1 for i in ("qHoldTitle", "qWatchTitle", "qKrTitle")))
         page.screenshot(path=os.path.join(SHOTS, "40-quantum-desktop.png"), full_page=True)
 
         # ── 2b) 새로고침해도 양자주 탭 유지 ──────────────────────────
@@ -168,6 +186,20 @@ def main() -> int:
         check("QTEX 차트 캔버스 렌더", page.locator("#priceChart canvas").count() > 0,
               str(page.locator("#priceChart canvas").count()))
         page.screenshot(path=os.path.join(SHOTS, "42-quantum-holding-detail.png"), full_page=True)
+
+        # ── 3b) 국내 종목 카드 → 상세 (index.json 에 없는 SK텔레콤) ──
+        page.go_back()
+        page.wait_for_timeout(900)
+        if not page.locator("#quantumLayout").is_visible():
+            page.click("#tabQuantum")
+            page.wait_for_timeout(600)
+        page.click('#qKrGrid .qcard[data-symbol="017670.KS"]')
+        page.wait_for_timeout(2500)
+        check("국내 종목 상세로 이동", page.evaluate("location.hash") == "#stock=017670.KS", page.evaluate("location.hash"))
+        check("SK텔레콤 이름 표시", "SK텔레콤" in page.locator("#stockName").inner_text(),
+              page.locator("#stockName").inner_text())
+        check("국내 종목 차트 렌더", page.locator("#priceChart canvas").count() > 0,
+              str(page.locator("#priceChart canvas").count()))
 
         # 목록으로 돌아와 양자주 탭 복귀
         page.go_back()

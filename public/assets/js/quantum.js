@@ -2,7 +2,8 @@
    quantum.js — ⚛️ 양자주 탭
    --------------------------------------------------------------------------
    public/data/quantum.json (scripts/quantum.py 가 생성) 을 읽어
-   '보유 양자주 6종목'과 '추가 양자 관련주 4종목'의 저점·지지선 현황판을 그린다.
+   '보유 양자주 6종목', '추가 양자 관련주 4종목', '국내 양자보안 4종목'의
+   저점·지지선 현황판을 세 섹션으로 나눠 그린다. (원화 종목은 '26,350원' 으로 표기)
 
    · 상단: 진입 가이드 한 줄 + 갱신 시각 + 요약 칩
    · 보유 종목 카드에는 '보유' 배지와 강조 테두리를 붙여 비보유 종목과 구분한다
@@ -28,11 +29,11 @@
 
   /* ─────────────────────────── 초기화 ─────────────────────────── */
   function init() {
-    ['qHoldGrid', 'qWatchGrid', 'qSummary', 'qUpdated', 'qGuide', 'qHoldCount', 'qWatchCount',
-      'qLoading', 'qEmpty', 'quantumLayout'].forEach((id) => { els[id] = $(id); });
+    ['qHoldGrid', 'qWatchGrid', 'qKrGrid', 'qSummary', 'qUpdated', 'qGuide', 'qHoldCount', 'qWatchCount',
+      'qKrCount', 'qLoading', 'qEmpty', 'quantumLayout'].forEach((id) => { els[id] = $(id); });
     if (!els.qHoldGrid) return;
 
-    [els.qHoldGrid, els.qWatchGrid].forEach((grid) => {
+    [els.qHoldGrid, els.qWatchGrid, els.qKrGrid].forEach((grid) => {
       if (!grid) return;
       grid.addEventListener('click', (e) => {
         const card = e.target.closest('.qcard');
@@ -95,13 +96,17 @@
 
     const items = state.items.filter((i) => i && i.symbol);
     const holding = items.filter((i) => i.holding);
-    const extra = items.filter((i) => !i.holding);
+    const kr = items.filter((i) => !i.holding && isKr(i));
+    const extra = items.filter((i) => !i.holding && !isKr(i));
 
     if (els.qHoldGrid) els.qHoldGrid.innerHTML = holding.map(cardHtml).join('');
     if (els.qWatchGrid) els.qWatchGrid.innerHTML = extra.map(cardHtml).join('');
+    if (els.qKrGrid) els.qKrGrid.innerHTML = kr.map(cardHtml).join('');
     if (els.qHoldCount) els.qHoldCount.textContent = String(holding.length);
     if (els.qWatchCount) els.qWatchCount.textContent = String(extra.length);
+    if (els.qKrCount) els.qKrCount.textContent = String(kr.length);
     if (els.qWatchGrid && !extra.length) els.qWatchGrid.innerHTML = '<p class="muted q-grid-empty">추가 관련주가 없습니다.</p>';
+    if (els.qKrGrid && !kr.length) els.qKrGrid.innerHTML = '<p class="muted q-grid-empty">국내 종목이 없습니다.</p>';
 
     if (els.qSummary) els.qSummary.innerHTML = summaryHtml(items, data.summary || {});
     paintState();
@@ -115,6 +120,13 @@
         ? '<b>' + U.escapeHtml(part.slice(3, -4)) + '</b>'
         : U.escapeHtml(part)))
       .join('');
+  }
+
+  /** 국내(KRX) 종목인지 — group 표시가 없으면 통화·심볼로 판단한다 */
+  function isKr(item) {
+    if (item.group) return item.group === 'kr';
+    if (item.currency === 'KRW') return true;
+    return /\.(KQ|KS)$/i.test(String(item.symbol || ''));
   }
 
   function toneOf(item) {
@@ -155,12 +167,12 @@
       : `지지선이 현재가보다 ${n.toFixed(1)}% 위 — 이미 아래로 이탈`;
   }
 
-  function levelHtml(kicker, sub, level, isAlt) {
+  function levelHtml(kicker, sub, level, isAlt, currency) {
     if (!level || level.value === null || level.value === undefined) return '';
     const d = level.distPct;
     return `<div class="qlevel${isAlt ? ' is-alt' : ''}">
         <span class="qk">${U.escapeHtml(kicker)}${sub ? `<small>${U.escapeHtml(sub)}</small>` : ''}</span>
-        <span class="qv" title="${U.escapeHtml(distTitle(d))}">${U.fmtPrice(level.value, 'USD')}<em class="qdist">${distText(d)}</em></span>
+        <span class="qv" title="${U.escapeHtml(distTitle(d))}">${U.fmtPrice(level.value, currency)}<em class="qdist">${distText(d)}</em></span>
       </div>`;
   }
 
@@ -185,7 +197,7 @@
           ${badges.join('')}
         </div>
         <div class="qquote">
-          <span class="qprice">${U.fmtPrice(item.price, 'USD')}</span>
+          <span class="qprice">${U.fmtPrice(item.price, item.currency)}</span>
           <span class="qchg ${chgCls}">${U.fmtPercent(item.changePercent)}</span>
         </div>
       </div>
@@ -195,14 +207,14 @@
       </div>
 
       <div class="qlevels">
-        ${levelHtml('1차 예상 저점', s1.label || 'MA20', s1)}
-        ${s1.alt ? levelHtml('└ 20일 저점', '', s1.alt, true) : ''}
-        ${levelHtml('2차 바닥', s2.label || '6개월 최저', s2)}
+        ${levelHtml('1차 예상 저점', s1.label || 'MA20', s1, false, item.currency)}
+        ${s1.alt ? levelHtml('└ 20일 저점', '', s1.alt, true, item.currency) : ''}
+        ${levelHtml('2차 바닥', s2.label || '6개월 최저', s2, false, item.currency)}
       </div>
 
       <div class="qinds">
-        <span>MA5 <b>${U.fmtPriceShort(item.ma5, 'USD')}</b></span>
-        <span>MA20 <b>${U.fmtPriceShort(item.ma20, 'USD')}</b></span>
+        <span>MA5 <b>${U.fmtPriceShort(item.ma5, item.currency)}</b></span>
+        <span>MA20 <b>${U.fmtPriceShort(item.ma20, item.currency)}</b></span>
         <span class="${item.rsi14 >= 70 ? 'hot' : item.rsi14 <= 30 ? 'cool' : ''}">RSI14 <b>${item.rsi14 == null ? '—' : Number(item.rsi14).toFixed(1)}</b></span>
       </div>
       <div class="qspark" aria-hidden="true">${spark(item.spark, item.changePercent)}</div>

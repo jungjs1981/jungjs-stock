@@ -526,13 +526,19 @@ def main() -> int:
               and page.locator("#stockLayout").is_hidden() and page.locator("#coinLayout").is_hidden())
         q_hold = page.locator("#qHoldGrid .qcard").count()
         q_extra = page.locator("#qWatchGrid .qcard").count()
+        q_kr = page.locator("#qKrGrid .qcard").count()
         check("양자주 보유 카드 6", q_hold == 6, str(q_hold))
         check("양자주 추가 관련주 카드 4", q_extra == 4, str(q_extra))
+        check("양자주 국내 양자보안 카드 4", q_kr == 4, str(q_kr))
+        check("국내 카드 원화 표기", page.evaluate("""() => {
+          const t = Array.from(document.querySelectorAll('#qKrGrid .qcard .qprice')).map((e) => e.textContent.trim());
+          return t.length === 4 && t.every((x) => x.endsWith('원'));
+        }"""))
         check("보유 배지 = 보유 카드", page.locator("#qHoldGrid .qtag-hold").count() == q_hold
               and page.locator("#qWatchGrid .qtag-hold").count() == 0)
         check("양자주 카드 구성(지지선 2개·MA/RSI·스파크)", page.evaluate("""() => {
           const cards = Array.from(document.querySelectorAll('#quantumLayout .qcard'));
-          return cards.length === 10 && cards.every((c) => {
+          return cards.length === 14 && cards.every((c) => {
             const lv = c.querySelectorAll('.qlevel').length;
             const ind = c.querySelector('.qinds');
             return !!c.querySelector('.qname') && !!c.querySelector('.qprice')
