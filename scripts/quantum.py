@@ -54,10 +54,13 @@ UNIVERSE = [
     {"symbol": "LAES", "nameKo": "실SQ", "holding": True, "note": "정찰병"},
     # ── 추가 양자 관련주 ───────────────────────────────────────────────
     {"symbol": "QBTS", "nameKo": "디웨이브 퀀텀", "holding": False},
-    {"symbol": "QMCO", "nameKo": "퀀텀 코퍼레이션", "holding": False},
+    {"symbol": "QTUM", "nameKo": "디파이언스 양자 ETF", "holding": False},
     {"symbol": "IBM", "nameKo": "IBM", "holding": False},
     {"symbol": "HON", "nameKo": "허니웰", "holding": False},
 ]
+
+# QMCO(퀀텀 코퍼레이션)는 데이터 스토리지 회사로 양자 기술 기업이 아니어서 2026-12-08 제외하고
+# QTUM(디파이언스 양자 ETF)으로 교체했다.
 
 LOW20_DAYS = 20
 LOW6M_DAYS = 126  # 6개월 ≈ 126 거래일

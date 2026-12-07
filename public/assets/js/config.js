@@ -89,9 +89,8 @@ window.APP_CONFIG = {
     ARQQ: ['아킷', '아킷퀀텀', '아르킷', '아르킷퀀텀'],
     QTEX: ['큐트렉스', 'Q트렉스', '큐텍스'],
     LAES: ['실SQ', '실스크', '실에스큐', 'SEALSQ'],
-    QMCO: ['퀀텀코퍼레이션', '퀀텀 코퍼레이션'],
     HON: ['허니웰', '허니웰인터내셔널'],
-    QTUM: ['디파이언스', '디파이언스퀀텀', '양자ETF'],
+    QTUM: ['디파이언스', '디파이언스퀀텀', '디파이언스 양자', '디파이언스 양자ETF', '양자ETF'],
     IBM: ['아이비엠'],
     '046970.KQ': ['우리로'],
     '115500.KQ': ['케이씨에스', 'KCS'],
@@ -109,16 +108,16 @@ window.APP_CONFIG = {
   /** 키워드 검색 — 검색어가 키와 같으면 연결된 종목을 모두 보여줍니다. */
   searchKeywords: {
     '양자': [
-      'IONQ', 'RGTI', 'QBTS', 'QUBT', 'ARQQ', 'QTEX', 'LAES', 'QMCO', 'HON', 'QTUM', 'IBM',
+      'IONQ', 'RGTI', 'QBTS', 'QUBT', 'ARQQ', 'QTEX', 'LAES', 'HON', 'QTUM', 'IBM',
       '046970.KQ', '115500.KQ', '356680.KQ', '056360.KQ', '203650.KQ', '158430.KQ', '123010.KQ', '062970.KQ',
       '017670.KS', '030200.KS', 'GOOGL', 'MSFT',
     ],
     '양자주': [
-      'IONQ', 'RGTI', 'QBTS', 'QUBT', 'ARQQ', 'QTEX', 'LAES', 'QMCO', 'HON', 'QTUM', 'IBM',
+      'IONQ', 'RGTI', 'QBTS', 'QUBT', 'ARQQ', 'QTEX', 'LAES', 'HON', 'QTUM', 'IBM',
       '046970.KQ', '115500.KQ', '356680.KQ', '056360.KQ', '203650.KQ', '158430.KQ', '123010.KQ', '062970.KQ',
       '017670.KS', '030200.KS', 'GOOGL', 'MSFT',
     ],
-    '양자컴퓨터': ['IONQ', 'RGTI', 'QBTS', 'QUBT', 'ARQQ', 'QTEX', 'LAES', 'QMCO', 'QTUM', 'IBM', 'HON', 'GOOGL', 'MSFT'],
+    '양자컴퓨터': ['IONQ', 'RGTI', 'QBTS', 'QUBT', 'ARQQ', 'QTEX', 'LAES', 'QTUM', 'IBM', 'HON', 'GOOGL', 'MSFT'],
     '양자암호': ['046970.KQ', '115500.KQ', '356680.KQ', '056360.KQ', '203650.KQ', '158430.KQ', '123010.KQ', '062970.KQ'],
     '양자보안': ['046970.KQ', '115500.KQ', '356680.KQ', '056360.KQ', '203650.KQ', '158430.KQ', '123010.KQ', '062970.KQ'],
   },

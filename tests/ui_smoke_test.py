@@ -440,6 +440,8 @@ def main() -> int:
         kw_symbols = page.evaluate("Array.from(document.querySelectorAll('.search-item')).map((b) => b.dataset.symbol)")
         check("‘양자’ 키워드 검색: 양자 15종목 노출", all(s in kw_symbols for s in QUANTUM_SYMBOLS),
               json.dumps(kw_symbols, ensure_ascii=False))
+        check("‘양자’ 검색에 QMCO(스토리지 회사) 없음·QTUM 포함", "QMCO" not in kw_symbols and "QTUM" in kw_symbols,
+              json.dumps(kw_symbols, ensure_ascii=False)[:400])
         check("‘양자’ 검색 그룹 안내", "관련 종목" in page.locator("#searchResults .group-title").inner_text(),
               page.locator("#searchResults .group-title").inner_text())
         page.screenshot(path=os.path.join(SHOTS, "07-search-quantum.png"))
