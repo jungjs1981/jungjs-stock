@@ -121,24 +121,20 @@
   "003550.KS",
   "010130.KS",
   "CHTR",
-  "PFE"
+  "PFE",
+  "VZ"
  ],
  "_auto": {
-  "updatedAt": "2026-12-08T06:12:43+09:00",
+  "updatedAt": "2026-12-08T06:29:50+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 109,
-  "addedCount": 2,
+  "kept": 111,
+  "addedCount": 1,
   "removedCount": 0,
   "added": [
    {
-    "symbol": "CHTR",
-    "name": "Charter Communications, Inc.",
-    "momentum20": 35.53
-   },
-   {
-    "symbol": "PFE",
-    "name": "Pfizer, Inc.",
-    "momentum20": -1.67
+    "symbol": "VZ",
+    "name": "Verizon Communications Inc.",
+    "momentum20": 6.63
    }
   ],
   "removed": [],
