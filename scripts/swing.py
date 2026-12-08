@@ -23,7 +23,8 @@
   · 이탈/손절 기준선: 20일선(종가 기준, -3% 버퍼)
 
 한 종목은 단기 조건을 먼저 보고, 아니면 중기로 분류한다. 시장(국내·미국)별로
-단기 4종목·중기 3종목까지만 남기고 나머지는 비추천 사유 한 줄을 남긴다.
+점수(rank_score) 상위 국내 12종목·미국 10종목까지만 남기고(단기·중기 각 최소 1자리 보장)
+나머지는 비추천 사유 한 줄을 남긴다. 자격 기준은 그대로 두고 후보 수만 넓힌 것이다.
 """
 from __future__ import annotations
 
@@ -32,8 +33,12 @@ import curate  # 같은 폴더의 지표 계산
 SHORT = "short"
 MID = "mid"
 
-MAX_SHORT_PER_MARKET = 4
-MAX_MID_PER_MARKET = 3
+# 시장별 스윙 추천 총량 — 2026-12-08 사용자 요청: 자본금을 늘리지 않고도 실전 표본을
+# 쌓을 수 있게 국내 12 · 미국 10종목까지. 자격(신호·과거 성과·눌림)은 그대로 두고
+# 점수(rank_score) 높은 순으로 이만큼만 남긴다.
+MAX_PER_MARKET = {"KR": 12, "US": 10}
+DEFAULT_MAX_PER_MARKET = 12
+MIN_PER_KIND = 1            # 후보가 있으면 단기·중기 한 자리씩은 남긴다
 
 MIN_WIN_RATE = 30.0     # 과거 신호 승률 하한(%)
 MAX_RSI = 70            # 과열 제외
@@ -56,7 +61,8 @@ MID_ENTRY_HIGH = 1.03
 SWING_RULE_TEXT = (
     "매수 우위(점수 2↑·60일선 위·RSI<70) + 과거 신호 승률 30%↑·누적 수익률 + & "
     "5일선>20일선이면 단기(며칠~2주, 5일선 눌림/모멘텀·손절 5일선), "
-    "20일선>60일선 우상향이면 중기(2~4주, 20일선 지지·손절 20일선). 시장별 단기 4·중기 3종목까지, ETF 제외"
+    "20일선>60일선 우상향이면 중기(2~4주, 20일선 지지·손절 20일선). "
+    "시장별 점수 상위 국내 12·미국 10종목까지(단기·중기 각 1자리 보장), ETF 제외"
 )
 
 LABELS = {
@@ -336,9 +342,12 @@ def rank_score(ev: dict) -> float:
 
 
 def pick(evaluations) -> dict:
-    """시장·종류별 상위 종목만 고른다.
+    """시장별 점수 상위 종목만 고른다(국내 12 · 미국 10).
 
     평가 목록(또는 {symbol: 평가} dict) → {"picks": {sym: 평가}, "byMarket": {...}}
+
+    단기·중기를 한 점수판에 놓고 자르면 한 종류가 통째로 빠질 수 있어, 후보가 있는
+    종류마다 최소 한 자리를 먼저 배정한 뒤 남은 자리를 점수 순으로 채운다.
     """
     evs = list(evaluations.values()) if isinstance(evaluations, dict) else list(evaluations or [])
     evs = [e for e in evs if e]
@@ -348,17 +357,33 @@ def pick(evaluations) -> dict:
             continue
         buckets.setdefault((ev.get("market"), ev["kind"]), []).append(ev)
 
+    def _key(e: dict):
+        return (-rank_score(e), str(e.get("symbol")))
+
     picked: dict[str, dict] = {}
     by_market: dict[str, dict] = {}
-    for (market, kind), rows in sorted(buckets.items()):
-        limit = MAX_SHORT_PER_MARKET if kind == SHORT else MAX_MID_PER_MARKET
-        rows.sort(key=lambda e: (-rank_score(e), str(e.get("symbol"))))
+    for market in sorted({m for (m, _k) in buckets}):
+        limit = int(MAX_PER_MARKET.get(market, DEFAULT_MAX_PER_MARKET))
+        chosen: list[dict] = []
+        rest: list[dict] = []
+        for kind in (SHORT, MID):
+            rows = sorted(buckets.get((market, kind)) or [], key=_key)
+            if not rows:
+                continue
+            if MIN_PER_KIND > 0 and len(chosen) < limit:
+                chosen.append(rows[0])
+                rest.extend(rows[1:])
+            else:
+                rest.extend(rows)
+        rest.sort(key=_key)
+        chosen.extend(rest[: max(0, limit - len(chosen))])
+        chosen.sort(key=_key)
         slot = by_market.setdefault(market, {SHORT: [], MID: []})
-        for ev in rows[:limit]:
+        for ev in chosen:
             ev = dict(ev)
             ev["rankScore"] = rank_score(ev)
             picked[ev["symbol"]] = ev
-            slot[kind].append(ev["symbol"])
+            slot[ev["kind"]].append(ev["symbol"])
     return {"picks": picked, "byMarket": by_market}
 
 

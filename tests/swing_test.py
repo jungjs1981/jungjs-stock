@@ -146,22 +146,36 @@ class PickTest(unittest.TestCase):
             "reason": "테스트",
         }
 
-    def test_caps_per_market_and_kind(self):
+    def test_caps_per_market(self):
         evs = {}
+        for i in range(20):
+            evs[f"K{i}"] = self.ev(f"K{i}", swing.SHORT, win_rate=30 + i)
         for i in range(6):
-            evs[f"K{i}"] = self.ev(f"K{i}", swing.SHORT, win_rate=40 + i)
-        for i in range(5):
-            evs[f"M{i}"] = self.ev(f"M{i}", swing.MID, win_rate=40 + i)
-        evs["U0"] = self.ev("U0", swing.SHORT, market="US")
+            evs[f"M{i}"] = self.ev(f"M{i}", swing.MID, win_rate=30 + i)
+        for i in range(14):
+            evs[f"U{i}"] = self.ev(f"U{i}", swing.SHORT, market="US", win_rate=40 + i)
         res = swing.pick(evs)
-        self.assertEqual(len(res["byMarket"]["KR"][swing.SHORT]), swing.MAX_SHORT_PER_MARKET)
-        self.assertEqual(len(res["byMarket"]["KR"][swing.MID]), swing.MAX_MID_PER_MARKET)
-        self.assertEqual(res["byMarket"]["US"][swing.SHORT], ["U0"])
-        self.assertEqual(res["byMarket"]["US"][swing.MID], [])
+        kr_short = res["byMarket"]["KR"][swing.SHORT]
+        kr_mid = res["byMarket"]["KR"][swing.MID]
+        us_short = res["byMarket"]["US"][swing.SHORT]
+        # 국내 12 · 미국 10 — 2026-12-08 사용자 요청으로 넓힌 상한
+        self.assertEqual(len(kr_short) + len(kr_mid), swing.MAX_PER_MARKET["KR"])
+        self.assertEqual(len(us_short), swing.MAX_PER_MARKET["US"])
+        # 국내는 단기·중기를 함께 남긴다(중기 승률이 낮아도 한 자리 보장)
+        self.assertTrue(kr_short and kr_mid, res["byMarket"]["KR"])
         # 승률이 높은 쪽이 남는다
-        self.assertIn("K5", res["byMarket"]["KR"][swing.SHORT])
-        self.assertNotIn("K0", res["byMarket"]["KR"][swing.SHORT])
-        self.assertNotIn("M0", res["byMarket"]["KR"][swing.MID])
+        self.assertIn("K19", kr_short)
+        self.assertNotIn("K0", kr_short)
+        # 미국은 승률 상위 10개만
+        self.assertIn("U13", us_short)
+        self.assertNotIn("U0", us_short)
+
+    def test_market_cap_fills_with_best_scores(self):
+        """상한을 넘는 후보는 점수 순으로 잘리고, 후보가 적으면 상한 미만으로 끝난다."""
+        evs = {f"K{i}": self.ev(f"K{i}", swing.SHORT, win_rate=40 + i) for i in range(3)}
+        res = swing.pick(evs)
+        self.assertEqual(res["byMarket"]["KR"][swing.SHORT], ["K2", "K1", "K0"])
+        self.assertNotIn("US", res["byMarket"])
 
     def test_ineligible_are_not_picked(self):
         evs = {
