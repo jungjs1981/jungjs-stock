@@ -1171,3 +1171,197 @@ body[data-tab="watchlist"] .topbar-main .topbar-right { margin-left: 0; }
 @media (max-width: 360px) {
   .tabs .tab { padding: 0 6px; font-size: 11px; gap: 3px; }
 }
+
+/* ==========================================================================
+   📱 모바일 가독성 — 글자 크기 확대 (2026-12-09)
+   사용자 요청: 폰에서 글자가 너무 작아 안 보인다.
+   기준은 네이버 앱 날씨·코스피 카드 — 주요 숫자·종목명 18~20px,
+   보조 글자(등락률·평단·필터·탭·버튼) 13~15px, 작은 배지 11.5~12.5px.
+   · 861px 이상(데스크톱)은 기존 크기·다열 그리드를 그대로 둔다.
+   · 860px 이하(태블릿·폰)에서 한 단계 키우고,
+   · 560px 이하(폰)에서는 카드 그리드를 1열로 풀어 글자가 꺾이지 않게 한다.
+   ========================================================================== */
+@media (max-width: 860px) {
+  body { font-size: 15px; }
+
+  /* ── 상단 바 ─────────────────────────────────────────────── */
+  .brand-text strong { font-size: 16px; }
+  .brand-mark { width: 36px; height: 36px; }
+  .tabs { padding: 3px; }
+  .tabs .tab { height: 32px; padding: 0 12px; font-size: 13px; }
+  .tab-badge { font-size: 11px; }
+  .tabs .tab-emoji { font-size: 13px; }
+  .search input { height: 42px; font-size: 15px; }
+  .search-icon { left: 12px; }
+  .data-chip { height: 30px; font-size: 12.5px; padding: 0 11px; }
+  .auto-nav { height: 38px; font-size: 13px; padding: 0 12px; }
+  .icon-btn { width: 38px; height: 38px; }
+
+  /* 검색 결과 */
+  .search-results { max-height: 60vh; }
+  .search-results .group-title { font-size: 12px; }
+  .search-item .nm strong { font-size: 15px; }
+  .search-item .nm small { font-size: 12.5px; }
+  .search-item .tag { font-size: 11.5px; }
+  .search-empty { font-size: 14px; }
+
+  /* ── 목록(주식 탭) ───────────────────────────────────────── */
+  .list-title h1 { font-size: 21px; }
+  .list-title .count { min-width: 20px; height: 20px; font-size: 12px; }
+  .list-sub { font-size: 13px; }
+  .tool-btn { height: 36px; font-size: 13.5px; padding: 0 12px; }
+  .tool-btn svg { width: 16px; height: 16px; }
+  .list-toolbar .seg { padding: 3px; }
+  .list-toolbar .seg button { height: 34px; font-size: 13px; }
+  .seg button .n { font-size: 11px; min-width: 18px; padding: 0 6px; }
+
+  .stock-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .stock-card { padding: 13px 13px 11px; gap: 7px; }
+  .sc-name { font-size: 17px; }
+  .sc-star { width: 30px; height: 30px; font-size: 18px; }
+  .sc-meta { font-size: 12px; gap: 6px; }
+  .sc-meta .tag { font-size: 11.5px; padding: 1px 7px; }
+  .sc-meta .qtag-hold { font-size: 11.5px; line-height: 17px; padding: 0 7px; }
+  .sc-meta .outside-tag { font-size: 11.5px; padding: 1px 7px; }
+  .sc-price { font-size: 19px; }
+  .sc-chg { font-size: 13.5px; }
+  .sc-hold { font-size: 12.5px; }
+  .sig-badge { font-size: 12.5px; }
+  .sig-badge i { width: 7px; height: 7px; }
+  .bt-chip { font-size: 12px; padding: 1px 7px; }
+  .swing-tag { font-size: 11.5px; line-height: 17px; padding: 0 7px; }
+  .list-empty { font-size: 14.5px; }
+  .list-note { font-size: 12.5px; }
+
+  /* ── 종목 상세 ───────────────────────────────────────────── */
+  .back-btn, .star-btn { height: 38px; font-size: 14px; }
+  .stock-id h1 { font-size: 24px; }
+  .stock-meta { font-size: 13px; gap: 7px; }
+  .badge { font-size: 11.5px; padding: 2px 9px; }
+  .src { font-size: 11.5px; }
+  .signal-badge { font-size: 13px; padding: 5px 12px 5px 10px; }
+  .quote-price { font-size: 30px; }
+  .quote-change { font-size: 16px; }
+  .quote-sub { font-size: 13px; }
+  .empty-state h2 { font-size: 20px; }
+  .empty-state p { font-size: 14.5px; }
+
+  .card { padding: 14px 14px 12px; }
+  .metric { padding: 12px 13px; }
+  .metric .k { font-size: 13px; }
+  .metric .k .info { width: 16px; height: 16px; font-size: 11px; }
+  .metric .v { font-size: 19px; }
+  .metric .v small { font-size: 13px; }
+  .metric .s { font-size: 12.5px; }
+  .range-ends { font-size: 12.5px; }
+
+  .seg button { height: 32px; font-size: 13px; }
+  .seg.sm button { height: 30px; font-size: 12.5px; }
+  .sub-head { font-size: 12.5px; }
+  .chart-legend { font-size: 12px; gap: 12px; }
+  .chart-legend b { font-size: 11.5px; }
+  .chart-fallback { font-size: 14.5px; }
+
+  .swing-card { padding: 14px 15px 13px; }
+  .swing-badge { font-size: 12.5px; }
+  .swing-period, .swing-wr { font-size: 13px; }
+  .swing-reason { font-size: 15px; }
+  .swing-item .k { font-size: 12.5px; }
+  .swing-item strong { font-size: 16px; }
+  .swing-item .s { font-size: 12px; }
+  .swing-note { font-size: 12.5px; line-height: 1.5; }
+  .swing-skip { font-size: 13px; }
+
+  .memo-head h3 { font-size: 15px; }
+  .memo-status { font-size: 12.5px; }
+  .memo-card textarea { font-size: 15px; }
+  .memo-foot { font-size: 12.5px; }
+  .page-foot { font-size: 12.5px; line-height: 1.65; }
+  .toast { font-size: 14px; }
+  .toast .undo { font-size: 13px; }
+
+  /* ── 코인 탭 ─────────────────────────────────────────────── */
+  .coin-sidebar .panel-head h2 { font-size: 16px; color: var(--text); }
+  .coin-sidebar .panel-head .seg button { font-size: 12.5px; }
+  .coin-search input { height: 40px; font-size: 14.5px; }
+  .coin-search .search-icon { top: 20px; }
+  #coinLayout .coin-item { padding: 10px 10px; }
+  #coinLayout .coin-item .c-rank { font-size: 11.5px; }
+  #coinLayout .coin-item .c-name { font-size: 16px; }
+  #coinLayout .coin-item .c-name small { font-size: 11.5px; }
+  #coinLayout .coin-item .c-price { font-size: 15px; }
+  #coinLayout .coin-item .c-chg { font-size: 13px; }
+  #coinLayout .coin-item .c-val { font-size: 12px; }
+  .coin-search .search-item .c-price { font-size: 14px; }
+  .coin-search .search-item .c-chg { font-size: 12.5px; width: 60px; }
+  .sidebar-foot { font-size: 12.5px; }
+
+  /* ── 양자주 · 종수 관심종목 탭 ───────────────────────────── */
+  .q-head h1 { font-size: 21px; }
+  .q-guide { font-size: 13.5px; }
+  .q-updated { font-size: 12.5px; padding: 5px 11px; }
+  .qchip { font-size: 12.5px; padding: 5px 11px; }
+  .q-section-head h2 { font-size: 17px; }
+  .q-section-head .count { font-size: 12.5px; padding: 1px 8px; }
+  .q-section-sub { font-size: 13px; }
+  .qcard { padding: 14px 14px 12px; gap: 10px; }
+  .qname { font-size: 17px; }
+  .qticker { font-size: 12.5px; }
+  .qtag { font-size: 11.5px; padding: 1px 7px; }
+  .qprice { font-size: 19px; }
+  .qchg { font-size: 13.5px; }
+  .qstatus { font-size: 13px; padding: 5px 10px; }
+  .qstatus .qdot { width: 7px; height: 7px; }
+  .qk { font-size: 13px; gap: 6px; }
+  .qk small { font-size: 12px; }
+  .qv { font-size: 15px; }
+  .qdist { font-size: 12.5px; }
+  .qinds { font-size: 12.5px; gap: 5px 14px; }
+  .qspark svg { height: 40px; }
+  .q-grid-empty { font-size: 13.5px; }
+  .q-loading, .q-empty { font-size: 14px; }
+  .q-note { font-size: 12.5px; }
+  .q-note code { font-size: 12px; }
+}
+
+/* 폰(≤560): 카드 1열 + 한 단계 더 키운 숫자 */
+@media (max-width: 560px) {
+  .stock-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .stock-card { padding: 14px 15px 12px; gap: 7px; }
+  .sc-name { font-size: 18.5px; }
+  .sc-price { font-size: 21px; }
+  .sc-chg { font-size: 14.5px; }
+  .sc-meta { font-size: 12.5px; }
+  .sc-hold { font-size: 13px; }
+  .sig-badge { font-size: 13px; }
+  .bt-chip { font-size: 12.5px; }
+  /* 스파크라인은 오른쪽에 고정 폭으로 — 1열 카드에서 늘어나 보이지 않게 */
+  .sc-foot { flex-wrap: nowrap; align-items: center; gap: 8px; }
+  .sc-foot-left { flex: 1 1 auto; flex-wrap: wrap; row-gap: 3px; overflow: visible; }
+  .sc-spark { flex: 0 0 auto; }
+  .sc-spark svg { width: 84px; height: 30px; }
+
+  /* 탭 4개가 13px 로도 한 줄에 들어가게 여백만 줄인다 */
+  .tabs { gap: 2px; padding: 3px; }
+  .tabs .tab { height: 32px; padding: 0 8px; font-size: 13px; gap: 4px; }
+  .tabs .tab .tab-emoji { font-size: 12.5px; }
+  .tabs .tab .tab-badge { display: none; }
+  .brand-text strong { font-size: 15.5px; }
+
+  .list-actions .tool-btn { font-size: 13px; padding: 0 6px; height: 38px; }
+  .list-toolbar .seg button { height: 36px; font-size: 13px; }
+  /* 필터 칩은 글자 길이에 맞춰 흘려 배치 — 4개+3개로 두 줄이 꽉 차게 */
+  .list-toolbar .filter-seg { flex-wrap: wrap; row-gap: 5px; }
+  .list-toolbar .filter-seg button { flex: 1 1 auto; padding: 0 9px; gap: 4px; }
+  .list-toolbar .filter-seg button .n { font-size: 11px; min-width: 16px; }
+
+  .quote-price { font-size: 29px; }
+  .metric .v { font-size: 20px; }
+  .chart-legend { gap: 8px 12px; }
+}
+
+@media (max-width: 380px) {
+  /* 아주 좁은 폰(360·320)에서도 탭 글자는 13px 를 지킨다 — 여백만 줄인다 */
+  .tabs .tab { padding: 0 6px; font-size: 13px; gap: 3px; }
+  .sc-name { font-size: 18px; }
+}

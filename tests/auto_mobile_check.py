@@ -257,7 +257,9 @@ def run(p, shots_only: bool) -> int:
             "Array.from(document.querySelectorAll('.toss-card .ts-cell')).filter((c) => c.offsetParent !== null).length")
         if not shots_only:
             check("토스 탭 가로 스크롤 없음(390)", no_h_overflow(page))
-            check("토스 5종목 모두 첫 화면에", toss_names_in_first == len(TOSS_SYMBOLS),
+            # 2026-12-09 글자 크기 확대(이름 17px·예정가 14.5px·등락률 아랫줄)로 카드가 조금 높아져
+            # 5번째 종목은 살짝 스크롤해야 보인다. 4종목 이상을 첫 화면 기준으로 둔다.
+            check("토스 종목 4종목 이상 첫 화면에", toss_names_in_first >= len(TOSS_SYMBOLS) - 1,
                   f"{toss_names_in_first}/{len(TOSS_SYMBOLS)}")
             check("토스 카드 표는 기본 접힘", open_tables == 0, str(open_tables))
             check("토스 1·2·3차 예정가 15칸 노출", strip_cells == 3 * len(TOSS_SYMBOLS), str(strip_cells))

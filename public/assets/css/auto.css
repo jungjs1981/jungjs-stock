@@ -429,3 +429,82 @@
 @media (max-width: 374px) {
   .ts-cell small { display: none; }
 }
+
+/* ==========================================================================
+   📱 /auto 모바일 가독성 — 글자 크기 확대 (2026-12-09)
+   주스 사이트와 같은 기준: 봇 이름·예정가·보유 수량 17~20px,
+   규칙·운영 정보·탭·버튼 12.5~14px, 배지 11.5~12px.
+   ========================================================================== */
+@media (max-width: 720px) {
+  .auto-summary h1 { font-size: 20px; }
+  .auto-summary .count { font-size: 13px; min-width: 22px; height: 22px; }
+  .auto-summary .muted { font-size: 13px; line-height: 1.45; }
+  .summary-right .ghost-btn,
+  .summary-right .danger-btn { height: 38px; font-size: 13px; padding: 0 12px; }
+  .refresh-btn { width: 38px; }
+  .auto-banner { font-size: 13.5px; padding: 12px 14px; }
+
+  /* 봇 카드 */
+  .bot-grid { gap: 10px; }
+  .bot-card { padding: 13px 14px 11px; gap: 5px; border-radius: 13px; }
+  .bot-head h2 { font-size: 17px; }
+  .state-pill { height: 24px; font-size: 12px; padding: 0 9px; }
+  .state-pill::before { width: 6px; height: 6px; }
+  .switch { width: 50px; height: 29px; }
+  .switch::after { width: 21px; height: 21px; }
+  .switch[aria-checked="true"]::after { transform: translateX(21px); }
+  .bot-more { font-size: 13px; padding-top: 2px; flex-wrap: wrap; row-gap: 1px; }
+  .bot-sub { white-space: normal; flex: 1 1 100%; }
+  .bot-rules-n { margin-left: 0; }
+  .bot-more svg { margin-left: auto; }
+  .bot-meta { font-size: 12.5px; padding: 9px 10px; gap: 4px 10px; }
+  .bot-rules li { font-size: 12.5px; line-height: 1.5; }
+  .bot-rules { padding-left: 16px; gap: 4px; }
+  .bot-empty { font-size: 13.5px; }
+  .bot-stopped > summary { font-size: 14px; padding: 11px 14px; }
+  .stopped-hint { font-size: 12.5px; }
+  .auto-foot { font-size: 12px; line-height: 1.65; margin-top: 14px; }
+
+  /* 탭 */
+  .auto-tabsbar { padding: 4px; gap: 3px; border-radius: 14px; }
+  .auto-tab { height: 40px; font-size: 13.5px; padding: 0 8px; gap: 6px; }
+  .tab-count { font-size: 12px; min-width: 22px; }
+
+  /* 토스 종목 */
+  .toss-empty { font-size: 14px; }
+  .toss-card { gap: 9px; padding: 14px 14px 12px; }
+  .toss-title h2 { font-size: 17px; }
+  .toss-sub { font-size: 12px; }
+  .toss-price strong { font-size: 20px; }
+  .toss-price span { font-size: 12px; max-width: 150px; }
+  .toss-tags { gap: 5px; }
+  .toss-tag { height: 24px; font-size: 12px; padding: 0 8px; }
+  .toss-tag.is-total { font-size: 12.5px; }
+  .toss-strip { gap: 5px; }
+  .ts-cell { padding: 6px 7px; gap: 2px 4px; flex-wrap: wrap; align-items: baseline; }
+  .ts-label { font-size: 11.5px; order: 1; }
+  .ts-cell small { font-size: 11px; flex: 0 0 auto; order: 2; }
+  /* 긴 소수 가격($31.0775)도 잘리지 않게 예정가는 아랫줄 전체 폭 */
+  .ts-level { font-size: 14.5px; order: 3; flex: 1 1 100%; white-space: nowrap; }
+  .toss-more { height: 24px; font-size: 12.5px; }
+  .toss-tiers { font-size: 13px; }
+  .toss-tiers tr { padding: 9px 0 8px; column-gap: 10px; }
+  .toss-tiers td:nth-child(1) { font-size: 13.5px; }
+  .toss-tiers td:nth-child(2) { font-size: 12px; }
+  .toss-tiers td:nth-child(3) { font-size: 14.5px; }
+  .toss-tiers td:nth-child(4) { font-size: 12.5px; }
+  .toss-tiers td:nth-child(5) { font-size: 13.5px; }
+  .toss-tiers small.gap-down, .toss-tiers small.gap-up { font-size: 11.5px; }
+  .toss-card .toss-foot { font-size: 12.5px; line-height: 1.55; }
+
+  /* 확인 대화상자 */
+  .auto-dialog h2 { font-size: 18px; }
+  .auto-dialog p { font-size: 14px; }
+  .dialog-actions .ghost-btn, .dialog-actions .danger-btn { height: 42px; font-size: 14px; }
+}
+
+/* 아주 좁은 화면(≤374px): 1·2·3차 예정가 칸의 등락률만 접는다 */
+@media (max-width: 374px) {
+  .ts-cell small { display: none; }
+  .ts-level { font-size: 14px; }
+}

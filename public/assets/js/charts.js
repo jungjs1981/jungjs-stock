@@ -16,7 +16,9 @@
     d: { '3m': 63, '6m': 126, '1y': 252, '2y': 520 },
     w: { '3m': 13, '6m': 26, '1y': 52, '2y': 104 },
   };
-  const AXIS_WIDTH = 80; // 세 차트의 가격축 폭을 같게 맞춰 시간축을 정확히 정렬
+  // 폰에서는 축 글자를 12px로 키우고 가격축 폭도 조금 넓힌다(2026-12-09).
+  const NARROW = typeof window !== 'undefined' && window.innerWidth <= 860;
+  const AXIS_WIDTH = NARROW ? 88 : 80; // 세 차트의 가격축 폭을 같게 맞춰 시간축을 정확히 정렬
 
   function css(name, fallback) {
     const v = getComputedStyle(document.documentElement).getPropertyValue(name);
@@ -51,7 +53,7 @@
       layout: {
         background: { type: 'solid', color: 'transparent' },
         textColor: p.text,
-        fontSize: 11,
+        fontSize: NARROW ? 12 : 11,
         fontFamily: getComputedStyle(document.body).fontFamily,
         attributionLogo: false,
       },

@@ -589,7 +589,14 @@ def main() -> int:
         overflow = mob.evaluate("document.documentElement.scrollWidth - window.innerWidth")
         check("모바일 가로 스크롤 없음", overflow <= 1, f"overflow={overflow}")
         cols = mob.evaluate("getComputedStyle(document.querySelector('.stock-grid')).gridTemplateColumns.split(' ').length")
-        check("모바일 목록 2열", cols == 2, str(cols))
+        # 2026-12-09: 폰에서 글자를 키우며 카드를 1열로 풀었다(네이버 카드처럼 한 장씩).
+        check("모바일 목록 1열(글자 크기 확대)", cols == 1, str(cols))
+        mob.set_viewport_size({"width": 700, "height": 900})
+        mob.wait_for_timeout(350)
+        cols_tab = mob.evaluate("getComputedStyle(document.querySelector('.stock-grid')).gridTemplateColumns.split(' ').length")
+        mob.set_viewport_size({"width": 390, "height": 844})
+        mob.wait_for_timeout(350)
+        check("태블릿 700px 목록 다열 유지", cols_tab >= 2, str(cols_tab))
         check("모바일에서도 전체 목록", mob.locator(".stock-card").count() == card_count, str(mob.locator(".stock-card").count()))
         check("모바일 필터 줄에 스윙 버튼", mob.locator('#filterSeg button[data-filter="swing"]').is_visible())
         check("모바일 필터 가로 넘침 없음", mob.evaluate("""() => {

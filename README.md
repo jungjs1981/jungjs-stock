@@ -391,6 +391,7 @@ python tests/coin_smoke_test.py
 python tests/quantum_smoke_test.py # 스크린샷: screenshots/ (보고용)
 python tests/watchlist_smoke_test.py
 python tests/holdings_smoke_test.py # 한투 보유 최상단·배지·보유 필터 (서버 응답은 테스트 주입)
+python tests/typography_check.py   # 폰 390px 전 탭 글자 크기·가로 넘침 + 데스크톱 회귀
 ```
 
 PR을 올리면 GitHub Actions가 두 테스트를 자동으로 돌리려면 `tests/ui-test.workflow.yml`을
@@ -442,6 +443,30 @@ python3 tests/watchlist_smoke_test.py   # 관심종목 탭 화면 테스트 (스
   `app.js` 가 목록·필터·정렬에 연결합니다. 로그인하지 않았으면 아무 요청도 보내지 않고 기존 화면 그대로이며,
   `💼 보유` 를 누르면 구글 로그인을 안내합니다. 보유 목록은 브라우저 저장소에 남기지 않습니다.
 - 테스트: `python3 tests/holdings_smoke_test.py` (서버 응답은 테스트 주입, 실제 계정·API는 쓰지 않음)
+
+### 9-4. 📱 모바일 글자 크기 (2026-12-09)
+
+폰에서 글자가 작아 안 보인다는 요청으로, 모바일(≤860px) 글자를 네이버 앱 날씨·코스피 카드 수준으로 올렸습니다.
+기준은 **주요 숫자·종목명 18~20px, 보조(등락률·평단·필터·탭·버튼) 13~15px, 작은 배지 11.5~12.5px** 입니다.
+
+| 자리 | 데스크톱 | 폰(≤560px) |
+| --- | --- | --- |
+| 목록 카드 종목명 / 현재가 | 13.5px / 16px | 18.5px / 21px |
+| 목록 카드 등락률 / 평단 줄 | 12px / 10.5px | 14.5px / 13px |
+| 상세 종목명 / 현재가 | 25px / 30px | 24px / 29px |
+| 상세 지표 이름 / 값 | 11px / 16px | 13px / 20px |
+| 필터·정렬·탭·툴 버튼 | 11.5~13px | 13~13.5px |
+| 배지(보유·시장·신호·스윙) | 9.5~11.5px | 11.5~12.5px |
+| `/auto` 봇 이름 / 상태 배지 | 15px / 10.5px | 17px / 12px |
+| `/auto` 토스 예정가 / 단계 | 11px / 11.5px | 14.5px / 13.5px |
+
+- 스타일은 `assets/css/styles.css`·`auto.css` 끝의 `📱 모바일 가독성` 블록에 모아 두었습니다(861px 이상은 기존 그대로).
+- 글자가 커져 2열 카드가 좁아지므로 **≤560px 는 1열**, 561~860px 는 2열, 861px 이상은 기존 다열입니다.
+- 토스 예정가처럼 소수 4자리 가격(`$31.0775`)이 긴 값은 예정가를 아랫줄 전체 폭으로 내려 잘리지 않게 했고,
+  이 때문에 토스 카드가 조금 높아져 5번째 종목은 살짝 스크롤해야 보입니다.
+- 차트 축 글자도 폰에서 12px(가격축 폭 88px)로 키웠습니다(`assets/js/charts.js`).
+- 검사: `python3 tests/typography_check.py` — 390px 전 탭의 실제 `getComputedStyle().fontSize`, 가로 넘침 0,
+  1440px 데스크톱이 예전 크기·다열 그대로인지까지 확인합니다.
 
 ---
 
