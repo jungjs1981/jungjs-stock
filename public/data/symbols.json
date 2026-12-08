@@ -111,7 +111,6 @@
   "CMCSA",
   "RBLX",
   "S",
-  "AVGO",
   "TTD",
   "267260.KS",
   "065350.KQ",
@@ -130,16 +129,41 @@
   "316140.KS",
   "005490.KS",
   "298380.KQ",
-  "006260.KS"
+  "006260.KS",
+  "SAIL",
+  "APP",
+  "OC"
  ],
  "_auto": {
-  "updatedAt": "2026-12-08T20:43:28+09:00",
+  "updatedAt": "2026-12-09T06:58:38+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 120,
-  "addedCount": 0,
-  "removedCount": 0,
-  "added": [],
-  "removed": [],
+  "kept": 119,
+  "addedCount": 3,
+  "removedCount": 1,
+  "added": [
+   {
+    "symbol": "SAIL",
+    "name": "SailPoint, Inc.",
+    "momentum20": 28.63
+   },
+   {
+    "symbol": "APP",
+    "name": "Applovin Corporation",
+    "momentum20": 5.7
+   },
+   {
+    "symbol": "OC",
+    "name": "Owens Corning Inc",
+    "momentum20": 3.31
+   }
+  ],
+  "removed": [
+   {
+    "symbol": "AVGO",
+    "name": "Broadcom Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 44.6 중립"
+   }
+  ],
   "floorKept": [],
   "noData": 0
  }
