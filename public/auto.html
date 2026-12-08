@@ -10,7 +10,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="assets/css/styles.css?v=20261206-1" />
-<link rel="stylesheet" href="assets/css/auto.css?v=20261206-1" />
+<link rel="stylesheet" href="assets/css/auto.css?v=20261208-1" />
 <script>
   try {
     var t = localStorage.getItem('sajong.theme') || 'dark';
@@ -108,12 +108,26 @@
             <p class="muted" id="summaryLine">—</p>
           </div>
           <div class="summary-right">
-            <button id="refreshBtn" class="ghost-btn" type="button">새로고침</button>
-            <button id="stopAllBtn" class="danger-btn" type="button">전체 일괄 중지</button>
+            <button id="refreshBtn" class="ghost-btn refresh-btn" type="button" title="지금 새로고침 (R)" aria-label="새로고침">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              <span class="btn-label">새로고침</span>
+            </button>
+            <button id="stopAllBtn" class="danger-btn" type="button">
+              <span class="btn-label-full">전체 일괄 중지</span><span class="btn-label-short">전체 중지</span>
+            </button>
           </div>
         </div>
 
         <div id="botGrid" class="bot-grid" aria-live="polite"></div>
+
+        <details id="stoppedWrap" class="bot-stopped" hidden>
+          <summary>
+            <span class="stopped-title">꺼진 봇 <b id="stoppedCount">0</b></span>
+            <span class="stopped-hint" aria-hidden="true">눌러서 펼치기</span>
+            <svg class="stopped-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div id="stoppedGrid" class="bot-grid bot-grid-stopped"></div>
+        </details>
 
         <p class="auto-foot muted">
           · 스위치는 실제 서버의 systemd 유닛을 켜고 끕니다. 켠 뒤에는 봇의 규칙에 따라 실제 주문이 나갈 수 있습니다.<br />
@@ -129,7 +143,10 @@
             <p class="muted" id="tossSummary">불러오는 중…</p>
           </div>
           <div class="summary-right">
-            <button id="tossRefreshBtn" class="ghost-btn" type="button">새로고침</button>
+            <button id="tossRefreshBtn" class="ghost-btn refresh-btn" type="button" title="지금 새로고침 (R)" aria-label="새로고침">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              <span class="btn-label">새로고침</span>
+            </button>
           </div>
         </div>
 
@@ -161,6 +178,6 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="assets/js/config.js?v=20261203-2"></script>
-<script type="module" src="assets/js/auto.js?v=20261204-2"></script>
+<script type="module" src="assets/js/auto.js?v=20261208-1"></script>
 </body>
 </html>

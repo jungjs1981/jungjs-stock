@@ -22,6 +22,7 @@ const els = {
   gateMsg: $('gateMsg'), deniedEmail: $('deniedEmail'), signInBtn: $('signInBtn'),
   switchAccountBtn: $('switchAccountBtn'), signOutBtn: $('signOutBtn'), whoami: $('whoami'),
   botGrid: $('botGrid'), botCount: $('botCount'), summaryLine: $('summaryLine'),
+  stoppedWrap: $('stoppedWrap'), stoppedGrid: $('stoppedGrid'), stoppedCount: $('stoppedCount'),
   boardMsg: $('boardMsg'), refreshBtn: $('refreshBtn'), stopAllBtn: $('stopAllBtn'),
   apiHost: $('apiHost'), themeBtn: $('themeBtn'), toast: $('toast'),
   dialog: $('confirmDialog'), dialogTitle: $('confirmTitle'), dialogBody: $('confirmBody'),
@@ -39,6 +40,9 @@ let timer = null;
 let busy = false;
 let bots = [];
 let lastFetch = 0;
+let lastData = null;            // 마지막 /api/bots 응답 — 스위치 조작 뒤 다시 그릴 때 쓴다
+const openBots = new Set();     // 펼쳐 둔 봇 카드(10초 갱신에도 접히지 않게)
+const openToss = new Set();     // 펼쳐 둔 토스 종목 상세
 let activeTab = 'bots';
 let tossPositions = [];
 let tossBusy = false;
@@ -346,46 +350,92 @@ function stopPolling() {
 const STATE_LABEL = { running: '실행 중', scheduled: '타이머 대기', stopped: '중지' };
 
 function render(data) {
+  lastData = data;
   const list = data.bots || [];
   if (els.botCount) els.botCount.textContent = String(list.length);
   if (els.tabBotCount) els.tabBotCount.textContent = String(list.length);
-  const running = list.filter((b) => b.enabled).length;
-  els.summaryLine.textContent = `실행 ${running} / 전체 ${list.length} · 마지막 확인 ${fmtTime(data.now) || '—'}` +
-    (data.market_window ? ' · 장중' : ' · 장외');
+  const running = list.filter((b) => b.state === 'running').length;
+  const scheduled = list.filter((b) => b.state === 'scheduled').length;
+  const active = list.filter((b) => b.enabled);
+  const stopped = list.filter((b) => !b.enabled);
+  const when = fmtTime(data.now);
+  els.summaryLine.textContent =
+    `실행 ${running} · 대기 ${scheduled} · 중지 ${stopped.length} · ${data.market_window ? '장중' : '장외'}` +
+    (when ? ` · ${when}` : '');
   if (els.apiHost) els.apiHost.textContent = API_BASE.replace(/^https?:\/\//, '') || '—';
 
-  const grid = document.createDocumentFragment();
-  for (const bot of list) {
-    grid.appendChild(renderCard(bot));
+  // 켜진 봇(실행·타이머 대기)은 위에 바로, 꺼진 봇은 접어 둔다
+  const activeFrag = document.createDocumentFragment();
+  for (const bot of active) activeFrag.appendChild(renderCard(bot));
+  if (!active.length) {
+    const empty = document.createElement('p');
+    empty.className = 'muted bot-empty';
+    empty.textContent = '켜진 봇이 없습니다. 아래 꺼진 봇에서 켤 수 있습니다.';
+    activeFrag.appendChild(empty);
   }
-  els.botGrid.replaceChildren(grid);
+  els.botGrid.replaceChildren(activeFrag);
+
+  if (els.stoppedGrid) {
+    const stoppedFrag = document.createDocumentFragment();
+    for (const bot of stopped) stoppedFrag.appendChild(renderCard(bot));
+    els.stoppedGrid.replaceChildren(stoppedFrag);
+  }
+  if (els.stoppedCount) els.stoppedCount.textContent = String(stopped.length);
+  if (els.stoppedWrap) els.stoppedWrap.hidden = stopped.length === 0;
 }
 
 function renderCard(bot) {
+  const open = openBots.has(bot.id);
   const card = document.createElement('article');
-  card.className = 'bot-card' + (bot.enabled ? ' is-on' : '') + (bot.state === 'scheduled' ? ' is-armed' : '');
+  card.className = 'bot-card' + (bot.enabled ? ' is-on' : '') + (bot.state === 'scheduled' ? ' is-armed' : '') +
+    (open ? ' is-open' : '');
   card.dataset.id = bot.id;
 
-  const head = document.createElement('header');
-  head.className = 'bot-head';
+  const row = document.createElement('div');
+  row.className = 'bot-row';
 
-  const title = document.createElement('div');
-  title.className = 'bot-title';
+  const main = document.createElement('div');
+  main.className = 'bot-main';
+  const head = document.createElement('div');
+  head.className = 'bot-head';
   const h2 = document.createElement('h2');
   h2.textContent = bot.name;
-  const unit = document.createElement('span');
-  unit.className = 'bot-unit mono';
-  unit.textContent = bot.unit_label || bot.service;
-  title.append(h2, unit);
-
   const state = document.createElement('span');
   state.className = 'state-pill is-' + bot.state;
   state.textContent = STATE_LABEL[bot.state] || bot.state;
+  head.append(h2, state);
 
-  head.append(title, state);
+  const rulesN = (bot.rules || []).length;
+  const sub = document.createElement('button');
+  sub.type = 'button';
+  sub.className = 'bot-more';
+  sub.dataset.id = bot.id;
+  sub.setAttribute('aria-expanded', String(open));
+  sub.setAttribute('aria-controls', 'botBody-' + bot.id);
+  const subText = document.createElement('span');
+  subText.className = 'bot-sub';
+  subText.textContent = bot.window || '운영 시간 미정';
+  const ruleCount = document.createElement('span');
+  ruleCount.className = 'bot-rules-n';
+  ruleCount.textContent = `· 규칙 ${rulesN}`;
+  sub.append(subText, ruleCount);
+  const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  chevron.setAttribute('viewBox', '0 0 24 24');
+  chevron.setAttribute('width', '13');
+  chevron.setAttribute('height', '13');
+  chevron.setAttribute('fill', 'none');
+  chevron.setAttribute('stroke', 'currentColor');
+  chevron.setAttribute('stroke-width', '2.6');
+  chevron.setAttribute('stroke-linecap', 'round');
+  chevron.setAttribute('stroke-linejoin', 'round');
+  chevron.setAttribute('aria-hidden', 'true');
+  chevron.innerHTML = '<path d="M6 9l6 6 6-6"/>';
+  sub.append(chevron);
 
-  const toggleWrap = document.createElement('div');
-  toggleWrap.className = 'bot-toggle';
+  main.append(head, sub);
+
+  const ctl = document.createElement('div');
+  ctl.className = 'bot-ctl';
   const label = document.createElement('span');
   label.className = 'toggle-label';
   label.textContent = bot.enabled ? 'ON' : 'OFF';
@@ -398,7 +448,14 @@ function renderCard(bot) {
   sw.dataset.id = bot.id;
   sw.disabled = busy;
   sw.addEventListener('click', () => onToggle(bot));
-  toggleWrap.append(label, sw);
+  ctl.append(label, sw);
+
+  row.append(main, ctl);
+
+  const body = document.createElement('div');
+  body.className = 'bot-body';
+  body.id = 'botBody-' + bot.id;
+  body.hidden = !open;
 
   const meta = document.createElement('dl');
   meta.className = 'bot-meta';
@@ -407,6 +464,7 @@ function renderCard(bot) {
     ['상태', bot.service_active
       ? `서비스 실행 중${bot.active_since ? ' · ' + bot.active_since : ''}`
       : bot.timer_enabled ? '타이머 등록됨 (장 시작 시 실행)' : '서비스 정지'],
+    ['유닛', bot.unit_label || bot.service || '—'],
   ];
   for (const [k, v] of rows) {
     const dt = document.createElement('dt');
@@ -423,8 +481,18 @@ function renderCard(bot) {
     li.textContent = rule;
     rules.appendChild(li);
   }
+  body.append(meta, rules);
 
-  card.append(head, toggleWrap, meta, rules);
+  sub.addEventListener('click', () => {
+    const nowOpen = body.hidden;
+    body.hidden = !nowOpen;
+    card.classList.toggle('is-open', nowOpen);
+    sub.setAttribute('aria-expanded', String(nowOpen));
+    if (nowOpen) openBots.add(bot.id);
+    else openBots.delete(bot.id);
+  });
+
+  card.append(row, body);
   return card;
 }
 
@@ -433,6 +501,9 @@ function renderToss(data) {
   const list = data.positions || [];
   if (els.tossCount) els.tossCount.textContent = String(list.length);
   if (els.tabTossCount) els.tabTossCount.textContent = String(list.length);
+  // 보유에서 빠진 종목의 펼침 상태는 버린다
+  const held = new Set(list.map((p) => p.symbol));
+  for (const sym of [...openToss]) if (!held.has(sym)) openToss.delete(sym);
 
   const totals = { USD: 0, KRW: 0 };
   let partial = false;
@@ -463,8 +534,11 @@ function renderToss(data) {
 
 function renderTossCard(pos) {
   const cur = pos.currency === 'KRW' ? 'KRW' : 'USD';
+  const open = openToss.has(pos.symbol);
   const card = document.createElement('article');
-  card.className = 'toss-card' + (pos.excluded ? ' is-excluded' : '');
+  card.className = 'toss-card' + (pos.excluded ? ' is-excluded' : '') +
+    (pos.chart_error ? ' has-warn' : '') + (open ? ' is-open' : '');
+  card.dataset.symbol = pos.symbol;
 
   const head = document.createElement('header');
   head.className = 'toss-head';
@@ -504,6 +578,55 @@ function renderTossCard(pos) {
     block.className = 'toss-tag';
     block.textContent = pos.block;
     tags.appendChild(block);
+  }
+  // 모바일 전용: 합계 배지 + 단계별 상세 토글 (데스크톱은 표·아래 설명을 그대로 본다)
+  const totalTag = document.createElement('span');
+  totalTag.className = 'toss-tag is-total';
+  totalTag.textContent = `합계 ${fmtMoney(pos.total_amount, cur)}`;
+  tags.appendChild(totalTag);
+
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'toss-more';
+  more.setAttribute('aria-expanded', String(open));
+  more.setAttribute('aria-controls', 'tossBody-' + pos.symbol);
+  more.setAttribute('aria-label', `${pos.name || pos.symbol} 단계별 상세 ${open ? '접기' : '보기'}`);
+  const moreText = document.createElement('span');
+  moreText.textContent = '상세';
+  const moreChevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  moreChevron.setAttribute('viewBox', '0 0 24 24');
+  moreChevron.setAttribute('width', '12');
+  moreChevron.setAttribute('height', '12');
+  moreChevron.setAttribute('fill', 'none');
+  moreChevron.setAttribute('stroke', 'currentColor');
+  moreChevron.setAttribute('stroke-width', '2.8');
+  moreChevron.setAttribute('stroke-linecap', 'round');
+  moreChevron.setAttribute('stroke-linejoin', 'round');
+  moreChevron.setAttribute('aria-hidden', 'true');
+  moreChevron.innerHTML = '<path d="M6 9l6 6 6-6"/>';
+  more.append(moreText, moreChevron);
+  tags.appendChild(more);
+
+  // 모바일 한눈에: 1·2·3차 예정가를 한 줄로
+  const strip = document.createElement('div');
+  strip.className = 'toss-strip';
+  for (const tier of pos.tiers || []) {
+    const cell = document.createElement('div');
+    cell.className = 'ts-cell' + (tier.done ? ' is-done' : '');
+    const label = document.createElement('span');
+    label.className = 'ts-label';
+    label.textContent = tier.label;
+    const level = document.createElement('strong');
+    level.className = 'ts-level';
+    level.textContent = fmtPrice(tier.level, cur);
+    cell.append(label, level);
+    if (tier.gap_pct !== null && tier.gap_pct !== undefined) {
+      const gap = document.createElement('small');
+      gap.className = Number(tier.gap_pct) <= 0 ? 'gap-down' : 'gap-up';
+      gap.textContent = `${Number(tier.gap_pct) > 0 ? '+' : ''}${Number(tier.gap_pct).toFixed(1)}%`;
+      cell.appendChild(gap);
+    }
+    strip.appendChild(cell);
   }
 
   const table = document.createElement('table');
@@ -546,6 +669,7 @@ function renderTossCard(pos) {
   table.append(thead, tbody);
   const tableWrap = document.createElement('div');
   tableWrap.className = 'toss-tiers-wrap';
+  tableWrap.id = 'tossBody-' + pos.symbol;
   tableWrap.appendChild(table);
 
   const foot = document.createElement('p');
@@ -565,7 +689,15 @@ function renderTossCard(pos) {
     foot.appendChild(at);
   }
 
-  card.append(head, tags, tableWrap, foot);
+  more.addEventListener('click', () => {
+    const nowOpen = !card.classList.contains('is-open');
+    card.classList.toggle('is-open', nowOpen);
+    more.setAttribute('aria-expanded', String(nowOpen));
+    if (nowOpen) openToss.add(pos.symbol);
+    else openToss.delete(pos.symbol);
+  });
+
+  card.append(head, tags, strip, tableWrap, foot);
   return card;
 }
 
@@ -597,8 +729,10 @@ async function applyToggle(id, enabled, name) {
     });
     if (res && res.bot) {
       bots = bots.map((b) => (b.id === res.bot.id ? res.bot : b));
-      // 상태를 서버 기준으로 다시 그린다
-      render({ bots, now: new Date().toISOString(), market_window: false });
+      // 상태를 서버 기준으로 다시 그린다(장중·시각 표시는 마지막 응답 그대로)
+      render(lastData
+        ? { ...lastData, bots }
+        : { bots, now: new Date().toISOString(), market_window: false });
     }
     toast(`${name} 봇을 ${enabled ? '켰습니다' : '껐습니다'}`);
     loadBots({ silent: true });

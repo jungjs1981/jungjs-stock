@@ -1,0 +1,167 @@
+{
+ "ok": true,
+ "now": "2026-12-08T20:10:00+09:00",
+ "market_window": false,
+ "bots": [
+  {
+   "id": "kis-scalp",
+   "name": "한투 스캘핑",
+   "unit_label": "kis-trader.service + kis-trader.timer",
+   "window": "장중 08:50~15:15",
+   "rules": [
+    "예시 규칙 1 — 진입 조건(거래량·추세)",
+    "예시 규칙 2 — 손절·익절 기준",
+    "예시 규칙 3 — 하루 거래 한도"
+   ],
+   "confirm_on": true,
+   "has_timer": true,
+   "service": "kis-trader.service",
+   "timer": "kis-trader.timer",
+   "service_active": false,
+   "timer_enabled": false,
+   "enabled": false,
+   "state": "stopped",
+   "active_since": null
+  },
+  {
+   "id": "kis-swing",
+   "name": "한투 스윙",
+   "unit_label": "kis-signal-trader.service + kis-signal-trader.timer",
+   "window": "장중 08:52~15:25 (15:10 이후 신규 매수 중단)",
+   "rules": [
+    "예시 규칙 1 — 진입 조건(거래량·추세)",
+    "예시 규칙 2 — 손절·익절 기준",
+    "예시 규칙 3 — 하루 거래 한도"
+   ],
+   "confirm_on": true,
+   "has_timer": true,
+   "service": "kis-signal-trader.service",
+   "timer": "kis-signal-trader.timer",
+   "service_active": false,
+   "timer_enabled": true,
+   "enabled": true,
+   "state": "scheduled",
+   "active_since": null
+  },
+  {
+   "id": "bithumb-scalp",
+   "name": "빗썸 스캘핑",
+   "unit_label": "bithumb-trader.service",
+   "window": "24시간",
+   "rules": [
+    "예시 규칙 1 — 진입 조건(거래량·추세)",
+    "예시 규칙 2 — 손절·익절 기준",
+    "예시 규칙 3 — 하루 거래 한도"
+   ],
+   "confirm_on": true,
+   "has_timer": false,
+   "service": "bithumb-trader.service",
+   "timer": null,
+   "service_active": false,
+   "timer_enabled": null,
+   "enabled": false,
+   "state": "stopped",
+   "active_since": null
+  },
+  {
+   "id": "upbit-scalp",
+   "name": "업비트 스캘핑",
+   "unit_label": "upbit-trader.service",
+   "window": "24시간",
+   "rules": [
+    "예시 규칙 1 — 진입 조건(거래량·추세)",
+    "예시 규칙 2 — 손절·익절 기준",
+    "예시 규칙 3 — 하루 거래 한도"
+   ],
+   "confirm_on": true,
+   "has_timer": false,
+   "service": "upbit-trader.service",
+   "timer": null,
+   "service_active": false,
+   "timer_enabled": null,
+   "enabled": false,
+   "state": "stopped",
+   "active_since": null
+  },
+  {
+   "id": "bithumb-ai",
+   "name": "빗썸 AI 봇",
+   "unit_label": "bithumb-ai-trader.service",
+   "window": "24시간",
+   "rules": [
+    "예시 규칙 1 — 진입 조건(거래량·추세)",
+    "예시 규칙 2 — 손절·익절 기준",
+    "예시 규칙 3 — 하루 거래 한도"
+   ],
+   "confirm_on": true,
+   "has_timer": false,
+   "service": "bithumb-ai-trader.service",
+   "timer": null,
+   "service_active": true,
+   "timer_enabled": null,
+   "enabled": true,
+   "state": "running",
+   "active_since": "Tue 2026-12-08 09:00:00 KST"
+  },
+  {
+   "id": "toss",
+   "name": "토스 매도·저점 반등 매수 봇",
+   "unit_label": "toss-trailing-bot.service",
+   "window": "24시간(정규장 주문)",
+   "rules": [
+    "예시 규칙 1 — 진입 조건(거래량·추세)",
+    "예시 규칙 2 — 손절·익절 기준",
+    "예시 규칙 3 — 하루 거래 한도"
+   ],
+   "confirm_on": true,
+   "has_timer": false,
+   "service": "toss-trailing-bot.service",
+   "timer": null,
+   "service_active": true,
+   "timer_enabled": null,
+   "enabled": true,
+   "state": "running",
+   "active_since": "Tue 2026-12-08 09:00:00 KST"
+  },
+  {
+   "id": "kids-watch",
+   "name": "자녀계좌 시세 감시",
+   "unit_label": "kids-watch.service",
+   "window": "24시간(알림 전용)",
+   "rules": [
+    "예시 규칙 1 — 진입 조건(거래량·추세)",
+    "예시 규칙 2 — 손절·익절 기준",
+    "예시 규칙 3 — 하루 거래 한도"
+   ],
+   "confirm_on": false,
+   "has_timer": false,
+   "service": "kids-watch.service",
+   "timer": null,
+   "service_active": false,
+   "timer_enabled": null,
+   "enabled": false,
+   "state": "stopped",
+   "active_since": null
+  },
+  {
+   "id": "kis-us",
+   "name": "한투 미국 스윙",
+   "unit_label": "kis-us-signal-trader.service",
+   "window": "미국 정규장 23:30~06:00 KST (서머타임 자동 22:30~05:00)",
+   "rules": [
+    "예시 규칙 1 — 진입 조건(거래량·추세)",
+    "예시 규칙 2 — 손절·익절 기준",
+    "예시 규칙 3 — 하루 거래 한도"
+   ],
+   "confirm_on": true,
+   "has_timer": true,
+   "service": "kis-us-signal-trader.service",
+   "timer": "kis-us-signal-trader.timer",
+   "service_active": false,
+   "timer_enabled": true,
+   "enabled": true,
+   "state": "scheduled",
+   "active_since": null
+  }
+ ]
+}
