@@ -132,38 +132,23 @@
   "006260.KS",
   "SAIL",
   "APP",
-  "OC"
+  "OC",
+  "ZM"
  ],
  "_auto": {
-  "updatedAt": "2026-12-09T06:58:38+09:00",
+  "updatedAt": "2026-12-09T07:27:50+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 119,
-  "addedCount": 3,
-  "removedCount": 1,
+  "kept": 122,
+  "addedCount": 1,
+  "removedCount": 0,
   "added": [
    {
-    "symbol": "SAIL",
-    "name": "SailPoint, Inc.",
-    "momentum20": 28.63
-   },
-   {
-    "symbol": "APP",
-    "name": "Applovin Corporation",
-    "momentum20": 5.7
-   },
-   {
-    "symbol": "OC",
-    "name": "Owens Corning Inc",
-    "momentum20": 3.31
+    "symbol": "ZM",
+    "name": "Zoom Communications, Inc.",
+    "momentum20": 4.35
    }
   ],
-  "removed": [
-   {
-    "symbol": "AVGO",
-    "name": "Broadcom Inc.",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 44.6 중립"
-   }
-  ],
+  "removed": [],
   "floorKept": [],
   "noData": 0
  }
