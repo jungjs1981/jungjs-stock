@@ -437,6 +437,8 @@
    ========================================================================== */
 @media (max-width: 720px) {
   .auto-summary h1 { font-size: 20px; }
+  /* 상단 페이지 이름도 본문과 같은 결로 */
+  .auto-app .brand-text strong { font-size: 16px; }
   .auto-summary .count { font-size: 13px; min-width: 22px; height: 22px; }
   .auto-summary .muted { font-size: 13px; line-height: 1.45; }
   .summary-right .ghost-btn,
