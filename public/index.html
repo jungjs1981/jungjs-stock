@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="preconnect" href="https://api.bithumb.com" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="assets/css/styles.css?v=20261208-2" />
+<link rel="stylesheet" href="assets/css/styles.css?v=20261209-1" />
 <script>
   // 첫 페인트 전에 테마를 정해 깜빡임을 막습니다.
   try {
@@ -102,6 +102,7 @@
             <button type="button" data-filter="kr" title="국내(코스피·코스닥)">국내<span class="n" id="cntKr">0</span></button>
             <button type="button" data-filter="us" title="미국(나스닥·뉴욕)">미국<span class="n" id="cntUs">0</span></button>
             <button type="button" data-filter="watch" title="내 관심종목">★ 관심<span class="n" id="cntWatch">0</span></button>
+            <button type="button" data-filter="hold" class="filter-hold" title="한투 국내·미국 자동매매가 지금 들고 있는 종목만 (구글 로그인 필요)">💼 보유<span class="n" id="cntHold" hidden></span></button>
             <button type="button" data-filter="buy" title="매수 우위 신호 종목만">매수 우위<span class="n" id="cntBuy">0</span></button>
             <button type="button" data-filter="swing" title="스윙으로 볼 만한 추천 종목만 (단기·중기)">🔥 스윙<span class="n" id="cntSwing">0</span></button>
           </div>
@@ -462,9 +463,11 @@
 <script src="assets/js/data.js?v=20261205-1"></script>
 <script src="assets/js/coins.js?v=20261129-1"></script>
 <script src="assets/js/charts.js?v=20261129-1"></script>
-<script src="assets/js/app.js?v=20261208-2"></script>
+<script src="assets/js/app.js?v=20261209-1"></script>
 <script src="assets/js/coinview.js?v=20261206-1"></script>
 <script src="assets/js/quantum.js?v=20261208-3"></script>
 <script src="assets/js/watchlist.js?v=20261208-1"></script>
+<!-- 한투 보유 종목(로그인한 브라우저만) — 모듈이라 기존 스크립트 로딩을 막지 않는다 -->
+<script type="module" src="assets/js/holdings.js?v=20261209-1"></script>
 </body>
 </html>

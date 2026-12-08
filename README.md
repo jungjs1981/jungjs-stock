@@ -390,6 +390,7 @@ python tests/ui_smoke_test.py      # 스크린샷: tests/screenshots/
 python tests/coin_smoke_test.py
 python tests/quantum_smoke_test.py # 스크린샷: screenshots/ (보고용)
 python tests/watchlist_smoke_test.py
+python tests/holdings_smoke_test.py # 한투 보유 최상단·배지·보유 필터 (서버 응답은 테스트 주입)
 ```
 
 PR을 올리면 GitHub Actions가 두 테스트를 자동으로 돌리려면 `tests/ui-test.workflow.yml`을
@@ -428,6 +429,19 @@ python3 tests/watchlist_smoke_test.py   # 관심종목 탭 화면 테스트 (스
   한 줄 추가하면 다음 갱신부터 탭에 카드가 하나 늘어납니다 (`holding: true/false`, `note: "정찰병 1주"`).
 - 카드 계산은 양자주 탭과 같은 함수(`quantum.compute_item`)를 써서 두 탭의 지지선 기준이 같고,
   스파크라인만 최근 6개월(약 126거래일)로 깁니다.
+
+### 9-3. 💼 한투 보유 종목 (메인 주식 탭 최상단·보유 필터)
+
+메인 `주식` 탭은 한투 스윙 봇 두 개가 지금 들고 있는 종목을 **항상 맨 위**에 `보유` 배지로 보여 주고,
+`💼 보유` 필터로 그것만 모아 볼 수 있습니다. 값은 봇 장부를 읽기만 하므로 주문과 무관합니다.
+
+- 서버: 오라클 `auto-control` 의 `GET /api/kis-holdings` (Firebase ID 토큰 + `jungjs1981@gmail.com` 검증).
+  `/opt/kis-signal-trader/state/book.json` · `/opt/kis-us-signal-trader/state/book.json` 의 `positions` 에서
+  심볼·종목명·수량·평단·현재가·수익률을 돌려줍니다(파일 경로는 `CONTROL_KIS_BOOK`·`CONTROL_KIS_US_BOOK`).
+- 화면: `assets/js/holdings.js` 가 `/auto` 와 같은 Firebase 세션을 이어 받아 60초마다 새로 읽고,
+  `app.js` 가 목록·필터·정렬에 연결합니다. 로그인하지 않았으면 아무 요청도 보내지 않고 기존 화면 그대로이며,
+  `💼 보유` 를 누르면 구글 로그인을 안내합니다. 보유 목록은 브라우저 저장소에 남기지 않습니다.
+- 테스트: `python3 tests/holdings_smoke_test.py` (서버 응답은 테스트 주입, 실제 계정·API는 쓰지 않음)
 
 ---
 

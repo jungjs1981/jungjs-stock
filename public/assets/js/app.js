@@ -3,7 +3,8 @@
    --------------------------------------------------------------------------
    주식 탭은 두 화면으로 나뉜다.
      ① 전체 목록(#stockListView) — index.json 의 모든 종목을 카드로 보여 준다.
-        필터(전체/국내/미국/★관심/매수 우위) · 정렬(신호점수순/등락률순/기본순)
+        필터(전체/국내/미국/★관심/💼보유/매수 우위/🔥스윙) · 정렬(신호점수순/등락률순/기본순)
+        한투 보유 종목(holdings.js)은 어떤 필터·정렬에서도 맨 위에 `보유` 배지로 온다.
      ② 종목 상세(#stockView)     — 카드를 누르면 #stock=SYMBOL 해시로 전환.
         브라우저 뒤로가기와 '← 전체 목록' 버튼이 모두 목록으로 돌아온다.
    코인(빗썸) 탭은 coinview.js 가 따로 조립하고 이 파일은 탭 전환만 담당한다.
@@ -16,7 +17,7 @@
   const CFG = global.APP_CONFIG || {};
   const BASE_TITLE = '주식·코인 분석 대시보드 · 국내·미국·빗썸';
 
-  const FILTERS = ['all', 'kr', 'us', 'watch', 'buy', 'swing'];
+  const FILTERS = ['all', 'kr', 'us', 'watch', 'hold', 'buy', 'swing'];
   const SORTS = ['signal', 'change', 'default'];
   const SIGNAL_LABELS = { buy: '매수 우위', neutral: '중립', sell: '매도 주의' };
   const SWING_BADGE = { short: '🔥 단기', mid: '📈 중기' };
@@ -110,6 +111,8 @@
     try {
       await Data.loadIndex();
     } catch (e) {}
+    // 한투 보유 종목 — 로그인한 브라우저에서만, 실패해도 화면은 그대로 동작한다
+    initHoldings();
     initWatchlist();
     renderList();
 
@@ -165,11 +168,100 @@
     }
   }
 
+  /* ───────────────────── 한투 보유 종목(💼) ─────────────────────
+     holdings.js 가 오라클 제어 API(/api/kis-holdings)에서 받아 온 목록을
+     목록·필터·정렬에 연결한다. 로그인하지 않았거나 불러오지 못하면
+     holdState.status 만 바뀌고 기존 화면은 그대로 동작한다. */
+  const holdState = { status: 'idle', items: [], map: {}, at: null, error: '' };
+
+  function initHoldings() {
+    const api = global.Holdings;
+    if (!api) {
+      holdState.status = 'disabled';
+      return;
+    }
+    // 상태는 onChange 로만 받는다 (init 반환값을 덮어쓰면 로그아웃 판정보다 늦게 도착할 수 있다)
+    api.init({ onChange: onHoldingsChange });
+  }
+
+  function onHoldingsChange(snap) {
+    if (!snap) return;
+    holdState.status = snap.status;
+    holdState.items = snap.items || [];
+    holdState.at = snap.at || null;
+    holdState.error = snap.error || '';
+    refreshHeldSymbols();
+    if (state.tab === 'stock' && state.view === 'list') renderList();
+    else updateListCounts();
+  }
+
+  /** 서버가 준 한투 보유 종목의 심볼(011200)을 사이트 심볼(011200.KS)로 맞춤다 */
+  function resolveHoldingSymbol(h) {
+    const raw = String((h && h.symbol) || '').toUpperCase();
+    if (!h || h.market !== 'KR') return raw;
+    const code = raw.replace(/[^0-9]/g, '').slice(0, 6);
+    if (!code) return raw;
+    const inIndex = Data.indexList.find((s) => s.split('.')[0] === code);
+    if (inIndex) return inIndex;
+    if (Data.has(code + '.KS')) return code + '.KS';
+    if (Data.has(code + '.KQ')) return code + '.KQ';
+    return code + (/KOSDAQ/i.test(String(h.exchange || '')) ? '.KQ' : '.KS');
+  }
+
+  function refreshHeldSymbols() {
+    const map = {};
+    holdState.items.forEach((h) => {
+      const sym = resolveHoldingSymbol(h);
+      if (sym) map[sym] = h;
+    });
+    holdState.map = map;
+  }
+
+  function heldSymbols() {
+    return Object.keys(holdState.map);
+  }
+
+  function holdOf(symbol) {
+    return holdState.map[String(symbol || '').toUpperCase()] || null;
+  }
+
+  /** 목록에 보여 줄 보유 종목 카드 — 사이트 목록에 없어도(예: WMB) 현재가와 함께 보여 준다 */
+  function heldStockNode(sym) {
+    const st = Data.get(sym);
+    if (st) return st;
+    const h = holdState.map[sym] || {};
+    return {
+      symbol: sym,
+      ticker: sym,
+      name: h.name || sym,
+      market: h.market || (U.isKR(sym) ? 'KR' : 'US'),
+      currency: h.currency || (U.isKR(sym) ? 'KRW' : 'USD'),
+      price: h.lastPrice == null ? null : h.lastPrice,
+      changePercent: null,
+      heldOnly: true,
+    };
+  }
+
+  function fmtHoldQty(qty) {
+    if (qty == null) return '—';
+    const n = Number(qty);
+    if (!isFinite(n)) return '—';
+    return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(4)));
+  }
+
+  /** 카드 아래 한 줄 — '보유 1주 · 평단 24,500원' */
+  function holdLineText(h) {
+    const bits = [];
+    if (h.qty != null) bits.push(`보유 ${fmtHoldQty(h.qty)}주`);
+    if (h.entryPrice != null) bits.push(`평단 ${U.fmtPrice(h.entryPrice, h.currency)}`);
+    return bits.join(' · ');
+  }
+
   function cacheEls() {
     [
       'searchInput', 'searchResults', 'searchWrap', 'dataChip', 'dataChipText', 'dataChipShort', 'dataDot', 'refreshBtn', 'themeBtn',
       'stockListView', 'stockGrid', 'listCount', 'listEmpty', 'listNote', 'filterSeg', 'sortSeg',
-      'cntAll', 'cntKr', 'cntUs', 'cntWatch', 'cntBuy', 'cntSwing', 'addBtn', 'exportBtn', 'importBtn', 'importFile',
+      'cntAll', 'cntKr', 'cntUs', 'cntWatch', 'cntHold', 'cntBuy', 'cntSwing', 'addBtn', 'exportBtn', 'importBtn', 'importFile',
       'detailWrap', 'backToListBtn', 'detailStarBtn', 'emptyState', 'stockView', 'mainPanel', 'stockLayout', 'coinLayout', 'quantumLayout', 'watchlistLayout', 'tabNav',
       'stockName', 'stockTicker', 'stockMarket', 'stockSwing', 'stockSource', 'stockPrice', 'stockChange', 'stockSub',
       'metrics', 'swingCard', 'rangeSeg', 'intervalSeg', 'maSeg', 'signalSeg', 'signalToggle', 'signalBadge',
@@ -247,6 +339,10 @@
     els.filterSeg.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-filter]');
       if (!b) return;
+      if (b.dataset.filter === 'hold' && holdState.status !== 'ready') {
+        onHoldFilterClick();
+        return;
+      }
       state.filter = b.dataset.filter;
       Store.setSetting('listFilter', state.filter);
       syncListToolbar();
@@ -385,6 +481,35 @@
     }
     // 숨겨졌던 차트 컨테이너의 크기가 바뀌므로 한 번 정렬한다
     setTimeout(() => { if (global.Charts) global.Charts.resize(); }, 80);
+  }
+
+  /** `💼 보유` — 아직 보유 목록이 없으면 로그인을 안내하고, 성공하면 보유만 모아 본다 */
+  function onHoldFilterClick() {
+    if (holdState.status === 'loading' || holdState.status === 'idle') {
+      toast('한투 보유 종목을 불러오는 중입니다. 잠시만 기다려 주세요.');
+      return;
+    }
+    const api = global.Holdings;
+    if (!api || !api.enabled()) {
+      toast('한투 보유 종목 연동이 설정되지 않았습니다.');
+      return;
+    }
+    toast('한투 보유 종목을 보려면 구글 로그인이 필요합니다. 로그인 창을 엽니다…');
+    api.signIn().then((res) => {
+      if (res && res.ok) {
+        state.filter = 'hold';
+        Store.setSetting('listFilter', state.filter);
+        syncListToolbar();
+        renderList();
+        toast('한투 보유 종목을 불러왔습니다.');
+        return;
+      }
+      toast((res && res.message) || '구글 로그인에 실패했습니다.', {
+        label: '자동매매',
+        onAction: () => { location.href = 'auto'; },
+        duration: 7000,
+      });
+    });
   }
 
   function syncToolbar() {
@@ -532,6 +657,7 @@
 
   /** 목록에 보여 줄 종목 배열 (필터 적용 전) */
   function sourceRows() {
+    if (state.filter === 'hold') return heldSymbols().map(heldStockNode);
     const out = [];
     if (state.filter === 'watch') {
       Store.watchlist.forEach(({ symbol }) => {
@@ -545,6 +671,13 @@
       const st = Data.get(sym);
       if (st) out.push(st);
     });
+    // 한투 보유 종목 중 사이트 목록(index.json)에 없는 종목도 함께 보여 준다
+    if (state.filter !== 'buy' && state.filter !== 'swing') {
+      heldSymbols().forEach((sym) => {
+        if (out.some((s) => s.symbol === sym)) return;
+        out.push(heldStockNode(sym));
+      });
+    }
     if (state.filter === 'kr') return out.filter((s) => s.market === 'KR');
     if (state.filter === 'us') return out.filter((s) => s.market === 'US');
     if (state.filter === 'buy') return out.filter((s) => { const g = signalOf(s); return g && g.level === 'buy'; });
@@ -552,6 +685,10 @@
     return out;
   }
 
+  /**
+   * 정렬 — 신호점수순·등락률순·기본순 모두에서 한투 보유 종목은 항상 맨 위에 온다.
+   * (보유끼리, 나머지끼리는 고른 정렬 순서를 그대로 지킨다)
+   */
   function sortRows(rows) {
     const list = rows.slice();
     if (state.sort === 'change') {
@@ -566,7 +703,11 @@
         return String(a.name).localeCompare(String(b.name), 'ko');
       });
     }
-    return list;
+    if (!heldSymbols().length) return list;
+    const held = list.filter((s) => !!holdOf(s.symbol));
+    if (!held.length) return list;
+    const rest = list.filter((s) => !holdOf(s.symbol));
+    return held.concat(rest);
   }
 
   /** 미국 종목의 긴 법인명을 카드에 맞게 줄인다 ('Apple Inc.' → 'Apple') */
@@ -616,12 +757,32 @@
         else if (sw.type === 'mid') swingMid++;
       }
     });
-    const total = Data.indexList.length;
+    // 사이트 목록에 없는 보유 종목(예: 한투 미국 스윙이 산 WMB)도 카드로 보이므로 개수에 넣는다
+    let extraKr = 0;
+    let extraUs = 0;
+    if (Data.indexReady) {
+      heldSymbols().forEach((sym) => {
+        if (Data.indexList.indexOf(sym) >= 0) return;
+        if ((holdState.map[sym] || {}).market === 'KR') extraKr++;
+        else extraUs++;
+      });
+    }
+    kr += extraKr;
+    us += extraUs;
+    const total = Data.indexList.length + extraKr + extraUs;
+    const heldN = heldSymbols().length;
     if (els.listCount) els.listCount.textContent = String(total);
     if (els.cntAll) els.cntAll.textContent = String(total);
     if (els.cntKr) els.cntKr.textContent = String(kr);
     if (els.cntUs) els.cntUs.textContent = String(us);
     if (els.cntWatch) els.cntWatch.textContent = String(Store.watchlist.length);
+    if (els.cntHold) {
+      const ready = holdState.status === 'ready';
+      els.cntHold.textContent = ready ? String(heldN) : '';
+      els.cntHold.hidden = !ready;
+      const btn = els.cntHold.closest('button');
+      if (btn) btn.classList.toggle('is-on-hold', ready && heldN > 0);
+    }
     if (els.cntBuy) els.cntBuy.textContent = String(buy);
     if (els.cntSwing) els.cntSwing.textContent = String(swing);
 
@@ -630,6 +791,7 @@
       const bits = [`국내 ${kr} · 미국 ${us}종목`];
       if (gen) bits.push(`데이터 ${U.fmtDateTime(gen)} (KST)`);
       if (swing) bits.push(`스윙 추천 🔥단기 ${swingShort} · 📈중기 ${swingMid}`);
+      if (holdState.status === 'ready' && heldN) bits.push(`한투 보유 ${heldN}종목은 맨 위 고정`);
       const cur = Data.curation;
       if (cur && cur.updatedAt) {
         bits.push(`자동 관리: 상승 추세 ${cur.addedCount || 0}종목 편입 · 하락 추세 ${cur.removedCount || 0}종목 제외`);
@@ -646,19 +808,28 @@
     const cls = U.dirClass(st.changePercent);
     const sig = signalOf(st);
     const watched = Store.has(sym);
-    const outside = st.outside || st.noData || (Data.indexReady && Data.inIndex(sym) === false);
+    const hold = holdOf(sym);
+    const outside = !hold && (st.outside || st.noData || (Data.indexReady && Data.inIndex(sym) === false));
     const name = displayName(st);
     const marketTag = st.market === 'KR' ? '국내' : '미국';
     const ticker = st.ticker || String(sym).split('.')[0];
 
     const node = document.createElement('article');
-    node.className = 'stock-card' + (state.selected === sym ? ' is-active' : '') + (outside ? ' is-outside' : '');
+    node.className = 'stock-card' + (state.selected === sym ? ' is-active' : '') + (outside ? ' is-outside' : '') +
+      (hold ? ' is-held' : '');
     node.dataset.symbol = sym;
+    if (hold) node.dataset.holding = 'true';
     node.tabIndex = 0;
     node.setAttribute('role', 'button');
     node.setAttribute('aria-label',
-      `${st.name} ${ticker} ${price} ${chg}${sig ? ', ' + sig.label : ''} — 상세 보기`);
+      `${st.name} ${ticker} ${price} ${chg}${hold ? ', 한투 보유 중 ' + holdLineText(hold) : ''}${sig ? ', ' + sig.label : ''} — 상세 보기`);
     if (outside) node.title = '상승 추세 자동 목록 밖 종목입니다. 직접 담아 둔 관심종목은 그대로 유지됩니다.';
+    if (hold) {
+      const bits = [holdLineText(hold)];
+      if (hold.returnPct != null) bits.push(`수익률 ${U.fmtPercent(hold.returnPct)}`);
+      if (hold.botLabel) bits.push(hold.botLabel);
+      node.title = '한투 자동매매 보유 종목 — ' + bits.join(' · ');
+    }
 
     const sigHtml = sig
       ? `<span class="sig-badge is-${sig.level}" title="${U.escapeHtml(sig.reason)} (참고용, 투자 권유 아님)"><i></i>${sig.label}</span>`
@@ -682,11 +853,13 @@
       `<div class="sc-meta">` +
         `<span class="tag ${st.market === 'KR' ? 'kr' : 'us'}">${marketTag}</span>` +
         `<span class="ticker">${U.escapeHtml(ticker)}</span>` +
+        (hold ? '<span class="qtag qtag-hold sc-hold-tag">보유</span>' : '') +
         swTag +
         (outside ? '<span class="outside-tag">목록 밖</span>' : '') +
       `</div>` +
       `<div class="sc-quote"><span class="sc-price">${U.escapeHtml(price)}</span>` +
         `<span class="sc-chg ${cls}">${U.escapeHtml(chg)}</span></div>` +
+      (hold ? `<div class="sc-hold" title="한투 자동매매가 들고 있는 수량과 평균 매수 단가">${U.escapeHtml(holdLineText(hold))}</div>` : '') +
       `<div class="sc-foot"><span class="sc-foot-left">${sigHtml}${btChip}</span><span class="sc-spark">${sparkSvg(st)}</span></div>`;
     return node;
   }
@@ -711,6 +884,15 @@
   }
 
   function emptyListMessage() {
+    if (state.filter === 'hold') {
+      if (holdState.status === 'ready') {
+        return '한투에 지금 들고 있는 종목이 없습니다.<br />봇이 사면 자동으로 맨 위에 <b>보유</b>로 올라옵니다.';
+      }
+      if (holdState.status === 'loading' || holdState.status === 'idle') return '한투 보유 종목을 불러오는 중입니다…';
+      if (holdState.status === 'disabled') return '한투 보유 종목 연동을 쓸 수 없습니다.<br /><code>config.js</code>의 <code>controlApiBase</code>를 확인해 주세요.';
+      return '한투 보유 종목을 보려면 구글 로그인이 필요합니다.<br />' +
+        '<a href="auto">자동매매 페이지</a>에서 <b>jungjs1981@gmail.com</b>으로 로그인하면 여기에 바로 나타납니다.';
+    }
     if (state.filter === 'watch') return '관심종목이 비어 있습니다.<br />카드의 <b>☆</b>를 누르거나 위 검색창에서 종목을 찾아 담아 보세요.';
     if (state.filter === 'buy') return '지금은 <b>매수 우위</b> 신호인 종목이 없습니다.<br />필터를 <b>전체</b>로 바꿔 확인해 보세요.';
     if (state.filter === 'swing') return '지금은 <b>스윙 추천</b> 조건을 넘는 종목이 없습니다.<br />필터를 <b>전체</b>로 바꿔 확인해 보세요.';
@@ -1358,6 +1540,7 @@
         await Data.loadIndex();
         updateChip();
         renderList();
+        if (global.Holdings) global.Holdings.refresh();
         if (!o.silent) toast('전체 종목 목록을 새로 읽었습니다.');
       } catch (e) {
         if (!o.silent) toast('목록을 새로 읽지 못했습니다. 잠시 후 다시 시도해 주세요.');
