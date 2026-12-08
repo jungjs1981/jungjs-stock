@@ -349,9 +349,36 @@ function stopPolling() {
 /* ── 화면 그리기 ─────────────────────────────────────────────── */
 const STATE_LABEL = { running: '실행 중', scheduled: '타이머 대기', stopped: '중지' };
 
+/* 봇 표시 순서 — 같은 증권사·계열끼리 나란히 오도록 서버 응답(bots.json) 순서와
+   무관하게 정렬한다. 한투(스캘핑 → 국내 스윙 → 미국 스윙) → 코인(빗썸·업비트) → 토스.
+   새 봇은 아래 목록에 넣으면 그 자리에, 없으면 계열 끝에 붙는다. */
+const BOT_ORDER = [
+  'kis-scalp', 'kis-swing', 'kis-us',
+  'bithumb-scalp', 'upbit-scalp', 'bithumb-ai',
+  'toss', 'kids-watch',
+];
+
+function botFamilyRank(id) {
+  const key = String(id || '');
+  if (key.startsWith('kis')) return 0;                          // 한투
+  if (key.startsWith('bithumb') || key.startsWith('upbit')) return 1;  // 코인
+  if (key.startsWith('toss') || key.startsWith('kids')) return 2;      // 토스
+  return 3;
+}
+
+function sortBots(list) {
+  return list
+    .map((bot, i) => {
+      const known = BOT_ORDER.indexOf(bot.id);
+      return { bot, i, rank: known >= 0 ? known : BOT_ORDER.length + botFamilyRank(bot.id) };
+    })
+    .sort((a, b) => (a.rank - b.rank) || (a.i - b.i))
+    .map((x) => x.bot);
+}
+
 function render(data) {
   lastData = data;
-  const list = data.bots || [];
+  const list = sortBots(data.bots || []);
   if (els.botCount) els.botCount.textContent = String(list.length);
   if (els.tabBotCount) els.tabBotCount.textContent = String(list.length);
   const running = list.filter((b) => b.state === 'running').length;

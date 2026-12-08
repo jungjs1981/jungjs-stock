@@ -132,6 +132,25 @@ STOPPED = [b for b in BOTS["bots"] if not b["enabled"]]
 TOSS_SYMBOLS = [p["name"] for p in TOSS["positions"]]
 
 
+def family_of(bot_id: str) -> int:
+    """표시 순서 계열 — 한투(0) → 코인(1) → 토스(2)."""
+    if bot_id.startswith("kis"):
+        return 0
+    if bot_id.startswith(("bithumb", "upbit")):
+        return 1
+    return 2
+
+
+def expected_order(bots) -> list[str]:
+    """서버 순서와 무관하게 계열별로 묶인 순서(같은 계열 안에서는 서버 순서 유지)."""
+    return [b["id"] for b in sorted(bots, key=lambda b: family_of(b["id"]))]
+
+
+def rendered_ids(page, grid: str) -> list[str]:
+    return page.evaluate(
+        "(sel) => Array.from(document.querySelectorAll(sel + ' .bot-card')).map((c) => c.dataset.id)", grid)
+
+
 def visible_in_first_screen(page, text: str) -> bool:
     """첫 화면(스크롤 없이) 안에 그 텍스트가 보이는지."""
     return page.evaluate("""(text) => {
@@ -184,6 +203,17 @@ def run(p, shots_only: bool) -> int:
         else:
             check("로그인 대역 → 대시보드 표시", page.locator("#board").is_visible())
             check("봇 카드 8개 렌더", len(names) == 8, json.dumps(names, ensure_ascii=False))
+            active_ids = rendered_ids(page, "#botGrid")
+            check("켜진 봇 순서: 한투(국내→미국) → 빗썸 AI → 토스",
+                  active_ids == expected_order(ACTIVE), json.dumps(active_ids))
+            kis_active = [i for i, b in enumerate(active_ids) if b.startswith("kis")]
+            check("켜진 한투 봇이 나란히",
+                  bool(kis_active) and kis_active == list(range(kis_active[0], kis_active[-1] + 1)),
+                  json.dumps(active_ids))
+            if "kis-swing" in active_ids and "kis-us" in active_ids:
+                check("한투 국내 스윙 → 한투 미국 스윙 순서",
+                      active_ids.index("kis-swing") + 1 == active_ids.index("kis-us"),
+                      json.dumps(active_ids))
             check("가로 스크롤 없음(390)", no_h_overflow(page))
             for bot in ACTIVE:
                 ok = visible_in_first_screen(page, bot["name"])
@@ -275,6 +305,9 @@ def run(p, shots_only: bool) -> int:
         if not shots_only:
             shown_stopped = page.locator("#stoppedGrid .bot-card:visible").count()
             check("펼치면 꺼진 봇 카드 4개", shown_stopped == len(STOPPED), str(shown_stopped))
+            stopped_ids = rendered_ids(page, "#stoppedGrid")
+            check("꺼진 봇 순서: 한투(스캘핑) → 빗썸·업비트 → 자녀계좌",
+                  stopped_ids == expected_order(STOPPED), json.dumps(stopped_ids))
             check("펼친 뒤 가로 스크롤 없음", no_h_overflow(page))
         page.locator("#stoppedWrap").scroll_into_view_if_needed()
         page.wait_for_timeout(200)
