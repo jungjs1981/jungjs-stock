@@ -263,6 +263,7 @@ def run(p, shots_only: bool) -> int:
         page.locator(".bot-more").first.click()
         page.wait_for_timeout(150)
 
+
         # ── 꺼진 봇 접힘/펼침 ────────────────────────────────────
         stopped = page.locator("#stoppedWrap")
         if not shots_only:
@@ -278,6 +279,21 @@ def run(p, shots_only: bool) -> int:
         page.locator("#stoppedWrap").scroll_into_view_if_needed()
         page.wait_for_timeout(200)
         shoot(page, "67-auto-mobile-390-stopped-open.png")
+
+        # ── 꺼진 봇 켜기: 확인 대화상자 → 취소하면 그대로 ──────────
+        stopped_card = page.locator("#stoppedGrid .bot-card").first
+        stopped_card.locator(".switch").click()
+        page.wait_for_timeout(400)
+        dialog_open = page.evaluate("document.getElementById('confirmDialog').open")
+        if not shots_only:
+            check("꺼진 봇 스위치 → 켜기 확인 대화상자", dialog_open)
+            check("스위치 클릭이 규칙 펼침을 건드리지 않음", page.evaluate(
+                "!document.querySelector('#stoppedGrid .bot-card').classList.contains('is-open')"))
+        page.locator("#confirmDialog button[value=cancel]").click()
+        page.wait_for_timeout(300)
+        if not shots_only:
+            check("취소하면 꺼진 봇 그대로",
+                  page.locator("#stoppedGrid .bot-card").count() == len(STOPPED))
         ctx.close()
 
         # ── 데스크톱 회귀 ───────────────────────────────────────
