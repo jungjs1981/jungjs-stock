@@ -747,7 +747,8 @@ async function applyToggle(id, enabled, name) {
 
 async function onStopAll() {
   if (busy) return;
-  const ok = await askConfirm('전체 일괄 중지', '봇 7개를 모두 정지합니다. 진행할까요?', '전체 중지');
+  const n = (lastData && lastData.bots ? lastData.bots.length : bots.length) || 0;
+  const ok = await askConfirm('전체 일괄 중지', `봇 ${n}개를 모두 정지합니까? 진행할까요?`, '전체 중지');
   if (!ok) return;
   busy = true;
   document.querySelectorAll('.switch').forEach((s) => { s.disabled = true; });
