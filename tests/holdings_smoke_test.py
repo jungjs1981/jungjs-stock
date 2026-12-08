@@ -199,7 +199,24 @@ def main() -> int:
         check("로그아웃 + 보유 필터에서 필터가 바뀌지 않음",
               "active" in (page.get_attribute('#filterSeg button[data-filter="all"]', "class") or ""))
 
+        # ── 5-1) 불러오기 실패(error) 상태 안내 ────────────────
+        page.evaluate("(items) => window.Holdings.__test.injectForTest(items)", HOLDINGS)
+        page.wait_for_timeout(300)
+        page.click('#filterSeg button[data-filter="hold"]')
+        page.wait_for_timeout(400)
+        page.evaluate("window.Holdings.__test.setStatusForTest('error', '서버 응답이 늦습니다.')")
+        page.wait_for_timeout(400)
+        empty = page.locator("#listEmpty").inner_text()
+        check("실패 상태에서는 원인과 재시도 안내", "불러오지 못했습니다" in empty and "서버 응답이 늦습니다" in empty, empty)
+        page.click('#filterSeg button[data-filter="hold"]')
+        page.wait_for_timeout(400)
+        check("실패 상태에서는 로그인 팝업 대신 재시도",
+              page.locator("#toast").inner_text().startswith("한투 보유 종목을 다시"),
+              page.locator("#toast").inner_text())
+
         # ── 6) 로그인 실패 토스트 경로 ────────────────────────────
+        page.evaluate("window.Holdings.__test.setStatusForTest('signed_out')")
+        page.wait_for_timeout(300)
         page.evaluate("""() => { window.Holdings.signIn = async () => ({ ok: false, message: '테스트 로그인 실패' }); }""")
         page.click('#filterSeg button[data-filter="hold"]')
         page.wait_for_timeout(500)

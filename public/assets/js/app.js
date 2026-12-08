@@ -494,6 +494,11 @@
       toast('한투 보유 종목 연동이 설정되지 않았습니다.');
       return;
     }
+    if (holdState.status === 'error') {
+      toast('한투 보유 종목을 다시 불러옵니다…');
+      api.refresh();
+      return;
+    }
     toast('한투 보유 종목을 보려면 구글 로그인이 필요합니다. 로그인 창을 엽니다…');
     api.signIn().then((res) => {
       if (res && res.ok) {
@@ -890,6 +895,11 @@
       }
       if (holdState.status === 'loading' || holdState.status === 'idle') return '한투 보유 종목을 불러오는 중입니다…';
       if (holdState.status === 'disabled') return '한투 보유 종목 연동을 쓸 수 없습니다.<br /><code>config.js</code>의 <code>controlApiBase</code>를 확인해 주세요.';
+      if (holdState.status === 'error') {
+        return '한투 보유 종목을 불러오지 못했습니다.<br />' +
+          (holdState.error ? `<span class="muted">${U.escapeHtml(holdState.error)}</span><br />` : '') +
+          '잠시 후 <b>↻</b> 새로고침을 누르거나 <b>💼 보유</b>를 다시 눌러 주세요.';
+      }
       return '한투 보유 종목을 보려면 구글 로그인이 필요합니다.<br />' +
         '<a href="auto">자동매매 페이지</a>에서 <b>jungjs1981@gmail.com</b>으로 로그인하면 여기에 바로 나타납니다.';
     }
