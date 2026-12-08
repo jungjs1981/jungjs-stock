@@ -34,8 +34,7 @@ except ImportError:  # pragma: no cover
 
 # 샌드박스에서 chromium 이 요구하는 라이브러리(libnspr4 등)를 작업폴더에서 찾도록 한다.
 for _libdir in ("../../.libs/usr/lib/x86_64-linux-gnu",
-                "../../.local/browser-libs/root/usr/lib/x86_64-linux-gnu",
-                "../../.browser-libs/root/usr/lib/x86_64-linux-gnu"):
+                "../../.local/browser-libs/root/usr/lib/x86_64-linux-gnu"):
     _p = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), _libdir))
     if os.path.exists(os.path.join(_p, "libnspr4.so")):
         os.environ["LD_LIBRARY_PATH"] = _p + ":" + os.environ.get("LD_LIBRARY_PATH", "")
