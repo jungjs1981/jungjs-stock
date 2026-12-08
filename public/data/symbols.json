@@ -73,7 +73,6 @@
   "RKT",
   "GTLB",
   "108490.KQ",
-  "003230.KS",
   "010170.KQ",
   "BOX",
   "PCG",
@@ -122,16 +121,65 @@
   "010130.KS",
   "CHTR",
   "PFE",
-  "VZ"
+  "VZ",
+  "090710.KQ",
+  "457190.KS",
+  "078930.KS",
+  "004020.KS",
+  "086790.KS",
+  "316140.KS",
+  "005490.KS"
  ],
  "_auto": {
-  "updatedAt": "2026-12-08T08:24:56+09:00",
+  "updatedAt": "2026-12-08T13:27:52+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 112,
-  "addedCount": 0,
-  "removedCount": 0,
-  "added": [],
-  "removed": [],
+  "kept": 111,
+  "addedCount": 7,
+  "removedCount": 1,
+  "added": [
+   {
+    "symbol": "090710.KQ",
+    "name": "휴림로봇",
+    "momentum20": 66.92
+   },
+   {
+    "symbol": "457190.KS",
+    "name": "이수스페셜티케미컬",
+    "momentum20": 27.2
+   },
+   {
+    "symbol": "078930.KS",
+    "name": "GS",
+    "momentum20": 11.45
+   },
+   {
+    "symbol": "004020.KS",
+    "name": "현대제철",
+    "momentum20": 9.41
+   },
+   {
+    "symbol": "086790.KS",
+    "name": "하나금융지주",
+    "momentum20": 7.18
+   },
+   {
+    "symbol": "316140.KS",
+    "name": "우리금융지주",
+    "momentum20": 6.92
+   },
+   {
+    "symbol": "005490.KS",
+    "name": "POSCO홀딩스",
+    "momentum20": 6.46
+   }
+  ],
+  "removed": [
+   {
+    "symbol": "003230.KS",
+    "name": "삼양식품",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 43.3 중립"
+   }
+  ],
   "floorKept": [],
   "noData": 0
  }
