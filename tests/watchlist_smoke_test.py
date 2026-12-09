@@ -5,6 +5,9 @@ public/ 을 로컬로 띄워 Playwright(Chromium)로 종수 관심종목 탭을 
 
   · 탭 바에 '⭐ 종수 관심종목'이 있고, 누르면 watchlist.json 으로 현황판이 그려지는지
   · 카드가 '매수 타이밍 좋은 순'(상태 buy→watch→wait→hot→avoid, 같으면 1차 예상 저점 가까운 순)으로 놓이는지
+  · 상단 시장 필터(전체 / 🇰🇷 국내 / 🇺🇸 미국)가 보유·지켜보는 섹션과 요약 칩을 함께 거르는지
+    — 기본 '전체 12', '국내 2'(두산에너빌리티·펩트론), '미국 10', 각 시장 안에서도 매수 타이밍 순인지
+    — group 없는 종목(005930.KS·AAPL·currency KRW)도 심볼·통화로 국내/미국이 갈리는지
   · 보유 1종목(두산에너빌리티 — 보유 배지·강조) / 지켜보는 11종목(펩트론 + 미국 바이오 4 + 미국 3테마 6)이 섞이지 않고 나뉘는지
   · 미국 바이오 4종목(VRTX·GILD·LLY·CORT)과 미국 3테마 6종목 카드에 추천 사유 한 줄·테마 배지가 보이는지
   · 카드마다 현재가·등락률·상태 배지·1차 예상 저점/2차 바닥·MA5/MA20/RSI14·
@@ -93,6 +96,18 @@ def bucket_of(near: float) -> float:
     return float("inf") if near == float("inf") else near / DIST_BUCKET
 
 
+def market_of(item: dict | None) -> str:
+    """watchlist.js 의 marketOf 와 같은 규칙 — group → 심볼(.KS/.KQ) → currency(KRW)"""
+    g = str((item or {}).get("group") or "").lower()
+    if g in ("kr", "us"):
+        return g
+    if str((item or {}).get("symbol") or "").upper().endswith((".KS", ".KQ")):
+        return "kr"
+    if str((item or {}).get("currency") or "").upper() == "KRW":
+        return "kr"
+    return "us"
+
+
 def timing_order(rows: list[tuple[int, dict]]) -> list[str]:
     """(원래 인덱스, 종목) 목록을 매수 타이밍 순으로 — JS 와 같은 키"""
     def key(r):
@@ -179,6 +194,19 @@ def main() -> int:
 
     exp_hold = timing_order([(n, i) for n, i in enumerate(items) if i.get("holding")])
     exp_watch = timing_order([(n, i) for n, i in enumerate(items) if not i.get("holding")])
+
+    def market_order(market: str, holding: bool) -> list[str]:
+        return timing_order([(n, i) for n, i in enumerate(items)
+                             if bool(i.get("holding")) is holding and market_of(i) == market])
+
+    kr_syms = [i["symbol"] for i in items if market_of(i) == "kr"]
+    us_syms = [i["symbol"] for i in items if market_of(i) == "us"]
+    exp_hold_kr = market_order("kr", True)
+    exp_watch_kr = market_order("kr", False)
+    exp_hold_us = market_order("us", True)
+    exp_watch_us = market_order("us", False)
+    check("시장 구분 — 국내 2종목(.KS·.KQ) · 미국 10종목", len(kr_syms) == 2 and len(us_syms) == 10,
+          json.dumps({"kr": kr_syms, "us": us_syms}, ensure_ascii=False))
     check("정렬 기대값 — 지켜보는 종목 상태 순위 오름차순",
           [tone_rank(by_sym[s]) for s in exp_watch] == sorted(tone_rank(by_sym[s]) for s in exp_watch),
           json.dumps([(s, tone_rank(by_sym[s])) for s in exp_watch]))
@@ -326,6 +354,104 @@ def main() -> int:
         check("섹션 제목 2개(보유·지켜보는)", page.locator("#wHoldTitle").count() == 1 and page.locator("#wWatchTitle").count() == 1)
         page.screenshot(path=os.path.join(SHOTS, "50-watchlist-desktop.png"), full_page=True)
 
+        # ── 2a) 🇰🇷 / 🇺🇸 시장 필터 ──────────────────────────────
+        seg = page.evaluate("""() => Array.from(document.querySelectorAll('#wMarketSeg button')).map((b) => ({
+          k: b.dataset.market, on: b.classList.contains('active'), pressed: b.getAttribute('aria-pressed'),
+          txt: b.textContent.replace(/\\s+/g, ' ').trim(), n: b.querySelector('.n') ? b.querySelector('.n').textContent : null }))""")
+        check("시장 필터 버튼 3개(전체·🇰🇷 국내·🇺🇸 미국)",
+              [b["k"] for b in seg] == ["all", "kr", "us"], json.dumps(seg, ensure_ascii=False))
+        check("시장 필터 기본값 = 전체", seg[0]["on"] and seg[0]["pressed"] == "true"
+              and [b["on"] for b in seg].count(True) == 1, json.dumps(seg, ensure_ascii=False))
+        check("필터 버튼에 시장별 개수(전체 12 · 국내 2 · 미국 10)",
+              [b["n"] for b in seg] == ["12", "2", "10"], json.dumps(seg, ensure_ascii=False))
+        check("필터 레이블에 🇰🇷·🇺🇸와 국내·미국",
+              "🇰🇷" in seg[1]["txt"] and "국내" in seg[1]["txt"]
+              and "🇺🇸" in seg[2]["txt"] and "미국" in seg[2]["txt"], json.dumps(seg, ensure_ascii=False))
+
+        def visible_cards() -> tuple[list[str], list[str]]:
+            return (page.evaluate("Array.from(document.querySelectorAll('#wHoldGrid .qcard')).map(c=>c.dataset.symbol)"),
+                    page.evaluate("Array.from(document.querySelectorAll('#wWatchGrid .qcard')).map(c=>c.dataset.symbol)"))
+
+        def summary_text() -> str:
+            return " ".join(page.locator("#wSummary").inner_text().split())
+
+        # 국내
+        page.click('#wMarketSeg button[data-market="kr"]')
+        page.wait_for_timeout(400)
+        h_kr, w_kr = visible_cards()
+        check("국내 필터 — 선택 표시·aria-pressed", page.evaluate(
+            "document.querySelector('#wMarketSeg button[data-market=\\\"kr\\\"]').classList.contains('active')")
+            and page.get_attribute('#wMarketSeg button[data-market="kr"]', 'aria-pressed') == "true")
+        check("국내 필터 — 보유 두산에너빌리티 · 지켜보는 펩트론만",
+              h_kr == exp_hold_kr and w_kr == exp_watch_kr,
+              json.dumps({"hold": h_kr, "watch": w_kr}, ensure_ascii=False))
+        check("국내 필터 — 섹션 개수 1·1", page.locator("#wHoldCount").inner_text() == "1"
+              and page.locator("#wWatchCount").inner_text() == "1",
+              f"{page.locator('#wHoldCount').inner_text()}·{page.locator('#wWatchCount').inner_text()}")
+        check("국내 필터 — 요약 칩 총 2종목", "총 2 종목" in summary_text() or "총 2종목" in summary_text(), summary_text())
+        kr_prices = page.evaluate("Array.from(document.querySelectorAll('#watchlistLayout .qprice')).map(e=>e.textContent.trim())")
+        check("국내 필터 — 카드 2장 모두 원화", len(kr_prices) == 2 and all(t.endswith("원") for t in kr_prices),
+              json.dumps(kr_prices, ensure_ascii=False))
+        check("국내 필터 — 2년 저점 승률 줄·빼기(×) 그대로",
+              page.locator("#watchlistLayout .bt-line").count() == 2
+              and page.locator("#watchlistLayout .w-del").count() == 2,
+              f"bt={page.locator('#watchlistLayout .bt-line').count()} del={page.locator('#watchlistLayout .w-del').count()}")
+        check("국내 필터 — 검색창 그대로 보임", page.locator("#wSearchInput").is_visible()
+              and "삼성전자" in (page.get_attribute("#wSearchInput", "placeholder") or ""))
+        page.screenshot(path=os.path.join(SHOTS, "53-watchlist-market-kr.png"), full_page=True)
+
+        # 미국
+        page.click('#wMarketSeg button[data-market="us"]')
+        page.wait_for_timeout(400)
+        h_us, w_us = visible_cards()
+        check("미국 필터 — 보유 섹션 숨김(미국 보유 없음)", page.locator("#wHoldSection").is_hidden()
+              and not h_us, json.dumps(h_us))
+        check("미국 필터 — 지켜보는 미국 10종목 매수 타이밍 순", w_us == exp_watch_us,
+              json.dumps({"got": w_us, "exp": exp_watch_us}, ensure_ascii=False))
+        us_ranks = [tone_rank(by_sym.get(s)) for s in w_us]
+        check("미국 필터 — 상태 순서 buy → watch → wait → hot → avoid", us_ranks == sorted(us_ranks),
+              json.dumps(list(zip(w_us, us_ranks))))
+        check("미국 필터 — 요약 칩 총 10종목", "총 10 종목" in summary_text() or "총 10종목" in summary_text(), summary_text())
+        us_prices = page.evaluate("Array.from(document.querySelectorAll('#watchlistLayout .qprice')).map(e=>e.textContent.trim())")
+        check("미국 필터 — 카드 10장 모두 달러", len(us_prices) == len(exp_watch_us)
+              and all(t.startswith("$") for t in us_prices), json.dumps(us_prices, ensure_ascii=False))
+        check("미국 필터 — 2년 저점 승률 줄·빼기(×) 10개",
+              page.locator("#watchlistLayout .bt-line").count() == len(exp_watch_us)
+              and page.locator("#watchlistLayout .w-del").count() == len(exp_watch_us))
+        page.screenshot(path=os.path.join(SHOTS, "54-watchlist-market-us.png"), full_page=True)
+
+        # 다른 탭에 다녀와도 고른 시장 유지
+        page.click("#tabQuantum")
+        page.wait_for_timeout(500)
+        page.click("#tabWatchlist")
+        page.wait_for_timeout(600)
+        h_again, _ = visible_cards()
+        check("탭을 오가도 미국 필터 유지", page.evaluate(
+            "document.querySelector('#wMarketSeg button[data-market=\\\"us\\\"]').classList.contains('active')")
+            and not h_again and len(visible_cards()[1]) == len(exp_watch_us), json.dumps(h_again))
+
+        # 전체로 되돌리기
+        page.click('#wMarketSeg button[data-market="all"]')
+        page.wait_for_timeout(400)
+        h_all, w_all = visible_cards()
+        check("전체 필터 — 보유 1 + 지켜보는 11 복귀", h_all == exp_hold and w_all == exp_watch,
+              json.dumps({"hold": h_all, "watch": w_all}, ensure_ascii=False))
+        check("전체 필터 — 두 섹션 다시 보이고 요약 총 12종목",
+              page.locator("#wHoldSection").is_visible() and page.locator("#wWatchSection").is_visible()
+              and ("총 12 종목" in summary_text() or "총 12종목" in summary_text()), summary_text())
+
+        # group 없는 종목도 심볼·통화로 국내/미국이 갈린다 (서버에서 직접 검색해 넣은 삼성전자 등)
+        classes = page.evaluate("""() => ({
+          samsung: Watchlist.marketOf({symbol: '005930.KS', nameKo: '삼성전자'}),
+          apple: Watchlist.marketOf({symbol: 'AAPL', currency: 'USD'}),
+          kosdaq: Watchlist.marketOf({symbol: '087010.KQ'}),
+          won: Watchlist.marketOf({symbol: 'X0001', currency: 'KRW'}),
+          grouped: Watchlist.marketOf({symbol: 'NVDA', group: 'us'}),
+        })""")
+        check("group 없는 종목 분류 — 005930.KS=kr · AAPL=us · 087010.KQ=kr · 통화 KRW=kr",
+              classes == {"samsung": "kr", "apple": "us", "kosdaq": "kr", "won": "kr", "grouped": "us"},
+              json.dumps(classes, ensure_ascii=False))
+
         # ── 2b) 새로고침해도 관심종목 탭 유지 ────────────────────────
         page.reload(wait_until="networkidle")
         page.wait_for_timeout(1500)
@@ -387,6 +513,25 @@ def main() -> int:
                   json.dumps(tabbar["btns"], ensure_ascii=False))
             check(f"모바일 {w}px 보유·지켜보는 카드", mp.locator("#wHoldGrid .qcard").count() == len(exp_hold)
                   and mp.locator("#wWatchGrid .qcard").count() == len(exp_watch))
+            seg_row = mp.evaluate("""() => {
+              const btns = Array.from(document.querySelectorAll('#wMarketSeg button'));
+              return { n: btns.length, oneRow: new Set(btns.map((b) => Math.round(b.getBoundingClientRect().top))).size === 1,
+                inside: btns.every((b) => b.getBoundingClientRect().right <= window.innerWidth + 1) };
+            }""")
+            check(f"모바일 {w}px 시장 필터 3개가 한 줄·화면 안",
+                  seg_row["n"] == 3 and seg_row["oneRow"] and seg_row["inside"], json.dumps(seg_row, ensure_ascii=False))
+            mp.click('#wMarketSeg button[data-market="kr"]')
+            mp.wait_for_timeout(400)
+            overflow_kr = mp.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            check(f"모바일 {w}px 국내 필터 — 가로 오버플로 없음·카드 2장",
+                  overflow_kr <= 1 and mp.locator("#watchlistLayout .qcard").count() == 2,
+                  f"overflow={overflow_kr} cards={mp.locator('#watchlistLayout .qcard').count()}")
+            mp.screenshot(path=os.path.join(SHOTS, f"55-watchlist-mobile-{tag}-market-kr.png"), full_page=True)
+            mp.click('#wMarketSeg button[data-market="us"]')
+            mp.wait_for_timeout(400)
+            mp.screenshot(path=os.path.join(SHOTS, f"56-watchlist-mobile-{tag}-market-us.png"), full_page=True)
+            mp.click('#wMarketSeg button[data-market="all"]')
+            mp.wait_for_timeout(300)
             mp.screenshot(path=os.path.join(SHOTS, f"51-watchlist-mobile-{tag}.png"), full_page=True)
             mob.close()
 

@@ -1248,6 +1248,10 @@ body[data-tab="watchlist"] .topbar-main .topbar-right { margin-left: 0; }
    · 카드의 × (w-del) 는 두 번 눌러 확인 — 360px 폰에서도 숫자·배지를 가리지 않는다
    ========================================================================== */
 .w-tools { display: flex; flex-direction: column; gap: 8px; margin: 0 2px 14px; }
+/* 🇰🇷 / 🇺🇸 시장 필터 — 주식 탭 필터와 같은 seg, 요약 칩 바로 위 한 줄 */
+.w-market { display: flex; flex-wrap: wrap; margin: 0 2px 12px; }
+.w-market .seg { padding: 3px; border-radius: 11px; }
+.w-market .seg button { display: inline-flex; align-items: center; gap: 5px; height: 28px; }
 .w-search { display: flex; gap: 8px; align-items: stretch; }
 .w-search-input {
   flex: 1 1 auto; min-width: 0; height: 42px; padding: 0 13px;
@@ -1329,6 +1333,14 @@ body[data-tab="watchlist"] .topbar-main .topbar-right { margin-left: 0; }
   .w-result-add { font-size: 13.5px; padding: 7px 12px; }
   .w-del { width: 36px; height: 36px; font-size: 19px; }
   .w-toast { font-size: 14.5px; }
+  .w-market .seg button { height: 32px; }
+}
+
+@media (max-width: 560px) {
+  /* 폰에서는 세 버튼이 한 줄을 꽉 채운다 — 전체 12 / 🇰🇷 국내 2 / 🇺🇸 미국 10 */
+  .w-market .seg { display: flex; width: 100%; }
+  .w-market .seg button { flex: 1 1 0; justify-content: center; min-width: 0; padding: 0 6px; gap: 4px; }
+  .w-market .seg button .n { font-size: 12.5px; min-width: 17px; padding: 0 5px; }
 }
 
 /* ==========================================================================

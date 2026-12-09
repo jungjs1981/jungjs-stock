@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="preconnect" href="https://api.bithumb.com" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="assets/css/styles.css?v=20261210-5" />
+<link rel="stylesheet" href="assets/css/styles.css?v=20261210-6" />
 <script>
   // 첫 페인트 전에 테마를 정해 깜빡임을 막습니다.
   try {
@@ -476,6 +476,15 @@
         <div class="w-results" id="wResults" role="listbox" aria-label="검색 결과" hidden></div>
       </div>
 
+      <!-- 🇰🇷 / 🇺🇸 시장 필터 — 주식 탭의 시장 필터 칩과 같은 모양. 보유·지켜보는 섹션과 요약 칩이 함께 따라간다 -->
+      <div class="w-market">
+        <div class="seg filter-seg" id="wMarketSeg" role="group" aria-label="관심종목 시장 필터">
+          <button type="button" data-market="all" class="active" aria-pressed="true" title="국내·미국 전체">전체<span class="n" id="wCntAll">0</span></button>
+          <button type="button" data-market="kr" aria-pressed="false" title="국내(코스피·코스닥)">🇰🇷 국내<span class="n" id="wCntKr">0</span></button>
+          <button type="button" data-market="us" aria-pressed="false" title="미국(나스닥·뉴욕)">🇺🇸 미국<span class="n" id="wCntUs">0</span></button>
+        </div>
+      </div>
+
       <div id="wSummary" class="q-summary" aria-label="관심종목 요약"></div>
 
       <section class="q-section" id="wHoldSection" aria-labelledby="wHoldTitle">
@@ -525,10 +534,10 @@
 <script src="assets/js/app.js?v=20261210-4"></script>
 <script src="assets/js/coinview.js?v=20261210-4"></script>
 <script src="assets/js/quantum.js?v=20261210-4"></script>
-<script src="assets/js/watchlist.js?v=20261210-4"></script>
+<script src="assets/js/watchlist.js?v=20261210-5"></script>
 <!-- 한투 보유 종목(로그인한 브라우저만) — 모듈이라 기존 스크립트 로딩을 막지 않는다 -->
 <script type="module" src="assets/js/holdings.js?v=20261209-3"></script>
 <!-- ⭐ 관심종목 직접 검색·추가·빼기 (구글 로그인 → 오라클 서버 저장) -->
-<script type="module" src="assets/js/watchlist-admin.js?v=20261210-1"></script>
+<script type="module" src="assets/js/watchlist-admin.js?v=20261210-2"></script>
 </body>
 </html>

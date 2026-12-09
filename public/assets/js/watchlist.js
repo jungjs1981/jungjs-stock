@@ -6,7 +6,10 @@
    카드 모양·계산 기준은 ⚛️ 양자주 탭(quantum.js / quantum.py)과 같고,
    스파크라인만 최근 6개월(약 126거래일) 종가로 그린다.
 
-   · 상단: 진입 가이드 한 줄 + 갱신 시각 + 요약 칩
+   · 상단: 진입 가이드 한 줄 + 갱신 시각 + 시장 필터(전체 / 🇰🇷 국내 / 🇺🇸 미국) + 요약 칩
+     — 필터는 주식 탭의 시장 필터 칩과 같은 모양(seg)이고, 보유·지켜보는 섹션과
+       요약 칩 숫자가 모두 지금 고른 시장 기준으로 다시 계산된다.
+       국내/미국 구분은 group("kr"·"us") → 심볼(.KS·.KQ) → currency(KRW) 순으로 본다.
    · 💼 보유 종목 / 👀 지켜보는 종목 두 섹션 (해당 종목이 없으면 섹션을 숨긴다)
    · 두 섹션 모두 '매수 타이밍 좋은 순'으로 정렬한다 (U.sortByTiming)
      — 상태 buy → watch → wait → hot → avoid, 같으면 1차 예상 저점(MA20)에 가까운 순,
@@ -25,6 +28,10 @@
   const CFG = global.APP_CONFIG || {};
   const DATA_URL = CFG.watchlistDataUrl || 'data/watchlist.json';
 
+  /** 시장 필터 — 주식 탭의 전체·국내·미국과 같은 세 가지 */
+  const MARKETS = ['all', 'kr', 'us'];
+  const MARKET_NAME = { all: '전체', kr: '국내', us: '미국' };
+
   const state = {
     items: [],
     meta: null,
@@ -32,6 +39,7 @@
     loading: false,
     error: null,
     remote: false,        // 로그인해 서버 목록(기본 − 뺀 것 + 넣은 것)을 쓰는 중인지
+    market: 'all',        // 전체 / kr / us — 지난번에 고른 값은 Store 설정에 남긴다
   };
 
   /** 로그인 상태에서 서버 관심종목을 받아 오는 함수 (watchlist-admin.js 가 꽂는다) */
@@ -42,8 +50,17 @@
   /* ─────────────────────────── 초기화 ─────────────────────────── */
   function init() {
     ['wHoldGrid', 'wWatchGrid', 'wSummary', 'wUpdated', 'wGuide', 'wHoldCount', 'wWatchCount',
-      'wHoldSection', 'wWatchSection', 'wLoading', 'wEmpty', 'watchlistLayout'].forEach((id) => { els[id] = $(id); });
+      'wHoldSection', 'wWatchSection', 'wLoading', 'wEmpty', 'watchlistLayout', 'wMarketSeg'].forEach((id) => { els[id] = $(id); });
     if (!els.wHoldGrid) return;
+
+    state.market = savedMarket();
+    if (els.wMarketSeg) {
+      els.wMarketSeg.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-market]');
+        if (b) setMarket(b.dataset.market);
+      });
+      paintMarket(state.items);        // 데이터가 오기 전에도 전체/국내/미국 버튼 모양은 맞춰 둔다
+    }
 
     [els.wHoldGrid, els.wWatchGrid].forEach((grid) => {
       if (!grid) return;
@@ -61,6 +78,77 @@
         openDetail(card.dataset.symbol);
       });
     });
+  }
+
+  /* ─────────────────────── 시장 구분·필터 ─────────────────────── */
+
+  /** 종목이 국내(kr)인지 미국(us)인지 — group → 심볼(.KS/.KQ) → currency 순으로 본다 */
+  function marketOf(item) {
+    if (!item) return 'us';
+    const g = String(item.group || '').toLowerCase();
+    if (g === 'kr' || g === 'us') return g;
+    if (U.isKR(item.symbol)) return 'kr';
+    const cur = String(item.currency || '').toUpperCase();
+    if (cur === 'KRW') return 'kr';
+    if (cur === 'USD') return 'us';
+    return String(item.market || '').toUpperCase() === 'KR' ? 'kr' : 'us';
+  }
+
+  /** 지금 고른 시장에 맞는 종목만 */
+  function visibleItems(list) {
+    const all = list || state.items;
+    if (state.market === 'all') return all;
+    return all.filter((i) => marketOf(i) === state.market);
+  }
+
+  function savedMarket() {
+    let v = 'all';
+    try {
+      const st = global.Store;
+      v = st && st.setting ? st.setting('watchMarket', 'all') : localStorage.getItem('sajong.watchMarket');
+    } catch (e) { v = 'all'; }
+    return MARKETS.indexOf(v) >= 0 ? v : 'all';
+  }
+
+  /** 필터 버튼 — 선택 표시와 시장별 개수(전체 12 · 국내 2 · 미국 10) */
+  function paintMarket(list) {
+    const seg = els.wMarketSeg;
+    if (!seg) return;
+    const items = list || [];
+    const counts = { all: items.length, kr: 0, us: 0 };
+    items.forEach((i) => { counts[marketOf(i)] += 1; });
+    seg.querySelectorAll('button[data-market]').forEach((b) => {
+      const key = MARKETS.indexOf(b.dataset.market) >= 0 ? b.dataset.market : 'all';
+      const on = key === state.market;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const n = b.querySelector('.n');
+      if (n) n.textContent = String(counts[key]);
+    });
+  }
+
+  /** 필터 바꾸기 — 기억해 두고(폰·PC 각자) 화면을 다시 그린다 */
+  function setMarket(market) {
+    const next = MARKETS.indexOf(market) >= 0 ? market : 'all';
+    state.market = next;
+    try {
+      if (global.Store && global.Store.setSetting) global.Store.setSetting('watchMarket', next);
+      else localStorage.setItem('sajong.watchMarket', next);
+    } catch (e) { /* 저장이 안 되어도 화면은 바뀐다 */ }
+    if (state.loaded) render();
+    else paintMarket(state.items);
+  }
+
+  /** 새로 담은 종목이 지금 필터에 가려지면 '전체'로 되돌려 보이게 한다 */
+  function revealSymbol(symbol) {
+    const sym = String(symbol || '').toUpperCase();
+    const hit = state.items.find((i) => String(i.symbol).toUpperCase() === sym);
+    if (!hit) return false;
+    if (state.market !== 'all' && marketOf(hit) !== state.market) {
+      setMarket('all');
+      return true;
+    }
+    return false;
   }
 
   /* ─────────────────────────── 데이터 ─────────────────────────── */
@@ -97,16 +185,19 @@
     return state.meta;
   }
 
-  function paintState() {
+  function paintState(visible) {
     if (!els.wLoading) return;
-    const hasItems = state.items.length > 0;
+    const list = visible || state.items;
+    const hasItems = list.length > 0;
     els.wLoading.hidden = hasItems || state.loaded || !!state.error;
-    if (state.error && !hasItems) {
+    if (state.error && !state.items.length) {
       els.wEmpty.hidden = false;
       els.wEmpty.textContent = '관심종목 데이터를 읽지 못했습니다. 잠시 후 새로고침(R)을 눌러 주세요.';
     } else if (state.loaded && !hasItems) {
       els.wEmpty.hidden = false;
-      els.wEmpty.textContent = '관심종목이 비었습니다. 위 검색창에서 종목을 찾아 넣어 보세요.';
+      els.wEmpty.textContent = state.market === 'all'
+        ? '관심종목이 비었습니다. 위 검색창에서 종목을 찾아 넣어 보세요.'
+        : `${MARKET_NAME[state.market]} 관심종목이 아직 없습니다. 필터를 “전체”로 바꿔 보세요.`;
     } else {
       els.wEmpty.hidden = true;
     }
@@ -121,14 +212,34 @@
       els.wUpdated.title = data.source ? `출처: ${data.source}` : '';
     }
 
-    const items = state.items.filter((i) => i && i.symbol);
+    const all = state.items.filter((i) => i && i.symbol);
+    const items = visibleItems(all);            // 지금 고른 시장(전체/국내/미국)만
     const holding = sortByTiming(items.filter((i) => i.holding));
     const watching = sortByTiming(items.filter((i) => !i.holding));
 
-    fillSection(els.wHoldSection, els.wHoldGrid, els.wHoldCount, holding, '보유 종목이 없습니다.');
-    fillSection(els.wWatchSection, els.wWatchGrid, els.wWatchCount, watching, '지켜보는 종목이 없습니다.');
-    if (els.wSummary) els.wSummary.innerHTML = summaryHtml(items, data.summary || {});
-    paintState();
+    fillSection(els.wHoldSection, els.wHoldGrid, els.wHoldCount, holding,
+      state.market === 'all' ? '보유 종목이 없습니다.' : `${MARKET_NAME[state.market]} 보유 종목이 없습니다.`);
+    fillSection(els.wWatchSection, els.wWatchGrid, els.wWatchCount, watching,
+      state.market === 'all' ? '지켜보는 종목이 없습니다.' : `${MARKET_NAME[state.market]} 지켜보는 종목이 없습니다.`);
+    if (els.wSummary) els.wSummary.innerHTML = summaryHtml(items, summarize(items));
+    paintMarket(all);
+    paintState(items);
+  }
+
+  /** 요약 칩 숫자 — 서버 summary 와 같은 규칙을 지금 보이는 종목으로 다시 센다 */
+  function summarize(items) {
+    const s = { holdingCount: 0, extraCount: 0, buyCount: 0, nearCount: 0,
+      oversoldCount: 0, overheatCount: 0, downtrendCount: 0 };
+    (items || []).forEach((i) => {
+      const st = (i && i.status) || {};
+      if (i && i.holding) s.holdingCount += 1; else s.extraCount += 1;
+      if (['near_ma20', 'ma_recovery', 'rsi_rebound'].indexOf(st.code) >= 0) s.nearCount += 1;
+      if (st.code === 'rsi_oversold') s.oversoldCount += 1;
+      if (st.code === 'downtrend') s.downtrendCount += 1;
+      if (st.tone === 'buy') s.buyCount += 1;
+      if (st.tone === 'hot') s.overheatCount += 1;
+    });
+    return s;
   }
 
   /** 한 섹션 채우기 — 종목이 없으면 섹션 자체를 숨긴다 */
@@ -318,8 +429,14 @@
     applyRemote,
     setRemoteMode,
     setRemoteLoader,
+    setMarket,
+    revealSymbol,
+    marketOf,
+    summarize,
     get meta() { return state.meta; },
     get items() { return state.items.slice(); },
     get remote() { return state.remote; },
+    get market() { return state.market; },
+    get visible() { return visibleItems(state.items).slice(); },
   };
 })(window);

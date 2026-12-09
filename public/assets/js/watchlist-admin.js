@@ -438,6 +438,8 @@
     try {
       const data = await callApi('/api/watchlist/add', { method: 'POST', body: { symbol: symbol, name: name || undefined } });
       if (data && data.payload && global.Watchlist) global.Watchlist.applyRemote(data.payload);
+      // 국내 필터를 보고 미국 종목을 담았다면 가려지므로 '전체'로 돌려 카드가 보이게 한다
+      if (global.Watchlist && global.Watchlist.revealSymbol) global.Watchlist.revealSymbol(symbol);
       s.remote = true;
       s.lastFetch = Date.now();
       const label = (data && data.item && (data.item.nameKo || data.item.name)) || name || symbol;
