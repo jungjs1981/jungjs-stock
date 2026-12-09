@@ -139,58 +139,23 @@
   "319400.KQ",
   "272210.KS",
   "083450.KQ",
-  "086280.KS"
+  "086280.KS",
+  "012330.KS"
  ],
  "_auto": {
-  "updatedAt": "2026-12-09T09:30:11+09:00",
+  "updatedAt": "2026-12-09T09:38:30+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 122,
-  "addedCount": 7,
-  "removedCount": 1,
+  "kept": 129,
+  "addedCount": 1,
+  "removedCount": 0,
   "added": [
    {
-    "symbol": "456010.KQ",
-    "name": "아이씨티케이",
-    "momentum20": 99.38
-   },
-   {
-    "symbol": "466100.KQ",
-    "name": "클로봇",
-    "momentum20": 49.91
-   },
-   {
-    "symbol": "267250.KS",
-    "name": "HD현대",
-    "momentum20": 26.05
-   },
-   {
-    "symbol": "319400.KQ",
-    "name": "현대무벡스",
-    "momentum20": 24.44
-   },
-   {
-    "symbol": "272210.KS",
-    "name": "한화시스템",
-    "momentum20": 19.75
-   },
-   {
-    "symbol": "083450.KQ",
-    "name": "GST",
-    "momentum20": 16.16
-   },
-   {
-    "symbol": "086280.KS",
-    "name": "현대글로비스",
-    "momentum20": 10.22
+    "symbol": "012330.KS",
+    "name": "현대모비스",
+    "momentum20": 2.4
    }
   ],
-  "removed": [
-   {
-    "symbol": "005930.KS",
-    "name": "삼성전자",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 41.8 중립"
-   }
-  ],
+  "removed": [],
   "floorKept": [],
   "noData": 0
  }
