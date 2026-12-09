@@ -49,14 +49,15 @@ COIN_HOLDINGS = [
      "entry_price": "145000000", "last_price": "146800000", "return_pct": "1.24", "strategy": "중기",
      "swing_type": "mid", "strategy_label": "중기 스윙",
      "entry_time": "2026-12-07T09:12:00+09:00", "bot": "bithumb-trader", "bot_label": "빗썸 스윙"},
-    # coins.json 목록에 없는 보유 코인 — 카드가 목록 밖으로도 보여야 한다
-    {"symbol": "KITE", "market": "KRW-KITE", "ticker": "KITE", "name": "카이트", "asset": "coin",
+    # coins.json 선별 목록에 없는 보유 코인 — 카드가 목록 밖으로도 보여야 한다
+    # (실제 코인 이름을 쓰면 다음 갱신에 목록에 편입되어 테스트가 흔들리므로 가상 티커를 쓴다)
+    {"symbol": "TSTZ", "market": "KRW-TSTZ", "ticker": "TSTZ", "name": "테스트코인", "asset": "coin",
      "currency": "KRW", "exchange": "bithumb", "exchange_label": "빗썸", "qty": "41.04477611",
      "entry_price": "134", "last_price": "135", "return_pct": "0.75", "strategy": "단기",
      "swing_type": "short", "strategy_label": "단기 스윙",
      "entry_time": "2026-12-09T09:40:00+09:00", "bot": "bithumb-trader", "bot_label": "빗썸 스윙"},
 ]
-HELD = ["KRW-BTC", "KRW-ESP", "KRW-KITE"]        # 보유 마켓 3곳
+HELD = ["KRW-BTC", "KRW-ESP", "KRW-TSTZ"]        # 보유 마켓 3곳
 
 
 def is_expected_noise(text: str) -> bool:
@@ -140,10 +141,10 @@ def main() -> int:
               esp.get("hold", ""))
         check("에스프레소 평단·전략 표시", "평단 133원" in esp.get("hold", "") and "단기" in esp.get("hold", ""),
               esp.get("hold", ""))
-        check("KITE(목록 밖 보유)도 카드로 보임", "KRW-KITE" in by_market and by_market["KRW-KITE"]["outside"],
+        check("목록 밖 보유 코인도 카드로 보임", "KRW-TSTZ" in by_market and by_market["KRW-TSTZ"]["outside"],
               json.dumps(sorted(by_market)[:3], ensure_ascii=False))
-        check("KITE 가격 = 스냅샷 135원", "135" in by_market.get("KRW-KITE", {}).get("price", ""),
-              by_market.get("KRW-KITE", {}).get("price", ""))
+        check("목록 밖 보유 코인 가격 = 보유 스냅샷 135원", "135" in by_market.get("KRW-TSTZ", {}).get("price", ""),
+              by_market.get("KRW-TSTZ", {}).get("price", ""))
         check("전체 개수에 목록 밖 보유 포함",
               page.locator("#coinCntAll").inner_text() == str(total + 1),
               f"{page.locator('#coinCntAll').inner_text()}/{total + 1}")
