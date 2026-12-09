@@ -63,6 +63,7 @@ def load_fixture(name: str) -> dict:
 
 BOTS = load_fixture("bots")
 TOSS = load_fixture("toss")
+ORDER = load_fixture("order-config")
 
 checks: list[tuple[str, bool, str]] = []
 
@@ -112,6 +113,35 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+def order_stub_response(body: dict, current: dict) -> dict:
+    """POST /api/kis-order-config 대역 — 서버처럼 값만 바꿔 최신 상태를 돌려준다."""
+    bot_id = body.get("bot")
+    bot = next((b for b in current["bots"] if b["id"] == bot_id), None)
+    if bot is None:
+        return {"ok": False, "code": "unknown_bot", "message": "없는 봇입니다."}
+    if "offset_pct" in body:
+        pct = float(body["offset_pct"])
+        bot["offset_pct"] = pct
+        bot["offset_text"] = (f"{pct:.2f}").rstrip("0").rstrip(".") or "0"
+        bot["offset_label"] = "현재가" if abs(pct) < 1e-9 else f"{pct:+.1f}%".replace("+-", "-")
+    if "timeout_sec" in body:
+        bot["timeout_sec"] = int(body["timeout_sec"])
+        bot["timeout_min"] = bot["timeout_sec"] / 60
+        bot["timeout_text"] = f"{bot['timeout_sec'] // 60}분"
+    if "limit_enabled" in body:
+        bot["limit_enabled"] = bool(body["limit_enabled"])
+        bot["mode"] = "limit" if bot["limit_enabled"] else "market"
+    pct = float(bot["offset_pct"])
+    if bot["mode"] == "market":
+        bot["summary"] = "매수 시장가 · 지정가 없음"
+    elif abs(pct) < 1e-9:
+        bot["summary"] = f"현재가 지정가 · {bot['timeout_text']} 미체결 취소"
+    else:
+        bot["summary"] = f"현재가 {bot['offset_label']} 지정가 · {bot['timeout_text']} 미체결 취소"
+    return {"ok": True, "bot": bot, "applied": "next_start",
+            "message": "저장했습니다. 봇은 지금 꺼져 있어 다음 기동(장 시작 타이머) 때 반영됩니다."}
+
+
 def stub_routes(page) -> None:
     page.route("**/firebasejs/**/firebase-app.js", lambda r: r.fulfill(
         status=200, content_type="text/javascript", body=FIREBASE_APP_STUB))
@@ -126,10 +156,21 @@ def stub_routes(page) -> None:
         status=200, content_type="application/json", headers=CORS,
         body=json.dumps(TOSS, ensure_ascii=False)))
 
+    def order_handler(route):
+        request = route.request
+        payload = json.loads(request.post_data) if request.post_data else {}
+        data = order_stub_response(payload, ORDER) if request.method == "POST" else ORDER
+        ORDER_SAVES.append(payload)
+        route.fulfill(status=200, content_type="application/json", headers=CORS,
+                      body=json.dumps(data, ensure_ascii=False))
+
+    page.route("**/api/kis-order-config", order_handler)
+
 
 ACTIVE = [b for b in BOTS["bots"] if b["enabled"]]
 STOPPED = [b for b in BOTS["bots"] if not b["enabled"]]
 TOSS_SYMBOLS = [p["name"] for p in TOSS["positions"]]
+ORDER_SAVES: list[dict] = []      # /api/kis-order-config POST 로 실제 보낸 본문(테스트 확인용)
 
 
 def family_of(bot_id: str) -> int:
@@ -294,6 +335,67 @@ def run(p, shots_only: bool) -> int:
         shoot(page, "66-auto-mobile-390-rules-open.png")
         page.locator(".bot-more").first.click()
         page.wait_for_timeout(150)
+
+        # ── 매수 지정가 설정 (한투 국내·미국 스윙) ──────────────────
+        kr = page.locator('#botGrid .bot-card[data-id="kis-swing"]')
+        us = page.locator('#botGrid .bot-card[data-id="kis-us"]')
+        kr_line = kr.locator('.order-line-value')
+        us_line = us.locator('.order-line-value')
+        if not shots_only:
+            check("국내 스윙 카드에 매수 지정가 한 줄",
+                  kr_line.count() == 1 and "지정가" in (kr_line.first.text_content() or ""),
+                  kr_line.first.text_content() if kr_line.count() else "없음")
+            check("미국 스윙 카드에 매수 지정가 한 줄",
+                  us_line.count() == 1 and "지정가" in (us_line.first.text_content() or ""),
+                  us_line.first.text_content() if us_line.count() else "없음")
+            check("다른 봇 카드에는 지정가 줄 없음",
+                  page.locator('#botGrid .bot-card[data-id="toss"] .order-line').count() == 0)
+        kr.locator('.bot-more').click()
+        page.wait_for_timeout(300)
+        pct_value = kr.locator('.order-pct').input_value()
+        time_value = kr.locator('.order-time').input_value()
+        kr_seg = kr.locator('.order-seg-btn').count()
+        if not shots_only:
+            check("국내 카드 지정가 입력값 -0.2", pct_value == "-0.2", pct_value)
+            check("국내 카드 미체결 취소 10분", time_value == "10", time_value)
+            check("국내 카드에 지정가/시장가 전환 2개", kr_seg == 2, str(kr_seg))
+            check("국내 카드 '매수 지정가 설정' 제목",
+                  kr.locator('.order-head h3').count() == 1)
+        us.locator('.bot-more').click()
+        page.wait_for_timeout(300)
+        if not shots_only:
+            check("미국 카드에는 지정가/시장가 전환 없음", us.locator('.order-seg-btn').count() == 0)
+            check("미국 카드 지정가 입력값 -0.2", us.locator('.order-pct').input_value() == "-0.2")
+        # 프리셋 → 저장 → 서버에 보낸 본문·화면 갱신
+        kr.locator('.order-preset[data-pct="-0.3"]').click()
+        if not shots_only:
+            check("프리셋 -0.3 클릭 → 입력값 -0.3", kr.locator('.order-pct').input_value() == "-0.3")
+        ORDER_SAVES.clear()
+        kr.locator('.order-save').click()
+        page.wait_for_timeout(900)
+        saves = [s for s in ORDER_SAVES if s.get("bot") == "kis-swing"]
+        if not shots_only:
+            check("저장 → POST 본문(봇·지정가·초)",
+                  bool(saves) and saves[-1].get("offset_pct") == -0.3
+                  and saves[-1].get("timeout_sec") == 600
+                  and saves[-1].get("limit_enabled") is True,
+                  json.dumps(saves[-1:], ensure_ascii=False))
+            after = page.locator('#botGrid .bot-card[data-id="kis-swing"] .order-line-value')
+            check("저장 뒤 카드 한 줄이 -0.3%% 로 갱신",
+                  after.count() == 1 and "-0.3%" in (after.first.text_content() or ""),
+                  after.first.text_content() if after.count() else "없음")
+            check("지정가 설정 펼침 · 가로 스크롤 없음(390)", no_h_overflow(page))
+        shoot(page, "66c-auto-mobile-390-order-config.png")
+        page.set_viewport_size({"width": 360, "height": 780})
+        page.wait_for_timeout(250)
+        if not shots_only:
+            check("지정가 설정 가로 스크롤 없음(360)", no_h_overflow(page))
+        shoot(page, "66d-auto-mobile-360-order-config.png")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(200)
+        page.locator('.bot-card[data-id="kis-swing"] .bot-more').first.click()
+        page.locator('.bot-card[data-id="kis-us"] .bot-more').first.click()
+        page.wait_for_timeout(200)
 
 
         # ── 꺼진 봇 접힘/펼침 ────────────────────────────────────

@@ -18,3 +18,4 @@ screenshots/
 # /auto 모바일 검사용 실제 응답 목업(보유 종목·규칙 포함) — 저장소에는 .sample 만
 tests/fixtures/auto-bots.json
 tests/fixtures/auto-toss.json
+tests/fixtures/auto-order-config.json

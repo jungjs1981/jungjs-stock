@@ -46,6 +46,11 @@ const openToss = new Set();     // 펼쳐 둔 토스 종목 상세
 let activeTab = 'bots';
 let tossPositions = [];
 let tossBusy = false;
+// 한투 국내·미국 스윙의 매수 지정가 설정(/api/kis-order-config)
+let orderBots = null;      // null = 아직 못 받음 · []=받았지만 없음
+let orderLimits = null;
+let orderSig = '';
+let orderError = '';
 
 /* ── 작은 도우미 ─────────────────────────────────────────────── */
 function show(section) {
@@ -201,6 +206,8 @@ function initAuth() {
       stopPolling();
       bots = [];
       tossPositions = [];
+      orderBots = null;
+      orderSig = '';
       els.botGrid.replaceChildren();
       if (els.tossGrid) els.tossGrid.replaceChildren();
       if (els.tossCount) els.tossCount.textContent = '0';
@@ -331,12 +338,58 @@ async function loadToss({ silent = false } = {}) {
   }
 }
 
+/* ── 매수 지정가 설정 (한투 국내·미국 스윙) ────────────────── */
+/*
+  /api/kis-order-config 가 두 봇의 .env(BUY_ORDER_OFFSET_PCT·BUY_LIMIT_TIMEOUT_SEC…)를
+  읽어 내려 준다. 화면은 그 값을 그대로 보여 주고, 저장하면 서버가 .env 를 바꾼다
+  (봇이 실행 중이면 재시작해 바로 반영). 값이 바뀌었을 때만 다시 그린다.
+*/
+const ORDER_BOT_IDS = new Set(['kis-swing', 'kis-us']);
+
+function orderOf(id) {
+  if (!orderBots) return null;
+  return orderBots.find((b) => b.id === id) || null;
+}
+
+function orderFormFocused() {
+  const el = document.activeElement;
+  if (!el || !el.closest || !el.closest('.order-config')) return false;
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || Boolean(el.isContentEditable);
+}
+
+async function loadOrderConfig({ silent = true } = {}) {
+  if (!authReady || !auth || !auth.currentUser) return;
+  let changed = false;
+  try {
+    const data = await apiFetch('/api/kis-order-config');
+    const list = data.bots || [];
+    const sig = JSON.stringify(list.map((b) => [b.id, b.offset_pct, b.timeout_sec, b.mode, b.active, b.summary, b.error]));
+    changed = sig !== orderSig;
+    orderBots = list;
+    orderLimits = data.limits || null;
+    orderSig = sig;
+    if (orderError) changed = true;
+    orderError = '';
+  } catch (err) {
+    const message = (err && err.message) || '매수 지정가 설정을 불러오지 못했습니다.';
+    if (message !== orderError) changed = true;
+    orderError = message;
+    if (orderBots === null) orderBots = [];
+    if (!silent) toast(message);
+  }
+  if (changed && bots.length) {
+    render(lastData || { bots, now: new Date().toISOString(), market_window: false });
+  }
+}
+
 function startPolling() {
   stopPolling();
   loadBots();
+  loadOrderConfig();
   timer = setInterval(() => {
     if (document.hidden) return;
     loadBots({ silent: true });
+    loadOrderConfig();
     if (activeTab === 'toss') loadToss({ silent: true });
   }, REFRESH_MS);
 }
@@ -378,6 +431,8 @@ function sortBots(list) {
 
 function render(data) {
   lastData = data;
+  // 지정가 입력칸에 커서가 있으면 다시 그리지 않는다 — 10초 갱신이 입력을 지우지 않게.
+  if (orderFormFocused()) return;
   const list = sortBots(data.bots || []);
   if (els.botCount) els.botCount.textContent = String(list.length);
   if (els.tabBotCount) els.tabBotCount.textContent = String(list.length);
@@ -510,6 +565,14 @@ function renderCard(bot) {
   }
   body.append(meta, rules);
 
+  // 한투 국내·미국 스윙: 매수 지정가 현재 값(접혀 있어도 보임) + 설정 칸(펼쳤을 때)
+  let orderLine = null;
+  if (ORDER_BOT_IDS.has(bot.id)) {
+    const order = orderOf(bot.id);
+    if (order) orderLine = orderSummaryLine(order);
+    body.appendChild(orderConfigBlock(bot, order));
+  }
+
   sub.addEventListener('click', () => {
     const nowOpen = body.hidden;
     body.hidden = !nowOpen;
@@ -520,10 +583,244 @@ function renderCard(bot) {
   });
 
   card.append(row, body);
+  if (orderLine) card.insertBefore(orderLine, body);
   return card;
 }
 
 /* ── 토스 종목 그리기 ───────────────────────────────────────── */
+/* 매수 지정가 설정 그리기 */
+function orderSummaryLine(order) {
+  const line = document.createElement('div');
+  line.className = 'order-line' + (order.mode === 'market' ? ' is-market' : '') +
+    (order.active ? ' is-live' : '');
+  const badge = document.createElement('span');
+  badge.className = 'order-line-badge';
+  badge.textContent = '매수';
+  const value = document.createElement('strong');
+  value.className = 'order-line-value';
+  value.textContent = order.summary || '—';
+  line.append(badge, value);
+  return line;
+}
+
+/* 펼쳤을 때의 설정 칸 — 프리셋 버튼 · 숫자 입력 · 저장. */
+function orderConfigBlock(bot, order) {
+  const wrap = document.createElement('div');
+  wrap.className = 'order-config';
+  wrap.dataset.bot = bot.id;
+
+  if (!order || order.error) {
+    const note = document.createElement('p');
+    note.className = 'order-note';
+    note.textContent = order && order.error
+      ? order.error
+      : (orderError || '매수 지정가 설정을 불러오는 중…');
+    wrap.appendChild(note);
+    return wrap;
+  }
+
+  const head = document.createElement('div');
+  head.className = 'order-head';
+  const title = document.createElement('h3');
+  title.textContent = '매수 지정가 설정';
+  head.appendChild(title);
+  wrap.appendChild(head);
+
+  const form = document.createElement('div');
+  form.className = 'order-form';
+  form.dataset.mode = order.mode === 'market' ? 'market' : 'limit';
+  form.classList.toggle('is-market', order.mode === 'market');
+
+  // 1) 주문 방식 — 국내만 (미국은 시장가 매수가 없어 늘 지정가)
+  if (order.has_mode) {
+    const row = document.createElement('div');
+    row.className = 'order-row';
+    const label = document.createElement('span');
+    label.className = 'order-label';
+    label.textContent = '주문 방식';
+    const seg = document.createElement('div');
+    seg.className = 'order-seg';
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', '주문 방식');
+    for (const [mode, text] of [['limit', '지정가'], ['market', '시장가']]) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'order-seg-btn' + (order.mode === mode ? ' is-active' : '');
+      btn.dataset.mode = mode;
+      btn.setAttribute('aria-pressed', String(order.mode === mode));
+      btn.textContent = text;
+      btn.addEventListener('click', () => {
+        form.dataset.mode = mode;
+        form.classList.toggle('is-market', mode === 'market');
+        seg.querySelectorAll('.order-seg-btn').forEach((node) => {
+          const on = node === btn;
+          node.classList.toggle('is-active', on);
+          node.setAttribute('aria-pressed', String(on));
+        });
+      });
+      seg.appendChild(btn);
+    }
+    row.append(label, seg);
+    form.appendChild(row);
+  }
+
+  // 2) 지정가(%) — 국내는 할인(마이너스)만, 미국은 아래(마이너스)·위(플러스) 모두
+  const limits = order.limits || {};
+  const pctRow = document.createElement('div');
+  pctRow.className = 'order-row';
+  const pctLabel = document.createElement('label');
+  pctLabel.className = 'order-label';
+  pctLabel.setAttribute('for', 'orderPct-' + bot.id);
+  pctLabel.textContent = order.market === 'KR' ? '할인율' : '현재가 대비';
+  const pctBox = document.createElement('div');
+  pctBox.className = 'order-input';
+  const pctInput = document.createElement('input');
+  pctInput.id = 'orderPct-' + bot.id;
+  pctInput.type = 'number';
+  pctInput.className = 'order-pct';
+  pctInput.inputMode = 'decimal';
+  pctInput.step = '0.1';
+  pctInput.value = order.offset_text;
+  if (limits.offset_pct_min !== undefined) pctInput.min = String(limits.offset_pct_min);
+  if (limits.offset_pct_max !== undefined) pctInput.max = String(limits.offset_pct_max);
+  pctInput.setAttribute('aria-describedby', 'orderPctHint-' + bot.id);
+  const pctUnit = document.createElement('span');
+  pctUnit.className = 'order-unit';
+  pctUnit.textContent = '%';
+  pctBox.append(pctInput, pctUnit);
+  pctRow.append(pctLabel, pctBox);
+  form.appendChild(pctRow);
+
+  const presets = document.createElement('div');
+  presets.className = 'order-presets';
+  presets.setAttribute('role', 'group');
+  presets.setAttribute('aria-label', '지정가 빠른 선택');
+  const presetValues = [[-0.1, '-0.1%'], [-0.2, '-0.2%'], [-0.3, '-0.3%'], [-0.5, '-0.5%'], [0, '현재가']];
+  for (const [pct, text] of presetValues) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'order-preset' +
+      (Math.abs(Number(order.offset_pct) - pct) < 1e-9 ? ' is-active' : '');
+    btn.dataset.pct = String(pct);
+    btn.textContent = text;
+    btn.addEventListener('click', () => {
+      pctInput.value = String(pct);
+      presets.querySelectorAll('.order-preset').forEach((node) => {
+        node.classList.toggle('is-active', node === btn);
+      });
+    });
+    presets.appendChild(btn);
+  }
+  form.appendChild(presets);
+
+  const pctHint = document.createElement('p');
+  pctHint.className = 'order-note';
+  pctHint.id = 'orderPctHint-' + bot.id;
+  pctHint.textContent = order.market === 'KR'
+    ? '현재가에서 이만큼 낮게 삼 (할인만 됩니다)'
+    : '음수 = 현재가보다 낮게, 0 = 현재가, 양수 = 높게';
+  form.appendChild(pctHint);
+
+  // 3) 미체결 취소 시간(분)
+  const timeRow = document.createElement('div');
+  timeRow.className = 'order-row';
+  const timeLabel = document.createElement('label');
+  timeLabel.className = 'order-label';
+  timeLabel.setAttribute('for', 'orderTime-' + bot.id);
+  timeLabel.textContent = '미체결 취소';
+  const timeBox = document.createElement('div');
+  timeBox.className = 'order-input';
+  const timeInput = document.createElement('input');
+  timeInput.id = 'orderTime-' + bot.id;
+  timeInput.type = 'number';
+  timeInput.className = 'order-time';
+  timeInput.inputMode = 'numeric';
+  timeInput.step = '1';
+  timeInput.min = '1';
+  timeInput.max = '30';
+  const minutes = Number(order.timeout_min);
+  timeInput.value = String(Number.isFinite(minutes) ? Number(minutes.toFixed(2)) : 10);
+  const timeUnit = document.createElement('span');
+  timeUnit.className = 'order-unit';
+  timeUnit.textContent = '분';
+  timeBox.append(timeInput, timeUnit);
+  timeRow.append(timeLabel, timeBox);
+  form.appendChild(timeRow);
+
+  // 4) 저장 + 지금 상태 안내
+  const actions = document.createElement('div');
+  actions.className = 'order-actions';
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.className = 'order-save';
+  save.textContent = '저장';
+  save.setAttribute('aria-label', `${bot.name} 매수 지정가 저장`);
+  const hint = document.createElement('span');
+  hint.className = 'order-hint';
+  hint.textContent = order.active
+    ? '지금 실행 중 — 저장하면 봇을 재시작해 바로 반영'
+    : '봇이 꺼져 있어 다음 기동 때 반영';
+  save.addEventListener('click', () => saveOrderConfig(bot, order, form, save));
+  actions.append(save, hint);
+  form.appendChild(actions);
+
+  wrap.appendChild(form);
+  return wrap;
+}
+
+async function saveOrderConfig(bot, order, form, saveBtn) {
+  if (!order || !form || saveBtn.disabled) return;
+  const pctInput = form.querySelector('.order-pct');
+  const timeInput = form.querySelector('.order-time');
+  const pct = Number(pctInput.value);
+  const minutes = Number(timeInput.value);
+  const limits = order.limits || orderLimits || {};
+  const lo = Number(limits.offset_pct_min !== undefined ? limits.offset_pct_min : -3);
+  const hi = Number(limits.offset_pct_max !== undefined ? limits.offset_pct_max : 1);
+  if (!Number.isFinite(pct)) {
+    toast('지정가를 숫자로 넣어 주세요.');
+    return;
+  }
+  if (pct < lo - 1e-9 || pct > hi + 1e-9) {
+    toast(order.market === 'KR'
+      ? `국내 봇은 ${lo}% ~ ${hi}% (할인만) 사이로 정할 수 있습니다.`
+      : `지정가는 ${lo}% ~ ${hi}% 사이로 정할 수 있습니다.`);
+    return;
+  }
+  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 30) {
+    toast('미체결 취소 시간은 1분 ~ 30분 사이로 정해 주세요.');
+    return;
+  }
+  const mode = order.has_mode ? (form.dataset.mode || 'limit') : 'limit';
+  if (order.active) {
+    const ok = await askConfirm(
+      `${bot.name} 매수 지정가 저장`,
+      '지금 봇이 실행 중입니다. 저장하면 .env 를 바꾸고 봇을 재시작해 바로 반영합니다. 진행할까요?',
+      '저장·재시작',
+    );
+    if (!ok) return;
+  }
+  saveBtn.disabled = true;
+  saveBtn.textContent = '저장 중…';
+  try {
+    const body = { bot: bot.id, offset_pct: pct, timeout_sec: Math.round(minutes * 60) };
+    if (order.has_mode) body.limit_enabled = mode !== 'market';
+    const res = await apiFetch('/api/kis-order-config', { method: 'POST', body });
+    if (res && res.bot) {
+      orderBots = (orderBots || []).map((b) => (b.id === res.bot.id ? res.bot : b));
+      orderSig = '';
+    }
+    toast((res && res.message) || '저장했습니다.');
+    await loadBots({ silent: true });
+    loadOrderConfig();
+  } catch (err) {
+    toast((err && err.message) || '저장하지 못했습니다.');
+  } finally {
+    saveBtn.disabled = false;
+    saveBtn.textContent = '저장';
+  }
+}
+
 function renderToss(data) {
   const list = data.positions || [];
   if (els.tossCount) els.tossCount.textContent = String(list.length);

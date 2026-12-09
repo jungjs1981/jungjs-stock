@@ -456,6 +456,18 @@ def run(p) -> int:
                 ("운영 정보", ".bot-meta", 14),
                 ("규칙 문장", ".bot-rules li", 14),
             ])
+            # 매수 지정가 설정(한투 국내·미국 스윙) — 접힌 카드의 한 줄과 펼친 설정 칸
+            expect_sizes(ap, "/auto 지정가 설정", [
+                ("지정가 현재 값 줄", ".order-line-value", 14.5),
+                ("설정 제목", ".order-config .order-head h3", 14.5),
+                ("라벨", ".order-config .order-label", 14.5),
+                ("지정가 입력", ".order-config .order-pct", 17),
+                ("취소 시간 입력", ".order-config .order-time", 17),
+                ("프리셋 버튼", ".order-config .order-preset", 14.5),
+                ("저장 버튼", ".order-config .order-save", 15),
+                ("안내 문구", ".order-config .order-note", 13.5),
+            ])
+            check_overflow(ap, "/auto 지정가 설정")
             check_overflow(ap, "/auto 봇 규칙 펼침")
             check_no_tiny_text(ap, "/auto 봇 규칙 펼침")
             first_screen_shot(ap, "105-mobile390-auto-bots.png")

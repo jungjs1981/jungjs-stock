@@ -1,0 +1,68 @@
+{
+  "ok": true,
+  "now": "2026-12-10T09:12:00+09:00",
+  "limits": {
+    "offset_pct_min": -3.0,
+    "offset_pct_max": 1.0,
+    "timeout_sec_min": 60,
+    "timeout_sec_max": 1800
+  },
+  "bots": [
+    {
+      "id": "kis-swing",
+      "name": "한투 국내 스윙",
+      "market": "KR",
+      "unit": "kis-signal-trader.service",
+      "env": "/opt/kis-signal-trader/.env",
+      "has_mode": true,
+      "limit_enabled": true,
+      "mode": "limit",
+      "offset_pct": -0.2,
+      "offset_text": "-0.2",
+      "offset_fraction": -0.002,
+      "offset_label": "-0.2%",
+      "timeout_sec": 600,
+      "timeout_min": 10.0,
+      "timeout_text": "10분",
+      "summary": "현재가 -0.2% 지정가 · 10분 미체결 취소",
+      "active": false,
+      "applied": "next_start",
+      "missing_offset": false,
+      "limits": {
+        "offset_pct_min": -3.0,
+        "offset_pct_max": 0.0,
+        "timeout_sec_min": 60,
+        "timeout_sec_max": 1800
+      },
+      "error": null
+    },
+    {
+      "id": "kis-us",
+      "name": "한투 미국 스윙",
+      "market": "US",
+      "unit": "kis-us-signal-trader.service",
+      "env": "/opt/kis-us-signal-trader/.env",
+      "has_mode": false,
+      "limit_enabled": true,
+      "mode": "limit",
+      "offset_pct": -0.2,
+      "offset_text": "-0.2",
+      "offset_fraction": -0.002,
+      "offset_label": "-0.2%",
+      "timeout_sec": 600,
+      "timeout_min": 10.0,
+      "timeout_text": "10분",
+      "summary": "현재가 -0.2% 지정가 · 10분 미체결 취소",
+      "active": false,
+      "applied": "next_start",
+      "missing_offset": false,
+      "limits": {
+        "offset_pct_min": -3.0,
+        "offset_pct_max": 1.0,
+        "timeout_sec_min": 60,
+        "timeout_sec_max": 1800
+      },
+      "error": null
+    }
+  ]
+}
