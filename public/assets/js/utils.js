@@ -508,6 +508,72 @@
       <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.9"/></svg>`;
   }
 
+  /* ---------- 매수 타이밍 정렬 · 2년 저점 승률 ---------- */
+  // 상태 배지 순위 — buy(분할 참고) → watch(저점 근접) → wait(추세 대기) → hot(과매수) → avoid(하락)
+  const TONE_RANK = { buy: 0, watch: 1, wait: 2, hot: 3, avoid: 4 };
+  const DIST_BUCKET = 0.5;   // 1차 예상 저점까지 거리가 이만큼 안쪽이면 '비슷한 거리'로 본다(%).
+
+  function toneRank(item) {
+    const t = item && item.status && item.status.tone;
+    return TONE_RANK[t] === undefined ? TONE_RANK.wait : TONE_RANK[t];
+  }
+
+  /** 1차 예상 저점(MA20)까지 거리 절대값 — 없으면 무한대(맨 뒤) */
+  function nearOf(item) {
+    const d = item && item.support1 ? item.support1.distPct : null;
+    if (d === null || d === undefined || !isFinite(d)) return Infinity;
+    return Math.abs(Number(d));
+  }
+
+  /** 2년 저점 백테스트 1달 승률 — 없으면 -1(같은 거리 안에서 맨 뒤) */
+  function winRateOf(item) {
+    const bt = item && item.backtest;
+    const h = bt && (bt.h21 || bt.h20);
+    const w = h && h.winRate;
+    return isFinite(w) ? Number(w) : -1;
+  }
+
+  /**
+   * 매수 타이밍 좋은 순 — 상태 → 1차 예상 저점 가까운 순 → (비슷한 거리면) 2년 승률 높은 순 → 원래 순서.
+   * 관심종목·양자주 탭이 함께 쓴다.
+   */
+  function sortByTiming(list) {
+    return (list || [])
+      .map((item, idx) => ({ item, idx, rank: toneRank(item), near: nearOf(item), win: winRateOf(item) }))
+      .sort((a, b) => (a.rank - b.rank)
+        || (Math.floor(a.near / DIST_BUCKET) - Math.floor(b.near / DIST_BUCKET))
+        || (b.win - a.win)
+        || (a.near - b.near)
+        || (a.idx - b.idx))
+      .map((row) => row.item);
+  }
+
+  /** 카드 한 줄용 2년 저점 승률 문구 — 예: '2년 저점 승률 · 1달 73% (+2.7%) · 2주 53% · 30회' */
+  function backtestText(bt) {
+    if (!bt) return '2년 저점 승률 — (일봉 부족)';
+    const signals = Number(bt.signals || 0);
+    if (!signals) return '2년 저점 승률 — 2년간 저점 타점 신호 없음';
+    const part = (h, label) => {
+      if (!h || h.winRate === null || h.winRate === undefined) return label + ' —';
+      const avg = isFinite(h.avgReturn) ? ` (${h.avgReturn > 0 ? '+' : ''}${Number(h.avgReturn).toFixed(1)}%)` : '';
+      return `${label} ${Math.round(h.winRate)}%${avg}`;
+    };
+    return `2년 저점 승률 · ${part(bt.h21, '1달')} · ${part(bt.h10, '2주')} · ${signals}회`;
+  }
+
+  /** 카드 한 줄 HTML (승률이 50% 이상이면 색을 살짝 준다) */
+  function backtestHtml(bt, cls) {
+    const text = backtestText(bt);
+    const wr = bt && bt.h21 ? bt.h21.winRate : null;
+    const tone = wr === null || wr === undefined ? '' : (wr >= 55 ? ' is-good' : wr < 45 ? ' is-weak' : '');
+    const title = bt && bt.signals
+      ? `2년 일봉에서 20일선 부근(−2.5~+2.0%)·60일선 위·RSI 60 미만 저점 타점 ${bt.signals}회를 잡아, `
+        + `2주(10거래일)·1달(21거래일) 뒤 종가 수익률을 센 값 (5거래일 쿨다운, 수수료 미반영)`
+        + (bt.lastSignal ? ` · 최근 신호 ${bt.lastSignal}` : '')
+      : '2년 일봉 저점 타점 백테스트';
+    return `<p class="bt-line ${escapeHtml(cls || '')}${tone}" title="${escapeHtml(title)}">${escapeHtml(text)}</p>`;
+  }
+
   global.U = {
     isKR, currencyOf, marketLabel,
     fmtNum, fmtPrice, fmtPriceShort, fmtMarketCap, fmtVolume, fmtVolumeAxis, fmtPercent, fmtChange, fmtRatio, dirClass,
@@ -516,6 +582,7 @@
     sma, rsi, toWeekly,
     computeSignals, signalState, maLayout, rsiZone, SIGNAL_MIN_GAP, SIGNAL_COLORS,
     el, debounce, escapeHtml, sparkline,
+    sortByTiming, backtestText, backtestHtml, toneRank, nearOf, winRateOf, DIST_BUCKET,
     KR_MARKETS,
   };
 })(window);

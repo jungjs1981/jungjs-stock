@@ -8,6 +8,10 @@
 
    · 상단: 진입 가이드 한 줄 + 갱신 시각 + 요약 칩
    · 💼 보유 종목 / 👀 지켜보는 종목 두 섹션 (해당 종목이 없으면 섹션을 숨긴다)
+   · 두 섹션 모두 '매수 타이밍 좋은 순'으로 정렬한다 (U.sortByTiming)
+     — 상태 buy → watch → wait → hot → avoid, 같으면 1차 예상 저점(MA20)에 가까운 순,
+       거리가 비슷하면 2년 저점 백테스트 1달 승률이 높은 순
+   · 카드에 2년 저점 타점 백테스트 한 줄(1달·2주 승률·평균 수익률·신호 횟수)을 붙인다
    · 보유 카드에는 '보유' 배지와 강조 테두리
    · 카드를 누르면 #stock=SYMBOL 상세 차트로 이동한다 (주식 탭이 그 화면을 그린다)
    · 카드의 × (w-del) 는 관심종목에서 빼기 — 로그인·서버 저장은 watchlist-admin.js 가 맡는다.
@@ -118,8 +122,8 @@
     }
 
     const items = state.items.filter((i) => i && i.symbol);
-    const holding = items.filter((i) => i.holding);
-    const watching = items.filter((i) => !i.holding);
+    const holding = sortByTiming(items.filter((i) => i.holding));
+    const watching = sortByTiming(items.filter((i) => !i.holding));
 
     fillSection(els.wHoldSection, els.wHoldGrid, els.wHoldCount, holding, '보유 종목이 없습니다.');
     fillSection(els.wWatchSection, els.wWatchGrid, els.wWatchCount, watching, '지켜보는 종목이 없습니다.');
@@ -138,6 +142,9 @@
     const t = item.status && item.status.tone;
     return ['buy', 'hot', 'watch', 'wait', 'avoid'].indexOf(t) >= 0 ? t : 'wait';
   }
+
+  /** 매수 타이밍 순서 — utils.js 의 U.sortByTiming (상태 → 저점 근접 → 2년 승률) 을 그대로 쓴다 */
+  const sortByTiming = (list) => U.sortByTiming(list);
 
   function summaryHtml(items, s) {
     const chips = [];
@@ -216,6 +223,7 @@
       </div>
 
       ${item.pick ? `<p class="w-pick"><span class="w-pick-k">추천 사유</span>${U.escapeHtml(item.pick)}</p>` : ''}
+      ${item.backtest ? U.backtestHtml(item.backtest, 'w-bt') : ''}
 
       <div class="qlevels">
         ${levelHtml('1차 예상 저점', s1.label || 'MA20', s1, false, item.currency)}
@@ -306,6 +314,7 @@
     load,
     show,
     render,
+    sortByTiming,
     applyRemote,
     setRemoteMode,
     setRemoteLoader,

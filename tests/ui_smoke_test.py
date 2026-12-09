@@ -60,6 +60,33 @@ def check(name: str, ok: bool, detail: str = "") -> None:
     print(("  ✓ " if ok else "  ✗ ") + name + (f" — {detail}" if detail and not ok else ""))
 
 
+# 매수 타이밍 정렬 규칙 — watchlist.js 의 sortByTiming 과 같다
+# 상태 순위(buy → watch → wait → hot → avoid) → 1차 예상 저점(MA20) 절대 거리 → 데이터 순서
+TONE_RANK = {"buy": 0, "watch": 1, "wait": 2, "hot": 3, "avoid": 4}
+DIST_BUCKET = 0.5
+
+
+def watchlist_timing_order() -> list[str]:
+    """watchlist.json 을 화면에 보이는 순서(보유 먼저, 각 섹션 안 매수 타이밍 순)로"""
+    path = os.path.join(ROOT, "data", "watchlist.json")
+    if not os.path.exists(path):
+        return []
+    items = [(n, it) for n, it in enumerate(json.load(open(path, encoding="utf-8")).get("items") or [])
+             if it.get("symbol")]
+
+    def key(row):
+        n, it = row
+        tone = ((it.get("status") or {}).get("tone"))
+        d = ((it.get("support1") or {}).get("distPct"))
+        near = abs(float(d)) if isinstance(d, (int, float)) and not isinstance(d, bool) else float("inf")
+        wr = (((it.get("backtest") or {}).get("h21")) or {}).get("winRate")
+        win = -1.0 if wr is None else float(wr)
+        bucket = float("inf") if near == float("inf") else near / DIST_BUCKET
+        return (0 if it.get("holding") else 1, TONE_RANK.get(tone, TONE_RANK["wait"]), bucket, -win, near, n)
+
+    return [it["symbol"] for _, it in sorted(items, key=key)]
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=ROOT, **k)
@@ -198,13 +225,38 @@ def main() -> int:
         check("등락률순 정렬", all(chgs[i] >= chgs[i + 1] for i in range(len(chgs) - 1)), str(chgs[:5]))
         page.click('#sortSeg button[data-sort="signal"]')
         page.wait_for_timeout(400)
-        scores = page.evaluate("""() => Array.from(document.querySelectorAll('.stock-card')).map((c) => {
-          const st = window.Data.get(c.dataset.symbol);
-          if (!st) return -99;
-          if (st.candles && st.candles.length) return window.U.signalState(st.candles).score;
-          return st.trend && st.trend.score != null ? st.trend.score : 0;
+        check("기본 정렬 버튼 라벨 = 매수 타이밍순",
+              page.locator('#sortSeg button[data-sort="signal"]').inner_text().strip() == "매수 타이밍순",
+              page.locator('#sortSeg button[data-sort="signal"]').inner_text())
+        cards = page.evaluate("""() => Array.from(document.querySelectorAll('.stock-card')).map((c) => {
+          const sym = c.dataset.symbol;
+          const st = window.Data.get(sym);
+          const sw = window.Data.swingOf(sym);
+          let level = 'neutral';
+          if (st) {
+            if (st.candles && st.candles.length) level = window.U.signalState(st.candles).level;
+            else if (st.trend && st.trend.signal) level = st.trend.signal;
+          }
+          const win = sw && isFinite(sw.winRate) ? sw.winRate
+            : (st && isFinite(st.signalWinRate) ? st.signalWinRate : -1);
+          return { sym: sym, hold: !!c.querySelector('.qtag-hold'), sw: !!sw,
+                   swType: sw ? (sw.type || '') : '', level: level, win: win };
         })""")
-        check("신호점수순 정렬", all(scores[i] >= scores[i + 1] for i in range(len(scores) - 1)), str(scores[:8]))
+        rest = list(cards)
+        while rest and rest[0]["hold"]:
+            rest.pop(0)          # 한투 보유 종목은 맨 위 고정
+
+        def grp(c):
+            if c["sw"] or c["level"] == "buy":
+                return 0
+            return 2 if c["level"] == "sell" else 1
+
+        groups = [grp(c) for c in rest]
+        check("주식 기본 정렬 = 매수 타이밍 우선(스윙·매수 우위 → 관망 → 매도 우위)",
+              groups == sorted(groups), json.dumps([(c["sym"], grp(c)) for c in rest][:10], ensure_ascii=False))
+        pairs = [(a, b) for a, b in zip(rest, rest[1:]) if grp(a) == grp(b) and a["swType"] == b["swType"]]
+        check("같은 묶음 안 2년 승률 높은 순", all(a["win"] >= b["win"] for a, b in pairs),
+              json.dumps([(a["sym"], a["win"], b["sym"], b["win"]) for a, b in pairs][:6], ensure_ascii=False))
         page.click('#sortSeg button[data-sort="default"]')
         page.wait_for_timeout(400)
         order = page.evaluate("Array.from(document.querySelectorAll('.stock-card')).map((c) => c.dataset.symbol)")
@@ -577,9 +629,15 @@ def main() -> int:
         w_hold = page.locator("#wHoldGrid .qcard").count()
         w_watch = page.locator("#wWatchGrid .qcard").count()
         check("관심종목 보유 1 · 지켜보는 11", w_hold == 1 and w_watch == 11, f"{w_hold}/{w_watch}")
-        check("관심종목 카드 심볼(두산에너빌리티·펩트론·미국 바이오 4·미국 3테마 6)", page.evaluate(
+        check("관심종목 카드 심볼 — 보유 먼저, 각 섹션 매수 타이밍 순", page.evaluate(
             "Array.from(document.querySelectorAll('#watchlistLayout .qcard')).map(c=>c.dataset.symbol).join(',')")
-            == "034020.KS,087010.KQ,VRTX,GILD,LLY,CORT,KTOS,RKLB,VST,ETN,PANW,CRWD")
+            == ",".join(watchlist_timing_order()),
+            page.evaluate("Array.from(document.querySelectorAll('#watchlistLayout .qcard')).map(c=>c.dataset.symbol).join(',')"))
+        check("관심종목 지켜보는 카드 상태 순서(buy→watch→wait→hot→avoid)", page.evaluate(
+            "Array.from(document.querySelectorAll('#wWatchGrid .qcard')).map(c=>c.dataset.tone)")
+            == sorted(page.evaluate(
+                "Array.from(document.querySelectorAll('#wWatchGrid .qcard')).map(c=>c.dataset.tone)"),
+                key=lambda t: TONE_RANK.get(t, TONE_RANK["wait"])))
         check("관심종목 3테마 배지(방산·우주·AI 전력·사이버보안)", page.evaluate("""() => {
           const t = Array.from(document.querySelectorAll('#wWatchGrid .qtag-note')).map((e) => e.textContent.trim());
           return ['방산·우주', 'AI 전력', '사이버보안'].every((k) => t.filter((x) => x === k).length === 2);

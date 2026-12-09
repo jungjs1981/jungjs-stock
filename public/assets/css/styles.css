@@ -1207,6 +1207,31 @@ body[data-tab="watchlist"] .topbar-main .topbar-right { margin-left: 0; }
   .w-pick { font-size: 14.5px; }
 }
 
+/* 2년 저점 타점 백테스트 한 줄 — 관심종목·양자주 카드 (2026-12-10)
+   예: '2년 저점 승률 · 1달 73% (+2.7%) · 2주 53% · 30회' */
+.bt-line {
+  margin: 0; padding: 5px 9px; border-radius: 8px;
+  font-size: 12px; font-weight: 600; line-height: 1.45; letter-spacing: -0.01em;
+  color: var(--text-dim); word-break: keep-all;
+  font-variant-numeric: tabular-nums;
+  border: 1px dashed var(--border-soft);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.bt-line.is-good {
+  color: var(--up);
+  border-color: color-mix(in srgb, var(--up) 30%, var(--border-soft));
+  background: color-mix(in srgb, var(--up) 7%, transparent);
+}
+.bt-line.is-weak { color: var(--muted); }
+
+@media (max-width: 860px) {
+  .bt-line { font-size: 14px; padding: 6px 10px; }
+}
+
+@media (max-width: 560px) {
+  .bt-line { font-size: 14.5px; }
+}
+
 /* ==========================================================================
    ⭐ 관심종목 직접 검색·넣기·빼기 (2026-12-10)
    · 카드 위 검색 바 + 구글 로그인 안내 + 결과 목록

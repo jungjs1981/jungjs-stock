@@ -3,7 +3,8 @@
    --------------------------------------------------------------------------
    주식 탭은 두 화면으로 나뉜다.
      ① 전체 목록(#stockListView) — index.json 의 모든 종목을 카드로 보여 준다.
-        필터(전체/국내/미국/★관심/💼보유/매수 우위/🔥스윙) · 정렬(신호점수순/등락률순/기본순)
+        필터(전체/국내/미국/★관심/💼보유/매수 우위/🔥스윙) · 정렬(매수 타이밍순/등락률순/기본순)
+        매수 타이밍순(기본) = 스윙 추천·매수 우위 → 관망 → 매도 우위, 같은 묶음은 2년 승률·점수 높은 순
         한투 보유 종목(holdings.js)은 어떤 필터·정렬에서도 맨 위에 `보유` 배지로 온다.
      ② 종목 상세(#stockView)     — 카드를 누르면 #stock=SYMBOL 해시로 전환.
         브라우저 뒤로가기와 '← 전체 목록' 버튼이 모두 목록으로 돌아온다.
@@ -789,19 +790,58 @@
     return out;
   }
 
+  /** 기본 정렬용 묶음 — 0 스윙 추천·매수 우위 · 1 관망/중립 · 2 매도 우위 */
+  function timingGroup(st) {
+    if (Data.swingOf(st.symbol)) return 0;
+    const g = signalOf(st);
+    if (g && g.level === 'buy') return 0;
+    if (g && g.level === 'sell') return 2;
+    return 1;
+  }
+
+  /** 같은 묶음 안 순서 — 스윙 단기(0) → 스윙 중기(1) → 매수 우위만(2) */
+  function swingRank(st) {
+    const sw = Data.swingOf(st.symbol);
+    if (!sw) return 2;
+    return sw.type === 'mid' ? 1 : 0;
+  }
+
+  /** 2년 신호 승률 — 스윙 추천이면 그 승률, 아니면 과거 신호 승률(없으면 -1) */
+  function winOf(st) {
+    const sw = Data.swingOf(st.symbol);
+    if (sw && isFinite(sw.winRate)) return Number(sw.winRate);
+    if (isFinite(st.signalWinRate)) return Number(st.signalWinRate);
+    return -1;
+  }
+
+  /** 정렬용 점수 — 스윙 점수가 있으면 그 값, 아니면 신호 점수 */
+  function scoreOf(st) {
+    const sw = Data.swingOf(st.symbol);
+    if (sw && isFinite(sw.score)) return Number(sw.score);
+    const g = signalOf(st);
+    return g ? g.score : -99;
+  }
+
   /**
-   * 정렬 — 신호점수순·등락률순·기본순 모두에서 한투 보유 종목은 항상 맨 위에 온다.
-   * (보유끼리, 나머지끼리는 고른 정렬 순서를 그대로 지킨다)
+   * 정렬 — 신호점수순(기본)은 이제 '매수 타이밍 우선'이다.
+   *   ① 스윙 추천(단기→중기)·매수 우위 → ② 관망/보통 → ③ 매도 우위
+   *   같은 묶음 안에서는 2년 신호 승률(스윙은 스윙 승률) → 점수 → 등락률 순.
+   *   등락률순·기본순은 예전 그대로이고, 한투 보유 종목은 어떤 정렬에서도 맨 위에 온다.
    */
   function sortRows(rows) {
     const list = rows.slice();
     if (state.sort === 'change') {
       list.sort((a, b) => (b.changePercent == null ? -Infinity : b.changePercent) - (a.changePercent == null ? -Infinity : a.changePercent));
     } else if (state.sort === 'signal') {
-      const score = (st) => { const g = signalOf(st); return g ? g.score : -99; };
       list.sort((a, b) => {
-        const d = score(b) - score(a);
+        const d = timingGroup(a) - timingGroup(b);
         if (d) return d;
+        const s = swingRank(a) - swingRank(b);
+        if (s) return s;
+        const w = winOf(b) - winOf(a);              // 2년 승률 높은 순
+        if (w) return w;
+        const p = scoreOf(b) - scoreOf(a);          // 스윙 점수·신호 점수 높은 순
+        if (p) return p;
         const c = (b.changePercent == null ? -Infinity : b.changePercent) - (a.changePercent == null ? -Infinity : a.changePercent);
         if (c) return c;
         return String(a.name).localeCompare(String(b.name), 'ko');

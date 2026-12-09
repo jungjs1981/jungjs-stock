@@ -4,6 +4,7 @@
 public/ 을 로컬로 띄워 Playwright(Chromium)로 종수 관심종목 탭을 실제로 렌더링해 확인한다.
 
   · 탭 바에 '⭐ 종수 관심종목'이 있고, 누르면 watchlist.json 으로 현황판이 그려지는지
+  · 카드가 '매수 타이밍 좋은 순'(상태 buy→watch→wait→hot→avoid, 같으면 1차 예상 저점 가까운 순)으로 놓이는지
   · 보유 1종목(두산에너빌리티 — 보유 배지·강조) / 지켜보는 11종목(펩트론 + 미국 바이오 4 + 미국 3테마 6)이 섞이지 않고 나뉘는지
   · 미국 바이오 4종목(VRTX·GILD·LLY·CORT)과 미국 3테마 6종목 카드에 추천 사유 한 줄·테마 배지가 보이는지
   · 카드마다 현재가·등락률·상태 배지·1차 예상 저점/2차 바닥·MA5/MA20/RSI14·
@@ -60,6 +61,45 @@ PICK_SYMS = BIO + THEME_SYMS
 def check(name: str, ok: bool, detail: str = "") -> None:
     checks.append((name, ok, detail))
     print(("  ✓ " if ok else "  ✗ ") + name + (f" — {detail}" if detail and not ok else ""))
+
+
+# 매수 타이밍 정렬 규칙 — utils.js 의 U.sortByTiming 과 같다
+# 상태 순위(buy → watch → wait → hot → avoid) → 1차 예상 저점 절대 거리(0.5% 묶음)
+#   → 2년 저점 1달 승률 높은 순 → 정확한 거리 → 데이터 순서
+TONE_RANK = {"buy": 0, "watch": 1, "wait": 2, "hot": 3, "avoid": 4}
+DIST_BUCKET = 0.5
+
+
+def tone_rank(item: dict | None) -> int:
+    tone = ((item or {}).get("status") or {}).get("tone")
+    return TONE_RANK.get(tone, TONE_RANK["wait"])
+
+
+def near_of(item: dict | None) -> float:
+    d = ((item or {}).get("support1") or {}).get("distPct")
+    if isinstance(d, bool) or not isinstance(d, (int, float)):
+        return float("inf")
+    return abs(float(d))
+
+
+def win_of(item: dict | None) -> float:
+    """2년 저점 백테스트 1달 승률 — 없으면 -1"""
+    h = (((item or {}).get("backtest") or {}).get("h21")) or {}
+    w = h.get("winRate")
+    return -1.0 if w is None else float(w)
+
+
+def bucket_of(near: float) -> float:
+    return float("inf") if near == float("inf") else near / DIST_BUCKET
+
+
+def timing_order(rows: list[tuple[int, dict]]) -> list[str]:
+    """(원래 인덱스, 종목) 목록을 매수 타이밍 순으로 — JS 와 같은 키"""
+    def key(r):
+        idx, it = r
+        near = near_of(it)
+        return (tone_rank(it), bucket_of(near), -win_of(it), near, idx)
+    return [it["symbol"] for _, it in sorted(rows, key=key)]
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -119,18 +159,29 @@ def main() -> int:
     check("지지선(1차 MA20·2차 6개월 최저) 계산", all(
         i.get("support1", {}).get("value") and i.get("support2", {}).get("value")
         and i.get("ma5") and i.get("ma20") and i.get("rsi14") is not None for i in items))
+    check("2년 저점 백테스트 — 12종목 전부 신호·2주·1달 승률", all(
+        (i.get("backtest") or {}).get("signals") is not None
+        and ((i["backtest"].get("h10") or {}).get("winRate") is not None)
+        and ((i["backtest"].get("h21") or {}).get("winRate") is not None) for i in items),
+        json.dumps([(i.get("symbol"), (i.get("backtest") or {}).get("signals")) for i in items], ensure_ascii=False))
+    check("2년 저점 백테스트 — 2년 일봉(봉 400개 이상)", all(
+        (i.get("backtest") or {}).get("bars", 0) >= 400 for i in items),
+        json.dumps([(i.get("symbol"), (i.get("backtest") or {}).get("bars")) for i in items]))
     check("상세 차트 파일 data/s/034020.KS.json", os.path.exists(os.path.join(SYMBOL_DIR, "034020.KS.json")))
     check("상세 차트 파일 data/s/087010.KQ.json", os.path.exists(os.path.join(SYMBOL_DIR, "087010.KQ.json")))
     check("상세 차트 파일 data/s/VRTX.json", os.path.exists(os.path.join(SYMBOL_DIR, "VRTX.json")))
     missing_detail = [s for s in PICK_SYMS if not os.path.exists(os.path.join(SYMBOL_DIR, s + ".json"))]
     check("상세 차트 파일 data/s/{SYM}.json — 미국 10종목 전부", not missing_detail,
           ", ".join(missing_detail))
-    check("순서 — 보유 먼저, 지켜보는 종목은 바이오 → 방산·우주 → AI 전력 → 사이버보안",
+    check("데이터 순서 — 보유 먼저, 지켜보는 종목은 바이오 → 방산·우주 → AI 전력 → 사이버보안(화면은 매수 타이밍 순)",
           [i["symbol"] for i in items] == ["034020.KS", "087010.KQ"] + BIO + THEME_SYMS,
           json.dumps([i["symbol"] for i in items]))
 
-    exp_hold = [i["symbol"] for i in items if i.get("holding")]
-    exp_watch = [i["symbol"] for i in items if not i.get("holding")]
+    exp_hold = timing_order([(n, i) for n, i in enumerate(items) if i.get("holding")])
+    exp_watch = timing_order([(n, i) for n, i in enumerate(items) if not i.get("holding")])
+    check("정렬 기대값 — 지켜보는 종목 상태 순위 오름차순",
+          [tone_rank(by_sym[s]) for s in exp_watch] == sorted(tone_rank(by_sym[s]) for s in exp_watch),
+          json.dumps([(s, tone_rank(by_sym[s])) for s in exp_watch]))
 
     httpd = socketserver.TCPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -168,7 +219,27 @@ def main() -> int:
         hold_syms = page.evaluate("Array.from(document.querySelectorAll('#wHoldGrid .qcard')).map(c=>c.dataset.symbol)")
         watch_syms = page.evaluate("Array.from(document.querySelectorAll('#wWatchGrid .qcard')).map(c=>c.dataset.symbol)")
         check("보유 카드 = 두산에너빌리티", hold_syms == exp_hold, json.dumps(hold_syms))
-        check("지켜보는 카드 = 펩트론 + 미국 바이오 4 + 미국 3테마 6", watch_syms == exp_watch, json.dumps(watch_syms))
+        check("지켜보는 카드 11종목(펩트론 + 미국 바이오 4 + 미국 3테마 6) 매수 타이밍 순",
+              watch_syms == exp_watch, json.dumps(watch_syms))
+        ranks = [tone_rank(by_sym.get(s)) for s in watch_syms]
+        check("지켜보는 카드 — 상태 순서 buy → watch → wait → hot → avoid",
+              ranks == sorted(ranks), json.dumps(list(zip(watch_syms, ranks))))
+        near_pairs = [(a, b) for a, b in zip(watch_syms, watch_syms[1:])
+                      if tone_rank(by_sym.get(a)) == tone_rank(by_sym.get(b))]
+        check("지켜보는 카드 — 같은 상태 안에서는 1차 예상 저점 가까운 순(0.5% 묶음)",
+              all(bucket_of(near_of(by_sym.get(a))) <= bucket_of(near_of(by_sym.get(b))) for a, b in near_pairs),
+              json.dumps([(a, near_of(by_sym.get(a)), b, near_of(by_sym.get(b))) for a, b in near_pairs]))
+        tie_pairs = [(a, b) for a, b in near_pairs
+                     if bucket_of(near_of(by_sym.get(a))) == bucket_of(near_of(by_sym.get(b)))]
+        check("지켜보는 카드 — 거리가 비슷하면 2년 1달 승률 높은 순",
+              all(win_of(by_sym.get(a)) >= win_of(by_sym.get(b)) for a, b in tie_pairs),
+              json.dumps([(a, win_of(by_sym.get(a)), b, win_of(by_sym.get(b))) for a, b in tie_pairs]))
+        if any(r == 0 for r in ranks):
+            check("buy 종목이 있으면 지켜보는 맨 위가 buy", ranks[0] == 0,
+                  f"{watch_syms[0]} rank={ranks[0]}")
+        hold_ranks = [tone_rank(by_sym.get(s)) for s in hold_syms]
+        check("보유 카드 — 매수 타이밍 순",
+              hold_syms == exp_hold and hold_ranks == sorted(hold_ranks), json.dumps(hold_syms))
         names = page.evaluate("Array.from(document.querySelectorAll('#watchlistLayout .qname')).map(n=>n.textContent.trim())")
         check("한글 이름 표시", all(n in names for n in (
             "두산에너빌리티", "펩트론", "버텍스 파마슈티컬스", "코셉트 테라퓨틱스",
@@ -183,6 +254,20 @@ def main() -> int:
         check("미국 10종목 카드에 추천 사유 한 줄", len(pick_lines) == len(PICK_SYMS)
               and all("추천 사유" in t for t in pick_lines),
               json.dumps(pick_lines, ensure_ascii=False))
+        bt_lines = page.evaluate("Array.from(document.querySelectorAll('#watchlistLayout .bt-line')).map(e=>e.textContent.replace(/\\s+/g,' ').trim())")
+        check("카드마다 2년 저점 승률 한 줄(12장)", len(bt_lines) == len(items)
+              and all("2년 저점 승률" in t for t in bt_lines),
+              json.dumps(bt_lines[:3], ensure_ascii=False))
+        check("2년 저점 승률 줄 — 1달·2주 승률과 신호 횟수",
+              all(("1달" in t and "2주" in t and "회" in t) for t in bt_lines),
+              json.dumps(bt_lines[:3], ensure_ascii=False))
+        shown_syms = page.evaluate("Array.from(document.querySelectorAll('#watchlistLayout .qcard')).map(c=>c.dataset.symbol)")
+        bt_numbers_ok = True
+        for sym, t in zip(shown_syms, bt_lines):
+            h21 = (((by_sym.get(sym, {}).get("backtest") or {}).get("h21")) or {}).get("winRate")
+            if h21 is not None and f"1달 {int(h21 + 0.5)}%" not in t:
+                bt_numbers_ok = False
+        check("2년 저점 승률 숫자 = 데이터(h21 승률)", bt_numbers_ok, json.dumps(bt_lines[:3], ensure_ascii=False))
         check("추천 사유 내용(VRTX 1순위·GILD FDA·LLY 비만약·CORT 고위험)",
               any("1순위" in t for t in pick_lines) and any("FDA" in t for t in pick_lines)
               and any("비만약" in t for t in pick_lines) and any("고위험" in t for t in pick_lines),

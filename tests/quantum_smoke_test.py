@@ -48,6 +48,44 @@ def check(name: str, ok: bool, detail: str = "") -> None:
     print(("  ✓ " if ok else "  ✗ ") + name + (f" — {detail}" if detail and not ok else ""))
 
 
+# 매수 타이밍 정렬 규칙 — utils.js 의 U.sortByTiming 과 같다
+# 상태(buy→watch→wait→hot→avoid) → 저점 거리(0.5% 묶음) → 2년 1달 승률 → 거리 → 데이터 순서
+TONE_RANK = {"buy": 0, "watch": 1, "wait": 2, "hot": 3, "avoid": 4}
+DIST_BUCKET = 0.5
+
+
+def tone_rank(item: dict | None) -> int:
+    tone = ((item or {}).get("status") or {}).get("tone")
+    return TONE_RANK.get(tone, TONE_RANK["wait"])
+
+
+def near_of(item: dict | None) -> float:
+    d = ((item or {}).get("support1") or {}).get("distPct")
+    if isinstance(d, bool) or not isinstance(d, (int, float)):
+        return float("inf")
+    return abs(float(d))
+
+
+def win_of(item: dict | None) -> float:
+    h = (((item or {}).get("backtest") or {}).get("h21")) or {}
+    w = h.get("winRate")
+    return -1.0 if w is None else float(w)
+
+
+def timing_order(rows: list[tuple[int, dict]]) -> list[str]:
+    def key(r):
+        idx, it = r
+        near = near_of(it)
+        return (tone_rank(it), (float("inf") if near == float("inf") else near / DIST_BUCKET),
+                -win_of(it), near, idx)
+    return [it["symbol"] for _, it in sorted(rows, key=key)]
+
+
+def is_kr_item(it: dict) -> bool:
+    return (it.get("group") == "kr" or it.get("currency") == "KRW"
+            or str(it.get("symbol", "")).endswith((".KQ", ".KS")))
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=ROOT, **k)
@@ -69,11 +107,13 @@ def main() -> int:
         return 1
     expected = json.load(open(DATA, encoding="utf-8"))
     exp_items = expected.get("items") or []
-    exp_hold = [i["symbol"] for i in exp_items if i.get("holding")]
-    exp_kr = [i["symbol"] for i in exp_items
-              if not i.get("holding") and (i.get("group") == "kr" or i.get("currency") == "KRW"
-                                           or i.get("symbol", "").endswith((".KQ", ".KS")))]
-    exp_extra = [i["symbol"] for i in exp_items if not i.get("holding") and i["symbol"] not in exp_kr]
+    by_sym = {i.get("symbol"): i for i in exp_items}
+    unique_items = [i for i in exp_items if i.get("symbol")]
+    exp_hold = timing_order([(n, i) for n, i in enumerate(unique_items) if i.get("holding")])
+    exp_kr = timing_order([(n, i) for n, i in enumerate(unique_items)
+                           if not i.get("holding") and is_kr_item(i)])
+    exp_extra = timing_order([(n, i) for n, i in enumerate(unique_items)
+                              if not i.get("holding") and not is_kr_item(i)])
 
     httpd = socketserver.TCPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -112,6 +152,21 @@ def main() -> int:
         check("QTUM(디파이언스 양자 ETF) 카드 포함", "QTUM" in (hold_syms + extra_syms), json.dumps(extra_syms))
         check("QMCO 카드 없음", "QMCO" not in (hold_syms + extra_syms + kr_syms), json.dumps(hold_syms + extra_syms))
         check("국내 양자보안 4종목 카드", kr_syms == exp_kr, json.dumps(kr_syms))
+        for label, syms in (("보유", hold_syms), ("추가 관련주", extra_syms), ("국내", kr_syms)):
+            ranks = [tone_rank(by_sym.get(s)) for s in syms]
+            check(f"{label} 카드 — 매수 타이밍 순(buy→watch→wait→hot→avoid)", ranks == sorted(ranks),
+                  json.dumps(list(zip(syms, ranks))))
+        bt_lines = page.evaluate("Array.from(document.querySelectorAll('#quantumLayout .bt-line')).map(e=>e.textContent.replace(/\\s+/g,' ').trim())")
+        check("카드마다 2년 저점 승률 한 줄(14장)", len(bt_lines) == len(unique_items)
+              and all("2년 저점 승률" in t and "1달" in t and "2주" in t for t in bt_lines),
+              json.dumps(bt_lines[:3], ensure_ascii=False))
+        shown = page.evaluate("Array.from(document.querySelectorAll('#quantumLayout .qcard')).map(c=>c.dataset.symbol)")
+        bt_ok = True
+        for sym, t in zip(shown, bt_lines):
+            h21 = (((by_sym.get(sym, {}).get("backtest") or {}).get("h21")) or {}).get("winRate")
+            if h21 is not None and f"1달 {int(h21 + 0.5)}%" not in t:
+                bt_ok = False
+        check("2년 저점 승률 숫자 = 데이터(h21 승률)", bt_ok, json.dumps(bt_lines[:3], ensure_ascii=False))
         kr_prices = page.evaluate("Array.from(document.querySelectorAll('#qKrGrid .qcard .qprice')).map(e=>e.textContent.trim())")
         check("국내 종목 원화 표기(‘원’)", bool(kr_prices) and all(t.endswith("원") and "," in t for t in kr_prices),
               json.dumps(kr_prices, ensure_ascii=False))

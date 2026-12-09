@@ -6,7 +6,10 @@
    저점·지지선 현황판을 세 섹션으로 나눠 그린다. (원화 종목은 '26,350원' 으로 표기)
 
    · 상단: 진입 가이드 한 줄 + 갱신 시각 + 요약 칩 + (로그인 시) 토스 보유 합산 평가손익
-   · 보유 종목 카드에는 '보유' 배지와 강조 테두리를 붙여 비보유 종목과 구분한다
+   · 카드는 '매수 타이밍 좋은 순'으로 놓는다 — 보유·추가 관련주·국내 세 섹션 모두
+     (상태 buy → watch → wait → hot → avoid, 같으면 1차 예상 저점 가까운 순,
+       거리가 비슷하면 2년 저점 백테이트 1달 승률 높은 순 — U.sortByTiming)
+   · 카드에 2년 저점 타점 백테이트 한 줄(1달·2주 승률·평균 수익률·신호 횟수)을 붙인다
    · 토스 로그인(`jungjs1981@gmail.com`)이면 카드에 내 평단·수량·평가손익(수수료·세금 반영 후)을 붙인다.
      보유 정보는 오라클 제어 API `GET /api/toss-holdings`(holdings.js)에서 오고,
      없거나 실패하면 이 탭은 원래 화면(quantum.json) 그대로다 — 개인 계좌 정보는 저장하지 않는다.
@@ -239,9 +242,9 @@
     }
 
     const items = state.items.filter((i) => i && i.symbol);
-    const holding = items.filter((i) => i.holding);
-    const kr = items.filter((i) => !i.holding && isKr(i));
-    const extra = items.filter((i) => !i.holding && !isKr(i));
+    const holding = U.sortByTiming(items.filter((i) => i.holding));
+    const kr = U.sortByTiming(items.filter((i) => !i.holding && isKr(i)));
+    const extra = U.sortByTiming(items.filter((i) => !i.holding && !isKr(i)));
 
     if (els.qHoldGrid) els.qHoldGrid.innerHTML = holding.map((i) => cardHtml(i)).join('');
     if (els.qWatchGrid) els.qWatchGrid.innerHTML = extra.map((i) => cardHtml(i)).join('');
@@ -353,6 +356,7 @@
       </div>
 
       ${own ? ownHtml(own) : ''}
+      ${item.backtest ? U.backtestHtml(item.backtest, 'q-bt') : ''}
       <div class="qlevels">
         ${levelHtml('1차 예상 저점', s1.label || 'MA20', s1, false, item.currency)}
         ${s1.alt ? levelHtml('└ 20일 저점', '', s1.alt, true, item.currency) : ''}

@@ -588,20 +588,38 @@
     return held.concat(list.filter((it) => !holdListOf(it.market).length));
   }
 
+  /**
+   * 기본 정렬(매수 타이밍순) — ① 스윙 추천(단기→중기)·매수 우위 → ② 관망/보통 → ③ 매도 우위
+   *   같은 묶음 안에서는 스윙(과거 신호) 승률 → 점수 → 등락률 순. 거래대금순·등락률순은 그대로.
+   */
   function sortCoinRows(list) {
     const score = (it) => { const g = signalOf(it); return g ? g.score : -99; };
+    const group = (it) => {
+      if (it.swing) return 0;
+      const g = signalOf(it);
+      if (g && g.level === 'buy') return 0;
+      if (g && g.level === 'sell') return 2;
+      return 1;
+    };
+    const swingFirst = (it) => (it.swing ? (it.swing.type === 'mid' ? 1 : 0) : 2);
+    const win = (it) => {
+      if (it.swing && isFinite(it.swing.winRate)) return Number(it.swing.winRate);
+      const bt = it.signalBacktest;
+      if (bt && isFinite(bt.winRate)) return Number(bt.winRate);
+      return -1;
+    };
+    const swScore = (it) => (it.swing && isFinite(it.swing.score) ? Number(it.swing.score) : score(it));
     if (state.sort === 'value') {
       list.sort((a, b) => ((b.tradeValue24h || -1) - (a.tradeValue24h || -1)) || ((a.rank || 999) - (b.rank || 999)));
     } else if (state.sort === 'change') {
       list.sort((a, b) => ((b.changePercent == null ? -Infinity : b.changePercent) - (a.changePercent == null ? -Infinity : a.changePercent)));
     } else {
-      list.sort((a, b) => {
-        const d = score(b) - score(a);
-        if (d) return d;
-        const c = (b.changePercent == null ? -Infinity : b.changePercent) - (a.changePercent == null ? -Infinity : a.changePercent);
-        if (c) return c;
-        return String(a.name).localeCompare(String(b.name), 'ko');
-      });
+      list.sort((a, b) => (group(a) - group(b))
+        || (swingFirst(a) - swingFirst(b))
+        || (win(b) - win(a))
+        || (swScore(b) - swScore(a))
+        || (b.changePercent == null ? -Infinity : b.changePercent) - (a.changePercent == null ? -Infinity : a.changePercent)
+        || String(a.name).localeCompare(String(b.name), 'ko'));
     }
     return list;
   }

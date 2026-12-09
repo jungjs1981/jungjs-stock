@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -70,6 +71,17 @@ UNIVERSE = [
 LOW20_DAYS = 20
 LOW6M_DAYS = 126  # 6개월 ≈ 126 거래일
 NEAR_PCT = 3.0    # 1차 예상 저점 '근접' 기준(%)
+
+# 2년 저점 타점 백테스트 — "20일선 부근까지 눌렸을 때 사면 2주·1달 뒤 어땠나"
+#   ① 종가가 MA20 대비 -2.5% ~ +2.0%  ② 종가 >= MA60 * 0.98  ③ RSI14 < 60
+#   같은 신호는 5거래일 쿨다운, 신호일 종가에 사서 10거래일(2주)·21거래일(1달) 뒤 종가로 평가
+DIP_COOLDOWN = 5
+DIP_BAND_BELOW = -2.5
+DIP_BAND_ABOVE = 2.0
+DIP_MA60_FLOOR = 0.98
+DIP_RSI_MAX = 60
+DIP_HORIZONS = ((10, "2주"), (21, "1달"))
+DIP_MIN_BARS = 61
 
 
 # --------------------------------------------------------------------------- #
@@ -132,6 +144,113 @@ def lows_of(candles, count: int):
 # --------------------------------------------------------------------------- #
 # 상태 배지
 # --------------------------------------------------------------------------- #
+def _dip_bars(candles) -> list[dict]:
+    """유효한 종가 봉만 — 지수(index)가 신호 계산과 어긋나지 않게 종가·시각을 함께 남긴다."""
+    out: list[dict] = []
+    for c in candles or []:
+        if not isinstance(c, dict):
+            continue
+        try:
+            v = float(c.get("c"))
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(v) and v > 0:
+            out.append({"c": v, "t": c.get("t")})
+    return out
+
+
+def dip_signal_indexes(candles) -> list[int]:
+    """저점 타점(1차 예상 저점 부근) 신호가 난 봉 인덱스 — 5거래일 쿨다운 적용.
+
+    카드의 1차 예상 저점(MA20)을 그대로 기준으로 쓴다.
+    """
+    closes = [b["c"] for b in _dip_bars(candles)]
+    n = len(closes)
+    if n < DIP_MIN_BARS:
+        return []
+    ma20s = curate.sma(closes, 20)
+    ma60s = curate.sma(closes, 60)
+    rsis = curate.rsi(closes, curate.RSI_PERIOD)
+    out: list[int] = []
+    last = -10 ** 9
+    for i in range(n):
+        ma20, ma60, rsi = ma20s[i], ma60s[i], rsis[i]
+        if ma20 is None or ma60 is None or rsi is None or ma20 <= 0:
+            continue
+        d = (closes[i] / ma20 - 1) * 100
+        if d < DIP_BAND_BELOW or d > DIP_BAND_ABOVE:
+            continue
+        if closes[i] < ma60 * DIP_MA60_FLOOR:
+            continue
+        if rsi >= DIP_RSI_MAX:
+            continue
+        if i - last < DIP_COOLDOWN:
+            continue
+        last = i
+        out.append(i)
+    return out
+
+
+def dip_backtest(candles) -> dict | None:
+    """2년 일봉 저점 타점 백테스트 — 신호 뒤 2주(10)·1달(21) 거래일 성적.
+
+    카드에 한 줄로 보이는 값: 1달·2주 승률(%), 평균 수익률(%), 신호 횟수.
+    """
+    bars = _dip_bars(candles)
+    closes = [b["c"] for b in bars]
+    n = len(closes)
+    if n < DIP_MIN_BARS:
+        return None
+    signals = dip_signal_indexes(candles)
+
+    def horizon(days: int) -> dict:
+        rets = [(closes[i + days] / closes[i] - 1) * 100 for i in signals if i + days < n]
+        if not rets:
+            return {"days": days, "trades": 0, "winRate": None, "avgReturn": None}
+        wins = sum(1 for r in rets if r > 0)
+        return {
+            "days": days,
+            "trades": len(rets),
+            "winRate": round(wins / len(rets) * 100, 1),
+            "avgReturn": round(sum(rets) / len(rets), 2),
+        }
+
+    bt = {
+        "range": "2y",
+        "bars": n,
+        "signals": len(signals),
+        "cooldown": DIP_COOLDOWN,
+        "band": [DIP_BAND_BELOW, DIP_BAND_ABOVE],
+        "ma60Floor": DIP_MA60_FLOOR,
+        "rsiMax": DIP_RSI_MAX,
+    }
+    for days, _label in DIP_HORIZONS:
+        bt[f"h{days}"] = horizon(days)
+    if signals:
+        bt["lastSignal"] = bars[signals[-1]]["t"]
+    return bt
+
+
+def backtest_text(bt: dict | None) -> str:
+    """카드 한 줄용 문구 — '2년 저점 승률 · 1달 73% (+2.7%) · 2주 53% · 30회'"""
+    if not bt:
+        return "2년 저점 승률 — (일봉 부족)"
+    signals = int(bt.get("signals") or 0)
+    if not signals:
+        return "2년 저점 승률 — 2년간 저점 타점 신호 없음"
+    parts = []
+    for days, label in reversed(DIP_HORIZONS):          # 1달 → 2주 순서
+        h = bt.get(f"h{days}") or {}
+        wr = h.get("winRate")
+        if wr is None:
+            parts.append(f"{label} —")
+            continue
+        avg = h.get("avgReturn")
+        ret = f" ({avg:+.1f}%)" if avg is not None else ""
+        parts.append(f"{label} {wr:.0f}%{ret}")
+    return "2년 저점 승률 · " + " · ".join(parts) + f" · {signals}회"
+
+
 def status_of(price, ma5, ma20, rsi, prev_rsi, d_ma20):
     """저점/반등 상태 배지 — 위에서부터 먼저 맞는 하나를 고른다."""
     if rsi is not None and rsi <= 30:
@@ -227,6 +346,7 @@ def compute_item(meta: dict, stock: dict) -> dict:
         }
 
     status = status_of(price, ma5, ma20, rsi, prev_rsi, d_ma20)
+    backtest = dip_backtest(candles)
 
     change = price - prev_close
     return {
@@ -263,6 +383,7 @@ def compute_item(meta: dict, stock: dict) -> dict:
             "distPct": d_low6m,
         },
         "status": status,
+        "backtest": backtest,
         "spark": curate.spark_closes(candles, 30) or [],
         "bars": len(closes),
         "updatedAt": stock.get("updatedAt"),
