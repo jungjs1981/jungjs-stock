@@ -142,55 +142,13 @@
   "AVAV"
  ],
  "_auto": {
-  "updatedAt": "2026-12-10T04:58:49+09:00",
+  "updatedAt": "2026-12-10T06:13:03+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 126,
-  "addedCount": 3,
-  "removedCount": 5,
-  "added": [
-   {
-    "symbol": "060720.KQ",
-    "name": "KH바텍",
-    "momentum20": 54.22
-   },
-   {
-    "symbol": "MBX",
-    "name": "MBX Biosciences, Inc.",
-    "momentum20": 40.35
-   },
-   {
-    "symbol": "AVAV",
-    "name": "AeroVironment, Inc.",
-    "momentum20": 14.84
-   }
-  ],
-  "removed": [
-   {
-    "symbol": "TSLA",
-    "name": "Tesla, Inc.",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 39.5 중립"
-   },
-   {
-    "symbol": "CVX",
-    "name": "Chevron Corporation",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 46.2 중립"
-   },
-   {
-    "symbol": "BA",
-    "name": "The Boeing Company",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 37.3 중립"
-   },
-   {
-    "symbol": "PEP",
-    "name": "PepsiCo, Inc.",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 38.3 중립"
-   },
-   {
-    "symbol": "012330.KS",
-    "name": "현대모비스",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 49.3 중립"
-   }
-  ],
+  "kept": 129,
+  "addedCount": 0,
+  "removedCount": 0,
+  "added": [],
+  "removed": [],
   "floorKept": [],
   "noData": 0
  }
