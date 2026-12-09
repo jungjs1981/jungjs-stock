@@ -8,6 +8,7 @@
   · 보조 글자(등락률·평단·거래대금·지표 라벨·탭·버튼) 14~15px
   · 배지·태그·칩 13~13.5px (2차에서 11~12px대를 모두 끌어올림)
   · 화면에 보이는 글씨 중 12.5px 미만은 없어야 한다(전체 훑기).
+  · 390/360/320px 에서 가로 넘침·탭 잘림·칩 겹침이 없어야 한다.
 
 실제 Chromium을 390x844(폰)로 띄워 모든 탭의 getComputedStyle(fontSize)를 읽고,
 가로 스크롤·글자 잘림 없이 목표 크기에 닿았는지 확인한다.
@@ -387,6 +388,28 @@ def run(p) -> int:
         np_.wait_for_timeout(700)
         check_overflow(np_, "360px 양자주")
         nctx.close()
+
+        # ── 아주 좁은 폰 320px — 탭 4개가 칩과 겹치지 않고 글자가 잘리지 않는지 ──
+        wctx = browser.new_context(viewport={"width": 320, "height": 800}, is_mobile=True,
+                                   has_touch=True, device_scale_factor=2)
+        wp = wctx.new_page()
+        wp.goto(base, wait_until="networkidle")
+        wp.wait_for_selector(".stock-card", timeout=20000)
+        wp.wait_for_timeout(900)
+        check_overflow(wp, "320px 주식 목록")
+        geo = wp.evaluate("""() => {
+          const tabs = document.querySelector('#tabNav').getBoundingClientRect();
+          const chip = document.querySelector('#dataChip').getBoundingClientRect();
+          const overlap = !(tabs.right <= chip.left || chip.right <= tabs.left
+                            || tabs.bottom <= chip.top || chip.bottom <= tabs.top);
+          const clipped = Array.from(document.querySelectorAll('#tabNav .tab'))
+            .filter((b) => b.scrollWidth > b.clientWidth + 1).length;
+          return { overlap, clipped, tabs: [Math.round(tabs.left), Math.round(tabs.right)],
+                   chip: [Math.round(chip.left), Math.round(chip.right)] };
+        }""")
+        check("320px · 탭 4개 글자 잘림 없음", geo["clipped"] == 0, str(geo))
+        check("320px · 탭과 데이터 칩이 겹치지 않음", not geo["overlap"], str(geo))
+        wctx.close()
 
         # ── 데스크톱 회귀(그대로여야 한다) ─────────────────────
         dctx = browser.new_context(viewport={"width": 1440, "height": 1000})

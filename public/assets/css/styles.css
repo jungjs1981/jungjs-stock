@@ -1718,3 +1718,21 @@ html[data-theme="light"] .ex-chip.is-upbit {
   .tabs .tab[data-tab="quantum"] .tab-emoji { font-size: 14px; }
   .metric .k .info { font-size: 13px; width: 17px; height: 17px; }
 }
+
+/* 아주 좁은 폰(≤340px): 상단 데이터 칩을 탭 아랫줄로 내리고 탭은 폭을 꽉 채운다
+   — 14px 글자로도 '종수 관심종목'이 잘리지 않게 (2026-12-09) */
+@media (max-width: 340px) {
+  .topbar-main,
+  body[data-tab="coin"] .topbar-main {
+    grid-template-areas:
+      "brand right"
+      "tabs  tabs"
+      "chip  chip"
+      "search search";
+  }
+  .topbar-main .data-chip { justify-self: start; }
+  .tabs { display: flex; width: 100%; }
+  .tabs .tab { flex: 1 1 0; justify-content: center; padding: 0 5px; font-size: 13.5px; gap: 3px; }
+  .tabs .tab .tab-emoji { display: none; }
+  .tabs .tab .tab-badge { display: none; }
+}
