@@ -510,3 +510,41 @@
   .ts-cell small { display: none; }
   .ts-level { font-size: 14px; }
 }
+
+/* ==========================================================================
+   📱 /auto 가독성 2차 — 13px 이하 글씨 한 단계 더 (2026-12-09)
+   사이트 본문과 같은 기준: 운영 정보·규칙·상태 배지 13~14px,
+   토스 예정가 칸 이름·태그 13px, 보조 숫자 12.5px 이상.
+   ========================================================================== */
+@media (max-width: 720px) {
+  .auto-summary .muted { font-size: 13.5px; }
+  .auto-banner { font-size: 14px; line-height: 1.6; }
+  .ghost-btn { font-size: 13.5px; }
+  .state-pill { height: 25px; font-size: 13px; padding: 0 10px; }
+  .bot-meta { font-size: 14px; line-height: 1.55; }
+  .bot-meta dt { font-size: 13px; }
+  .bot-rules li { font-size: 14px; line-height: 1.6; }
+  .bot-sub, .bot-rules-n { font-size: 14px; }
+  .stopped-hint { font-size: 13.5px; }
+  .bot-stopped > summary { font-size: 14.5px; }
+  .auto-foot { font-size: 13.5px; line-height: 1.7; }
+  .auto-foot .mono, .mono { font-size: 12.5px; }
+  .tab-count { font-size: 13px; }
+  .auto-tab { font-size: 14px; }
+  .toss-sub { font-size: 13.5px; }
+  .toss-tag { font-size: 13px; height: 25px; }
+  .toss-tag.is-total { font-size: 13px; }
+  .toss-price span { font-size: 13px; }
+  .ts-label { font-size: 13px; }
+  .ts-cell small { font-size: 12.5px; }
+  .ts-level { font-size: 15px; }
+  .toss-more { font-size: 13.5px; }
+  .toss-tiers { font-size: 14px; }
+  .toss-tiers td:nth-child(1), .toss-tiers th { font-size: 13.5px; }
+  .toss-tiers td:nth-child(2) { font-size: 13.5px; }
+  .toss-tiers td:nth-child(4), .toss-tiers td:nth-child(5) { font-size: 13.5px; }
+  .toss-tiers small.gap-down, .toss-tiers small.gap-up { font-size: 12.5px; }
+  .toss-card .toss-foot { font-size: 13.5px; }
+  .toss-empty, .bot-empty { font-size: 14px; }
+  .auto-dialog p { font-size: 14.5px; }
+}

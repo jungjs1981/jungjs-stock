@@ -357,13 +357,38 @@
     return U.fmtCoinQty(q);
   }
 
-  /** 카드 한 줄 — '빗썸 · 평단 133원 · 단기' */
+  /** 거래소 코드 → 칩 색 클래스 (빗썸 = 주황·코랄, 업비트 = 파랑·인디고) */
+  function exchangeClass(h) {
+    const raw = String((h && (h.exchange || h.exchangeLabel)) || '').toLowerCase();
+    if (raw.indexOf('bithumb') >= 0 || raw.indexOf('빗썸') >= 0) return 'is-bithumb';
+    if (raw.indexOf('upbit') >= 0 || raw.indexOf('업비트') >= 0) return 'is-upbit';
+    return 'is-other';
+  }
+
+  /** 거래소 컬러 칩 — 어느 거래소 보유분인지 한눈에 보이게 */
+  function exchangeChip(h, extraClass) {
+    const label = (h && h.exchangeLabel) || '';
+    if (!label) return '';
+    return '<span class="ex-chip ' + exchangeClass(h) + (extraClass ? ' ' + extraClass : '') + '">' +
+      U.escapeHtml(label) + '</span>';
+  }
+
+  /** 카드 한 줄 — '빗썸 · 평단 133원 · 단기' (툴팁·aria-label·테스트용 텍스트) */
   function holdLineText(h) {
     const bits = [];
     if (h.exchangeLabel) bits.push(h.exchangeLabel);
     if (h.entryPrice != null) bits.push('평단 ' + fmtPx(h.entryPrice));
     if (h.strategy) bits.push(h.strategy);
     return bits.join(' · ');
+  }
+
+  /** 카드 한 줄(HTML) — [빗썸 칩] 평단 133원 · 단기 */
+  function holdLineHtml(h) {
+    const bits = [];
+    if (h.entryPrice != null) bits.push('평단 ' + fmtPx(h.entryPrice));
+    if (h.strategy) bits.push(h.strategy);
+    return exchangeChip(h) +
+      (bits.length ? '<span class="hold-rest">' + U.escapeHtml(bits.join(' · ')) + '</span>' : '');
   }
 
   /** 툴팁 — 수량·수익률·봇까지 */
@@ -511,7 +536,7 @@
 
     const holdHtml = held
       ? `<div class="sc-hold sc-hold-coin">` +
-          holds.map((h) => `<span class="hold-line" title="${U.escapeHtml(holdTitle(h))}">${U.escapeHtml(holdLineText(h))}</span>`).join('') +
+          holds.map((h) => `<span class="hold-line" title="${U.escapeHtml(holdLineText(h) + ' — ' + holdTitle(h))}">${holdLineHtml(h)}</span>`).join('') +
         '</div>'
       : '';
 
@@ -765,7 +790,7 @@
       if (h.botLabel) bits.push(h.botLabel);
       return '<div class="chc-row">' +
         '<div class="chc-top">' +
-          `<span class="chc-ex">${U.escapeHtml(h.exchangeLabel || '')}</span>` +
+          exchangeChip(h, 'chc-ex') +
           (h.strategy ? `<span class="chc-tag">${U.escapeHtml(h.strategyLabel || h.strategy)}</span>` : '') +
           ret +
         '</div>' +

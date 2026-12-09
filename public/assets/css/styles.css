@@ -1539,3 +1539,182 @@ body[data-tab="watchlist"] .topbar-main .topbar-right { margin-left: 0; }
   .th-grid { grid-template-columns: 1fr 1fr; gap: 7px; }
   .th-v { font-size: 16px; }
 }
+
+/* ==========================================================================
+   🏷️ 코인 거래소 컬러 칩 — 빗썸 / 업비트 (2026-12-09)
+   · 코인 보유 카드·상세의 '빗썸 · 평단 133원 · 단기' 줄에서 어느 거래소
+     보유분인지 한눈에 보이도록 거래소 이름을 색 배지로 띄운다.
+   · 빗썸 = 주황·코랄, 업비트 = 파랑·인디고. 다크·라이트 모두 대비를 맞춘다.
+   ========================================================================== */
+.ex-chip {
+  display: inline-flex; align-items: center; flex: 0 0 auto;
+  padding: 1px 8px; border-radius: 7px; border: 1px solid transparent;
+  font-size: 11.5px; font-weight: 800; line-height: 18px; letter-spacing: 0.005em;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ex-chip.is-bithumb {
+  color: #ff9c4a; background: rgba(255, 138, 61, 0.17);
+  border-color: rgba(255, 138, 61, 0.52);
+}
+.ex-chip.is-upbit {
+  color: #7aaaff; background: rgba(76, 141, 255, 0.18);
+  border-color: rgba(76, 141, 255, 0.55);
+}
+.ex-chip.is-other {
+  color: var(--text-dim); background: var(--panel-2); border-color: var(--border);
+}
+html[data-theme="light"] .ex-chip.is-bithumb {
+  color: #b0430a; background: rgba(255, 122, 40, 0.16);
+  border-color: rgba(203, 83, 8, 0.45);
+}
+html[data-theme="light"] .ex-chip.is-upbit {
+  color: #1d4ed8; background: rgba(37, 99, 235, 0.12);
+  border-color: rgba(37, 99, 235, 0.42);
+}
+/* 카드 보유 줄: [칩] 평단 133원 · 단기 — 좁아지면 뒤 문장만 말줄임 */
+.sc-hold-coin .hold-line {
+  display: flex; align-items: baseline; gap: 6px; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: clip;
+}
+.sc-hold-coin .hold-line .hold-rest {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chc-top .ex-chip.chc-ex { font-size: 13px; line-height: 20px; padding: 1px 9px; }
+
+/* ==========================================================================
+   📱 모바일 가독성 2차 — 13px 이하 글씨를 한 단계 더 (2026-12-09)
+   사용자: "근데 글씨 크기가 작아 나이제 나이가 ㅜㅜ"
+   · 1차(위 860/560px 블록)에서 남아 있던 10.5~13px대 글씨를
+     보조 텍스트 14~15px, 배지·태그 13~13.5px 로 올린다.
+   · 데스크톱(861px 이상)은 손대지 않는다 — 아래는 모두 860px 이하 전용.
+   ========================================================================== */
+@media (max-width: 860px) {
+  /* ── 상단 바 · 탭 · 버튼 ─────────────────────────────────── */
+  .topbar-main .data-chip { font-size: 13px; height: 32px; }
+  .data-chip #dataChipShort, .data-chip #dataChipText { font-size: 13px; }
+  .count, .list-title .count { min-width: 22px; height: 22px; font-size: 13px; }
+  .tab-badge { font-size: 12px; }
+  .tabs .tab { height: 34px; font-size: 14px; }
+  .tabs .tab .tab-emoji { font-size: 14px; }
+  .auto-nav { font-size: 14px; }
+  .search-item .nm small { font-size: 13px; }
+  .search-item .tag { font-size: 13px; }
+  .search-results .group-title { font-size: 13px; }
+
+  /* ── 목록 카드 (주식·코인 공통) ──────────────────────────── */
+  .list-sub { font-size: 14px; }
+  .list-note { font-size: 14px; line-height: 1.6; }
+  .tool-btn, .list-actions .tool-btn { font-size: 14px; }
+  .list-toolbar .seg button, .chart-toolbar .seg button, #rangeSeg button { font-size: 14px; }
+  .seg button .n, .list-toolbar .filter-seg button .n { font-size: 12.5px; }
+  .sc-meta { font-size: 13.5px; }
+  .sc-meta .tag, .sc-meta .qtag-hold, .sc-meta .outside-tag { font-size: 13px; line-height: 19px; }
+  .swing-tag { font-size: 13px; line-height: 19px; }
+  .bt-chip { font-size: 13px; padding: 2px 8px; }
+  .sig-badge { font-size: 13.5px; }
+  .sc-hold { font-size: 14.5px; line-height: 1.5; }
+  .sc-hold-coin .hold-line { font-size: 14.5px; line-height: 1.5; }
+  .sc-hold-coin { gap: 4px; }
+
+  /* ── 종목 상세 ───────────────────────────────────────────── */
+  .badge { font-size: 13px; }
+  .src { font-size: 13px; }
+  .metric .k { font-size: 14px; }
+  .metric .k .info { font-size: 12px; width: 17px; height: 17px; }
+  .metric .s { font-size: 14px; }
+  .quote-sub { font-size: 14px; line-height: 1.55; }
+  .range-ends { font-size: 13.5px; }
+  .seg.sm button { font-size: 13.5px; }
+  .sub-head { font-size: 13.5px; }
+  .rsi-value { font-size: 13.5px; }
+  .chart-legend { font-size: 13.5px; gap: 8px 14px; line-height: 1.7; }
+  .chart-legend b { font-size: 13px; }
+  .bt-sub small { font-size: 13.5px; }
+  .memo-status, .memo-foot { font-size: 13.5px; }
+  .page-foot { font-size: 13.5px; line-height: 1.7; }
+  .sb-level, .sb-reason { font-size: 14px; }
+  .swing-skip-k { font-size: 14px; }
+  .swing-item .k { font-size: 13.5px; }
+  .swing-item .s { font-size: 13.5px; }
+  .swing-period, .swing-wr { font-size: 14px; }
+  .swing-note { font-size: 13.5px; }
+  .an-updated, .an-tag, .an-news-meta, .an-foot, .an-src { font-size: 13.5px; }
+  .an-orig { font-size: 14px; }
+
+  /* ── 코인 탭 ─────────────────────────────────────────────── */
+  .coin-rank, .coin-card .coin-rank { font-size: 13px; padding: 1px 7px; }
+  .coin-value { font-size: 14px; }
+  .coin-value .cv-split { font-size: 13px; }
+  .hold-line .ex-chip { font-size: 13px; line-height: 19px; padding: 1px 8px; }
+  .chc-head { font-size: 15px; }
+  .chc-count, .chc-tag { font-size: 13px; line-height: 20px; }
+  .chc-sub { font-size: 14.5px; }
+  .swing-badge { font-size: 13.5px; }
+  .coin-layout .auto-btn, .coin-layout .list-actions .auto-btn { font-size: 13.5px; }
+
+  /* ── 양자주 · 종수 관심종목 ──────────────────────────────── */
+  .q-guide { font-size: 14px; }
+  .q-updated, .qchip { font-size: 13.5px; }
+  .q-section-head .count { font-size: 13px; }
+  .q-section-sub { font-size: 14px; }
+  .qtag { font-size: 13px; line-height: 19px; }
+  .qticker { font-size: 13.5px; }
+  .qstatus { font-size: 13.5px; }
+  .qk { font-size: 14px; }
+  .qk small { font-size: 13px; }
+  .qdist { font-size: 13.5px; }
+  .qinds { font-size: 13.5px; }
+  .q-note { font-size: 13.5px; line-height: 1.6; }
+  .q-note code { font-size: 12.5px; }
+  .qchg { font-size: 14.5px; }
+  .qtoss-head { font-size: 14px; }
+  .qtoss-k { font-size: 13px; }
+  .qtoss-at { font-size: 12.5px; }
+  .qtoss-krw { font-size: 14px; }
+  .qtoss-pnl em { font-size: 13.5px; }
+  .qown-k { font-size: 13px; }
+  .qown-qty { font-size: 13.5px; }
+  .qown-pnl em { font-size: 13.5px; }
+  .th-k, .th-note { font-size: 13px; }
+  .th-at { font-size: 12.5px; }
+  .th-title { font-size: 14.5px; }
+}
+
+/* 폰(≤560): 한 단계 더 — 보조 글씨 14.5~15px, 배지 13~13.5px */
+@media (max-width: 560px) {
+  .tabs .tab { font-size: 14px; padding: 0 7px; }
+  .tabs .tab .tab-emoji { font-size: 14px; }
+  .coin-layout .auto-btn, .coin-layout .list-actions .auto-btn { font-size: 14px; }
+  .coin-card .coin-rank { font-size: 13px; }
+  .list-sub, .list-note { font-size: 14.5px; }
+  .sc-meta { font-size: 13.5px; }
+  .sc-meta .tag, .sc-meta .qtag-hold, .sc-meta .outside-tag, .swing-tag { font-size: 13px; }
+  .sig-badge { font-size: 13.5px; }
+  .bt-chip { font-size: 13px; }
+  .sc-hold, .sc-hold-coin .hold-line { font-size: 15px; }
+  .hold-line .ex-chip { font-size: 13px; }
+  .coin-value { font-size: 14.5px; }
+  .coin-value .cv-split { font-size: 13px; }
+  .coin-rank { font-size: 13px; }
+  .chc-sub { font-size: 15px; }
+  .metric .k, .metric .s { font-size: 14.5px; }
+  .quote-sub { font-size: 14.5px; }
+  .chart-legend { font-size: 14px; }
+  .q-guide { font-size: 14.5px; }
+  .q-section-sub { font-size: 14.5px; }
+  .qk { font-size: 14.5px; }
+  .qinds { font-size: 14px; }
+  .qstatus { font-size: 13.5px; }
+  .q-note, .q-updated, .qchip { font-size: 14px; }
+  .qown-k { font-size: 13.5px; }
+  .qown-qty { font-size: 14px; }
+  .qtoss-k { font-size: 13.5px; }
+  .qtoss-head, .qtoss-krw { font-size: 14.5px; }
+  .swing-period, .swing-wr, .swing-item .k, .swing-item .s, .swing-note { font-size: 14px; }
+}
+
+/* 탭 이모지도 글자와 같은 크기로 (⚛️ 는 data-tab 선택자 규칙이 더 세서 따로) */
+@media (max-width: 860px) {
+  .tabs .tab[data-tab="quantum"] .tab-emoji { font-size: 14px; }
+  .metric .k .info { font-size: 13px; width: 17px; height: 17px; }
+}
