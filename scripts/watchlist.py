@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """⭐ 종수 관심종목 탭 데이터 (public/data/watchlist.json)
 
-사용자가 직접 고른 관심종목(두산에너빌리티·펩트론·미국 바이오 4종목)의 '저점·지지선 현황'을 계산한다.
+사용자가 직접 고른 관심종목(두산에너빌리티·펩트론·미국 바이오 4종목 +
+2026-12-10 추가한 미국 3테마 6종목 — 방산·우주 / AI 전력 / 사이버보안)의 '저점·지지선 현황'을 계산한다.
 계산 규칙과 화면에 쓰는 값은 ⚛️ 양자주 탭(scripts/quantum.py)과 완전히 같다.
 
   · 현재가·전일대비 등락률·최근 종가(스파크라인 — 최근 6개월)
@@ -66,6 +67,21 @@ UNIVERSE = [
      "pick": "비만약 대장주 · 눌림목", "group": "us"},
     {"symbol": "CORT", "nameKo": "코셉트 테라퓨틱스", "holding": False, "note": "미국 바이오",
      "pick": "고위험 · 12/17 FDA 결정", "group": "us"},
+    # ── 미국 방산·우주 (2026-12-10 사용자 요청 — 테마 1) ────────────────
+    {"symbol": "KTOS", "nameKo": "크라토스 디펜스", "holding": False, "note": "방산·우주",
+     "pick": "무인기·방산 · 20일선 돌파", "group": "us"},
+    {"symbol": "RKLB", "nameKo": "로켓랩", "holding": False, "note": "방산·우주",
+     "pick": "우주 발사체 대장 · 추세 양호", "group": "us"},
+    # ── 미국 AI 전력 (테마 2) ───────────────────────────────────────────
+    {"symbol": "VST", "nameKo": "비스트라 에너지", "holding": False, "note": "AI 전력",
+     "pick": "원전·전력 인프라 · 바자법 수혜", "group": "us"},
+    {"symbol": "ETN", "nameKo": "이튼", "holding": False, "note": "AI 전력",
+     "pick": "전력망 장비 핵심 · 눌림목", "group": "us"},
+    # ── 미국 사이버보안 (테마 3) ────────────────────────────────────────
+    {"symbol": "PANW", "nameKo": "팔로알토 네트웍스", "holding": False, "note": "사이버보안",
+     "pick": "사이버보안 대장 · 기관 수급", "group": "us"},
+    {"symbol": "CRWD", "nameKo": "크라우드스트라이크", "holding": False, "note": "사이버보안",
+     "pick": "엔드포인트 보안 · AI/양자 보안 수혜", "group": "us"},
 ]
 
 

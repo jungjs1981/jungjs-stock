@@ -34,6 +34,13 @@ ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 SHOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "screenshots")
 PORT = 8151
 
+# 샌드박스 환경에서 chromium 이 요구하는 라이브러리(libnspr4 등)가 시스템이 아닌
+# 작업폴더에 받아져 있으면 그것을 찾도록 한다. (보통 CI·일반 PC에서는 no-op)
+for _libdir in ("../../.libs/usr/lib/x86_64-linux-gnu", "../../.local/browser-libs/root/usr/lib/x86_64-linux-gnu"):
+    _p = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), _libdir))
+    if os.path.exists(os.path.join(_p, "libnspr4.so")):
+        os.environ["LD_LIBRARY_PATH"] = _p + ":" + os.environ.get("LD_LIBRARY_PATH", "")
+
 QUANTUM_SYMBOLS = [
     "IONQ", "RGTI", "QBTS", "QUBT", "ARQQ", "QTUM", "IBM",
     "046970.KQ", "115500.KQ", "356680.KQ", "056360.KQ", "203650.KQ", "158430.KQ", "123010.KQ", "062970.KQ",
@@ -569,22 +576,26 @@ def main() -> int:
               and page.locator("#stockLayout").is_hidden() and page.locator("#quantumLayout").is_hidden())
         w_hold = page.locator("#wHoldGrid .qcard").count()
         w_watch = page.locator("#wWatchGrid .qcard").count()
-        check("관심종목 보유 1 · 지켜보는 5", w_hold == 1 and w_watch == 5, f"{w_hold}/{w_watch}")
-        check("관심종목 카드 심볼(두산에너빌리티·펩트론·미국 바이오 4)", page.evaluate(
+        check("관심종목 보유 1 · 지켜보는 11", w_hold == 1 and w_watch == 11, f"{w_hold}/{w_watch}")
+        check("관심종목 카드 심볼(두산에너빌리티·펩트론·미국 바이오 4·미국 3테마 6)", page.evaluate(
             "Array.from(document.querySelectorAll('#watchlistLayout .qcard')).map(c=>c.dataset.symbol).join(',')")
-            == "034020.KS,087010.KQ,VRTX,GILD,LLY,CORT")
+            == "034020.KS,087010.KQ,VRTX,GILD,LLY,CORT,KTOS,RKLB,VST,ETN,PANW,CRWD")
+        check("관심종목 3테마 배지(방산·우주·AI 전력·사이버보안)", page.evaluate("""() => {
+          const t = Array.from(document.querySelectorAll('#wWatchGrid .qtag-note')).map((e) => e.textContent.trim());
+          return ['방산·우주', 'AI 전력', '사이버보안'].every((k) => t.filter((x) => x === k).length === 2);
+        }"""))
         check("관심종목 국내 원·미국 달러 표기", page.evaluate("""() => {
           const t = Array.from(document.querySelectorAll('#watchlistLayout .qprice')).map((e) => e.textContent.trim());
-          return t.length === 6 && t.filter((x) => x.endsWith('원')).length === 2
-            && t.filter((x) => x.startsWith('$')).length === 4;
+          return t.length === 12 && t.filter((x) => x.endsWith('원')).length === 2
+            && t.filter((x) => x.startsWith('$')).length === 10;
         }"""))
-        check("관심종목 미국 바이오 추천 사유 한 줄", page.evaluate("""() => {
+        check("관심종목 미국 추천 사유 한 줄", page.evaluate("""() => {
           const lines = Array.from(document.querySelectorAll('#wWatchGrid .w-pick')).map((e) => e.textContent);
-          return lines.length === 4 && lines.every((x) => x.indexOf('추천 사유') >= 0);
+          return lines.length === 10 && lines.every((x) => x.indexOf('추천 사유') >= 0);
         }"""))
         check("관심종목 카드 구성(배지·지지선 2개·MA/RSI·스파크)", page.evaluate("""() => {
           const cards = Array.from(document.querySelectorAll('#watchlistLayout .qcard'));
-          return cards.length === 6 && cards.every((c) => {
+          return cards.length === 12 && cards.every((c) => {
             const ind = c.querySelector('.qinds');
             return !!c.querySelector('.qstatus') && c.querySelectorAll('.qlevel').length >= 2
               && !!c.querySelector('.qspark svg') && !!ind
@@ -660,7 +671,7 @@ def main() -> int:
         check("모바일 관심종목 탭 진입", mob.locator("#watchlistLayout").is_visible())
         check("모바일 관심종목 가로 스크롤 없음",
               mob.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 1)
-        check("모바일 관심종목 카드 6", mob.locator("#watchlistLayout .qcard").count() == 6,
+        check("모바일 관심종목 카드 12", mob.locator("#watchlistLayout .qcard").count() == 12,
               str(mob.locator("#watchlistLayout .qcard").count()))
         check("모바일 탭 4개 한 줄", mob.evaluate("""() => {
           const btns = Array.from(document.querySelectorAll('#tabNav .tab'));

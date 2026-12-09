@@ -4,8 +4,8 @@
 public/ 을 로컬로 띄워 Playwright(Chromium)로 종수 관심종목 탭을 실제로 렌더링해 확인한다.
 
   · 탭 바에 '⭐ 종수 관심종목'이 있고, 누르면 watchlist.json 으로 현황판이 그려지는지
-  · 보유 1종목(두산에너빌리티 — 보유 배지·강조) / 지켜보는 5종목(펩트론 + 미국 바이오 4종목)이 섞이지 않고 나뉘는지
-  · 미국 바이오 4종목(VRTX·GILD·LLY·CORT) 카드에 추천 사유 한 줄이 보이는지
+  · 보유 1종목(두산에너빌리티 — 보유 배지·강조) / 지켜보는 11종목(펩트론 + 미국 바이오 4 + 미국 3테마 6)이 섞이지 않고 나뉘는지
+  · 미국 바이오 4종목(VRTX·GILD·LLY·CORT)과 미국 3테마 6종목 카드에 추천 사유 한 줄·테마 배지가 보이는지
   · 카드마다 현재가·등락률·상태 배지·1차 예상 저점/2차 바닥·MA5/MA20/RSI14·
     6개월 스파크라인이 있는지 (국내는 원, 미국은 달러 표기)
   · 카드를 누르면 #stock=SYMBOL 상세 차트로 이동하는지 (data/s/*.json 은 탭 데이터가 함께 만든다)
@@ -47,6 +47,14 @@ checks: list[tuple[str, bool, str]] = []
 
 # 2026-12-10 관심종목 탭에 추가한 미국 바이오 4종목 (추천 사유 한 줄 포함)
 BIO = ["VRTX", "GILD", "LLY", "CORT"]
+# 같은 날 추가한 미국 3테마 6종목 — 테마 이름은 카드의 note 배지로 그대로 보인다
+THEMES = {
+    "방산·우주": ["KTOS", "RKLB"],
+    "AI 전력": ["VST", "ETN"],
+    "사이버보안": ["PANW", "CRWD"],
+}
+THEME_SYMS = [s for syms in THEMES.values() for s in syms]
+PICK_SYMS = BIO + THEME_SYMS
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
@@ -78,7 +86,7 @@ def main() -> int:
     data = json.load(open(DATA, encoding="utf-8"))
     items = data.get("items") or []
     by_sym = {i.get("symbol"): i for i in items}
-    check("watchlist.json 에 6종목", data.get("count") == 6 and len(items) == 6, str(len(items)))
+    check("watchlist.json 에 12종목", data.get("count") == 12 and len(items) == 12, str(len(items)))
     check("두산에너빌리티 034020.KS = 보유", bool(by_sym.get("034020.KS", {}).get("holding")))
     check("펩트론 087010.KQ = 미보유", by_sym.get("087010.KQ", {}).get("holding") is False)
     check("미국 바이오 4종목(VRTX·GILD·LLY·CORT) = 미보유", all(
@@ -89,11 +97,24 @@ def main() -> int:
     check("추천 사유 문구(VRTX 1순위·CORT FDA)",
           "1순위" in str(by_sym.get("VRTX", {}).get("pick")) and "FDA" in str(by_sym.get("CORT", {}).get("pick")),
           json.dumps([by_sym.get("VRTX", {}).get("pick"), by_sym.get("CORT", {}).get("pick")], ensure_ascii=False))
-    check("국내 2종목은 원화, 미국 4종목은 달러",
+    check("미국 3테마 6종목(KTOS·RKLB·VST·ETN·PANW·CRWD) = 미보유", all(
+        by_sym.get(s, {}).get("holding") is False for s in THEME_SYMS), json.dumps(
+        [(s, by_sym.get(s, {}).get("holding")) for s in THEME_SYMS], ensure_ascii=False))
+    check("테마 배지 — 방산·우주 / AI 전력 / 사이버보안", all(
+        by_sym.get(s, {}).get("note") == theme for theme, syms in THEMES.items() for s in syms),
+        json.dumps([(s, by_sym.get(s, {}).get("note")) for s in THEME_SYMS], ensure_ascii=False))
+    check("3테마 6종목 추천 사유 한 줄", all(by_sym.get(s, {}).get("pick") for s in THEME_SYMS),
+          json.dumps([(s, by_sym.get(s, {}).get("pick")) for s in THEME_SYMS], ensure_ascii=False))
+    check("테마 추천 사유 문구(무인기·발사체·원전·전력망·사이버 대장·엔드포인트)", all(
+        any(k in str(by_sym.get(s, {}).get("pick")) for s in syms)
+        for k, syms in (("무인기", ["KTOS"]), ("발사체", ["RKLB"]), ("원전", ["VST"]),
+                        ("전력망", ["ETN"]), ("사이버보안 대장", ["PANW"]), ("엔드포인트", ["CRWD"]))),
+        json.dumps([(s, by_sym.get(s, {}).get("pick")) for s in THEME_SYMS], ensure_ascii=False))
+    check("국내 2종목은 원화, 미국 10종목은 달러",
           all(by_sym.get(s, {}).get("currency") == "KRW" for s in ("034020.KS", "087010.KQ"))
-          and all(by_sym.get(s, {}).get("currency") == "USD" for s in BIO),
+          and all(by_sym.get(s, {}).get("currency") == "USD" for s in PICK_SYMS),
           json.dumps([(i.get("symbol"), i.get("currency")) for i in items], ensure_ascii=False))
-    check("여섯 종목 스파크라인 6개월(126개) 종가", all(len(i.get("spark") or []) >= 100 for i in items),
+    check("열두 종목 스파크라인 6개월(126개) 종가", all(len(i.get("spark") or []) >= 100 for i in items),
           json.dumps([len(i.get("spark") or []) for i in items]))
     check("지지선(1차 MA20·2차 6개월 최저) 계산", all(
         i.get("support1", {}).get("value") and i.get("support2", {}).get("value")
@@ -101,6 +122,12 @@ def main() -> int:
     check("상세 차트 파일 data/s/034020.KS.json", os.path.exists(os.path.join(SYMBOL_DIR, "034020.KS.json")))
     check("상세 차트 파일 data/s/087010.KQ.json", os.path.exists(os.path.join(SYMBOL_DIR, "087010.KQ.json")))
     check("상세 차트 파일 data/s/VRTX.json", os.path.exists(os.path.join(SYMBOL_DIR, "VRTX.json")))
+    missing_detail = [s for s in PICK_SYMS if not os.path.exists(os.path.join(SYMBOL_DIR, s + ".json"))]
+    check("상세 차트 파일 data/s/{SYM}.json — 미국 10종목 전부", not missing_detail,
+          ", ".join(missing_detail))
+    check("순서 — 보유 먼저, 지켜보는 종목은 바이오 → 방산·우주 → AI 전력 → 사이버보안",
+          [i["symbol"] for i in items] == ["034020.KS", "087010.KQ"] + BIO + THEME_SYMS,
+          json.dumps([i["symbol"] for i in items]))
 
     exp_hold = [i["symbol"] for i in items if i.get("holding")]
     exp_watch = [i["symbol"] for i in items if not i.get("holding")]
@@ -141,24 +168,34 @@ def main() -> int:
         hold_syms = page.evaluate("Array.from(document.querySelectorAll('#wHoldGrid .qcard')).map(c=>c.dataset.symbol)")
         watch_syms = page.evaluate("Array.from(document.querySelectorAll('#wWatchGrid .qcard')).map(c=>c.dataset.symbol)")
         check("보유 카드 = 두산에너빌리티", hold_syms == exp_hold, json.dumps(hold_syms))
-        check("지켜보는 카드 = 펩트론 + 미국 바이오 4종목", watch_syms == exp_watch, json.dumps(watch_syms))
+        check("지켜보는 카드 = 펩트론 + 미국 바이오 4 + 미국 3테마 6", watch_syms == exp_watch, json.dumps(watch_syms))
         names = page.evaluate("Array.from(document.querySelectorAll('#watchlistLayout .qname')).map(n=>n.textContent.trim())")
-        check("한글 이름 표시", "두산에너빌리티" in names and "펩트론" in names
-              and "버텍스 파마슈티컬스" in names and "코셉트 테라퓨틱스" in names,
+        check("한글 이름 표시", all(n in names for n in (
+            "두산에너빌리티", "펩트론", "버텍스 파마슈티컬스", "코셉트 테라퓨틱스",
+            "크라토스 디펜스", "로켓랩", "비스트라 에너지", "이튼", "팔로알토 네트웍스", "크라우드스트라이크")),
               json.dumps(names, ensure_ascii=False))
         prices = page.evaluate("Array.from(document.querySelectorAll('#watchlistLayout .qprice')).map(e=>e.textContent.trim())")
         check("국내는 ‘원’·미국은 ‘$’ 표기", any(t.endswith("원") for t in prices)
-              and sum(1 for t in prices if t.startswith("$")) == len(BIO)
+              and sum(1 for t in prices if t.startswith("$")) == len(PICK_SYMS)
               and sum(1 for t in prices if t.endswith("원")) == 2,
               json.dumps(prices, ensure_ascii=False))
         pick_lines = page.evaluate("Array.from(document.querySelectorAll('#wWatchGrid .w-pick')).map(e=>e.textContent.replace(/\\s+/g,' ').trim())")
-        check("미국 바이오 카드에 추천 사유 한 줄", len(pick_lines) == len(BIO)
+        check("미국 10종목 카드에 추천 사유 한 줄", len(pick_lines) == len(PICK_SYMS)
               and all("추천 사유" in t for t in pick_lines),
               json.dumps(pick_lines, ensure_ascii=False))
         check("추천 사유 내용(VRTX 1순위·GILD FDA·LLY 비만약·CORT 고위험)",
               any("1순위" in t for t in pick_lines) and any("FDA" in t for t in pick_lines)
               and any("비만약" in t for t in pick_lines) and any("고위험" in t for t in pick_lines),
               json.dumps(pick_lines, ensure_ascii=False))
+        check("추천 사유 내용(3테마 — 무인기·발사체·원전·전력망·사이버보안 대장·엔드포인트)",
+              all(any(k in t for t in pick_lines) for k in ("무인기", "발사체", "원전", "전력망",
+                                                           "사이버보안 대장", "엔드포인트")),
+              json.dumps(pick_lines, ensure_ascii=False))
+        theme_tags = page.evaluate("Array.from(document.querySelectorAll('#wWatchGrid .qtag-note')).map(e=>e.textContent.trim())")
+        check("테마 배지 10개(미국 바이오 4 + 방산·우주 2 + AI 전력 2 + 사이버보안 2)",
+              theme_tags.count("미국 바이오") == 4 and theme_tags.count("방산·우주") == 2
+              and theme_tags.count("AI 전력") == 2 and theme_tags.count("사이버보안") == 2,
+              json.dumps(theme_tags, ensure_ascii=False))
         check("보유 배지 = 보유 카드", page.locator("#wHoldGrid .qtag-hold").count() == len(exp_hold)
               and page.locator("#wWatchGrid .qtag-hold").count() == 0)
         check("보유 카드 강조 표시", page.locator('#wHoldGrid .qcard[data-holding="true"]').count() == len(exp_hold))
@@ -200,7 +237,7 @@ def main() -> int:
         updated = page.locator("#wUpdated").inner_text()
         check("갱신 시각 표시", "갱신" in updated and "—" not in updated, updated)
         summary_txt = " ".join(page.locator("#wSummary").inner_text().split())
-        check("요약 칩 총 6종목", "총 6 종목" in summary_txt or "총 6종목" in summary_txt, summary_txt)
+        check("요약 칩 총 12종목", "총 12 종목" in summary_txt or "총 12종목" in summary_txt, summary_txt)
         check("섹션 제목 2개(보유·지켜보는)", page.locator("#wHoldTitle").count() == 1 and page.locator("#wWatchTitle").count() == 1)
         page.screenshot(path=os.path.join(SHOTS, "50-watchlist-desktop.png"), full_page=True)
 
