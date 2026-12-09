@@ -513,6 +513,27 @@ python3 tests/analysis_smoke_test.py            # 스키마 + 390px 화면(4항�
   고치면 됩니다. `public/data/holdings.json` 에 `{"symbols": ["WMB", "011200.KS"]}` 를 두면 그 목록이 우선합니다.
 - `firebase.json` 에 `data/analysis.json` 5분 캐시 헤더를 추가했습니다. 프런트(JS/CSS)를 고치면 `?v=` 값을 올립니다.
 
+### 9-6. 💼 코인 보유 종목 (코인 탭 최상단·보유 필터)
+
+코인 탭도 주식 탭과 같은 방식으로, 빗썸·업비트 스윙 봇이 지금 들고 있는 코인을 **항상 맨 위**에
+`보유` 배지와 거래소·평단으로 보여 주고, `💼 보유 N` 필터로 그것만 모아 봅니다.
+
+- 서버: 오라클 `auto-control` 의 `GET /api/coin-holdings` (Firebase ID 토큰 + `jungjs1981@gmail.com` 검증).
+  `/opt/bithumb-trader/bot/state/book.json` · `/opt/upbit-trader/bot/state/book.json` 의 `positions` 를 읽고,
+  `book.json` 이 없으면 같은 봇의 `swing_state.json` 으로 자동 대체합니다(경로는 `CONTROL_BITHUMB_BOOK`·
+  `CONTROL_BITHUMB_STATE`·`CONTROL_UPBIT_*`). 빗썸 AI 봇(`/opt/bithumb-ai-tracker/state/trader_state.json`)은
+  보유가 있을 때만 참고용으로 함께 실립니다.
+- 응답 항목: `symbol`·`market`(사이트와 같은 `KRW-BTC`)·`name`·`exchange_label`(빗썸/업비트)·`qty`·
+  `entry_price`·`last_price`·`return_pct`·`strategy`(단기/중기)·`bot_label`·`entry_time`.
+  한 거래소 장부를 못 읽어도 다른 쪽은 그대로 돌려주고 `errors`·`books` 에 남깁니다.
+- 화면: `assets/js/holdings.js` 의 `window.CoinHoldings` 가 60초마다 다시 읽고,
+  `coinview.js` 가 목록(최상단 고정·`보유` 배지·`빗썸/업비트 평단` 줄)·`💼 보유` 필터·상세 맨 위
+  `💼 보유 중` 카드(거래소·수량·평단·단기/중기·수익률)에 연결합니다. 로그인하지 않았거나 불러오지 못하면
+  아무것도 표시하지 않고 기존 화면 그대로이며, `💼 보유` 를 누르면 구글 로그인을 안내합니다.
+- 코인 목록(`coins.json`)에 없는 보유 코인도 `목록 밖` 표시로 맨 위에 나옵니다.
+- 테스트: `python3 tests/coin_holdings_smoke_test.py` (서버 응답은 테스트 주입, 실제 계정·API는 쓰지 않음),
+  서버는 `/opt/auto-control` 에서 `python3 -m unittest discover -s tests` (`test_coin_holdings.py`).
+
 ---
 
 ## 10. 라이선스

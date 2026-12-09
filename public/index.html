@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="preconnect" href="https://api.bithumb.com" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="assets/css/styles.css?v=20261209-4" />
+<link rel="stylesheet" href="assets/css/styles.css?v=20261209-5" />
 <script>
   // 첫 페인트 전에 테마를 정해 깜빡임을 막습니다.
   try {
@@ -262,6 +262,7 @@
         <div class="list-toolbar">
           <div class="seg filter-seg" id="coinFilterSeg" role="group" aria-label="코인 필터">
             <button type="button" data-filter="all" class="active" title="선별된 전체 코인">전체<span class="n" id="coinCntAll">0</span></button>
+            <button type="button" data-filter="hold" class="filter-hold" title="빗썸·업비트 자동매매가 지금 들고 있는 코인만 (구글 로그인 필요)">💼 보유<span class="n" id="coinCntHold" hidden></span></button>
             <button type="button" data-filter="buy" title="매수 우위 신호 코인만">매수 우위<span class="n" id="coinCntBuy">0</span></button>
             <button type="button" data-filter="swing" title="스윙으로 볼 만한 추천 코인만 (단기·중기)">🔥 스윙<span class="n" id="coinCntSwing">0</span></button>
           </div>
@@ -315,6 +316,9 @@
               <div class="quote-sub" id="coinSub">—</div>
             </div>
           </header>
+
+          <!-- 빗썸·업비트 보유 중일 때만 — 거래소·평단·단기/중기·수익률 -->
+          <section id="coinHoldCard" class="card coin-hold-card" aria-label="보유 중인 코인" hidden></section>
 
           <div class="metrics" id="coinMetrics"></div>
 
@@ -493,10 +497,10 @@
 <script src="assets/js/coins.js?v=20261209-2"></script>
 <script src="assets/js/charts.js?v=20261209-1"></script>
 <script src="assets/js/app.js?v=20261209-5"></script>
-<script src="assets/js/coinview.js?v=20261209-1"></script>
+<script src="assets/js/coinview.js?v=20261209-2"></script>
 <script src="assets/js/quantum.js?v=20261208-3"></script>
 <script src="assets/js/watchlist.js?v=20261208-1"></script>
 <!-- 한투 보유 종목(로그인한 브라우저만) — 모듈이라 기존 스크립트 로딩을 막지 않는다 -->
-<script type="module" src="assets/js/holdings.js?v=20261209-1"></script>
+<script type="module" src="assets/js/holdings.js?v=20261209-2"></script>
 </body>
 </html>

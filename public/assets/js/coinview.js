@@ -32,6 +32,8 @@
     lastLive: null,
     memoPending: null,
     view: 'list',
+    // 빗썸·업비트 보유 코인 — holdings.js 의 CoinHoldings 가 채운다 (로그인한 브라우저만)
+    holds: { status: 'idle', items: [], map: Object.create(null), at: null, error: '' },
   };
 
   const SIGNAL_LABELS = { buy: '매수 우위', neutral: '중립', sell: '매도 주의' };
@@ -53,13 +55,13 @@
     chipFn = (ui && ui.chip) || null;
     [
       'coinLayout', 'coinListView', 'coinDetailWrap', 'coinGrid', 'coinCount', 'coinFilterSeg', 'coinSortSeg',
-      'coinCntAll', 'coinCntBuy', 'coinCntSwing', 'coinListEmpty', 'coinListNote',
+      'coinCntAll', 'coinCntBuy', 'coinCntSwing', 'coinCntHold', 'coinListEmpty', 'coinListNote',
       'coinSearchInput', 'coinSearchResults', 'coinView', 'coinEmpty', 'coinName', 'coinTicker',
       'coinSwing', 'coinSource', 'coinPrice', 'coinChange', 'coinSub', 'coinSignalBadge', 'coinMetrics',
       'coinSwingCard', 'coinRangeSeg', 'coinIntervalSeg', 'coinMaSeg', 'coinSignalToggle',
       'coinPriceChart', 'coinVolumeChart', 'coinRsiChart', 'coinChartStack', 'coinChartNotice', 'coinChartFallback',
       'coinRsiValue', 'coinVolumeNote', 'coinMemo', 'coinMemoStatus', 'coinMemoMeta', 'coinMemoCount', 'coinSourceNote',
-      'coinBackBtn', 'coinAutoBtn', 'coinAutoBtn2',
+      'coinBackBtn', 'coinAutoBtn', 'coinAutoBtn2', 'coinHoldCard',
     ].forEach((id) => { els[id] = $(id); });
 
     state.range = global.Store.setting('coinRange', window.innerWidth < 700 ? '3m' : '6m');
@@ -74,6 +76,7 @@
     syncToolbar();
     syncAutoBtn();
     bindEvents();
+    initHoldings();
   }
 
   function bindEvents() {
@@ -81,6 +84,10 @@
       els.coinFilterSeg.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-filter]');
         if (!b) return;
+        if (b.dataset.filter === 'hold' && state.holds.status !== 'ready') {
+          onHoldFilterClick();
+          return;
+        }
         state.filter = b.dataset.filter;
         global.Store.setSetting('coinFilter', state.filter);
         syncToolbar();
@@ -294,6 +301,145 @@
     flushMemoNow();
   }
 
+  /* ───────────────── 빗썸·업비트 보유 코인(💼) ─────────────────
+     holdings.js 의 CoinHoldings 가 오라클 제어 API(/api/coin-holdings)에서 받아 온
+     보유 코인을 목록·필터·정렬에 연결한다. 로그인하지 않았거나 불러오지 못하면
+     state.holds.status 만 바뀌고 기존 화면은 그대로 동작한다. */
+  function initHoldings() {
+    const api = global.CoinHoldings;
+    if (!api) {
+      state.holds.status = 'disabled';
+      return;
+    }
+    // 상태는 onChange 로만 받는다 (init 반환값을 덮어쓰면 로그아웃 판정보다 늦게 도착할 수 있다)
+    api.init({ onChange: onHoldingsChange });
+  }
+
+  function onHoldingsChange(snap) {
+    if (!snap) return;
+    state.holds.status = snap.status;
+    state.holds.items = snap.items || [];
+    state.holds.at = snap.at || null;
+    state.holds.error = snap.error || '';
+    refreshHeldMarkets();
+    // 목록은 화면에 보이지 않아도 다시 그려 둔다 — 저장된 필터(💼 보유)로 다시 열었을 때
+    // '불러오는 중' 같은 지난 안내가 남지 않게.
+    renderList();
+    renderHoldCard(current());
+  }
+
+  /** 마켓(KRW-ESP) 하나에 빗썸·업비트 보유가 함께 있을 수 있어 배열로 묶는다 */
+  function refreshHeldMarkets() {
+    const map = Object.create(null);
+    state.holds.items.forEach((h) => {
+      const key = String(h.market || '').toUpperCase();
+      if (!key) return;
+      if (!map[key]) map[key] = [];
+      map[key].push(h);
+    });
+    state.holds.map = map;
+  }
+
+  function holdListOf(market) {
+    return state.holds.map[String(market || '').toUpperCase()] || [];
+  }
+
+  function heldMarkets() {
+    return Object.keys(state.holds.map);
+  }
+
+  function heldCount() {
+    return heldMarkets().length;
+  }
+
+  function holdQtyText(q) {
+    if (q == null) return '—';
+    return U.fmtCoinQty(q);
+  }
+
+  /** 카드 한 줄 — '빗썸 · 평단 133원 · 단기' */
+  function holdLineText(h) {
+    const bits = [];
+    if (h.exchangeLabel) bits.push(h.exchangeLabel);
+    if (h.entryPrice != null) bits.push('평단 ' + fmtPx(h.entryPrice));
+    if (h.strategy) bits.push(h.strategy);
+    return bits.join(' · ');
+  }
+
+  /** 툴팁 — 수량·수익률·봇까지 */
+  function holdTitle(h) {
+    const bits = [];
+    if (h.qty != null) bits.push(holdQtyText(h.qty) + '개');
+    if (h.entryPrice != null) bits.push('평단 ' + fmtPx(h.entryPrice));
+    if (h.returnPct != null) bits.push('수익률 ' + U.fmtPercent(h.returnPct));
+    if (h.botLabel) bits.push(h.botLabel);
+    return bits.join(' · ');
+  }
+
+  /** coins.json 선별 목록(data/coins.json items)에 있는 마켓인가 (검색 전용 목록은 제외) */
+  function inCoinList(market) {
+    const key = String(market || '').toUpperCase();
+    return C().items.some((it) => it.market === key);
+  }
+
+  function heldOnlyMarkets() {
+    return heldMarkets().filter((m) => !inCoinList(m));
+  }
+
+  /** 사이트 코인 목록(coins.json)에 없는 보유 코인도 카드로 보여 준다 */
+  function heldCoinNode(market) {
+    const it = C().get(market);
+    const listed = it && inCoinList(market) && it.price != null;
+    if (listed) return it;
+    const h = holdListOf(market)[0] || {};
+    const base = it || {};
+    const symbol = h.symbol || base.symbol || String(market).split('-').pop();
+    return {
+      market,
+      symbol,
+      ticker: h.ticker || base.ticker || symbol,
+      name: h.name || base.name || symbol,
+      price: h.lastPrice != null ? h.lastPrice : (base.price == null ? null : base.price),
+      changePercent: null,
+      heldOnly: true,
+      outside: true,
+    };
+  }
+
+  /** `💼 보유` — 아직 보유 목록이 없으면 로그인을 안내하고, 성공하면 보유만 모아 본다 */
+  function onHoldFilterClick() {
+    if (state.holds.status === 'loading' || state.holds.status === 'idle') {
+      toast('코인 보유 종목을 불러오는 중입니다. 잠시만 기다려 주세요.');
+      return;
+    }
+    const api = global.CoinHoldings;
+    if (!api || !api.enabled()) {
+      toast('코인 보유 종목 연동이 설정되지 않았습니다.');
+      return;
+    }
+    if (state.holds.status === 'error') {
+      toast('코인 보유 종목을 다시 불러옵니다…');
+      api.refresh();
+      return;
+    }
+    toast('코인 보유 종목을 보려면 구글 로그인이 필요합니다. 로그인 창을 엽니다…');
+    api.signIn().then((res) => {
+      if (res && res.ok) {
+        state.filter = 'hold';
+        global.Store.setSetting('coinFilter', state.filter);
+        syncToolbar();
+        renderList();
+        toast('코인 보유 종목을 불러왔습니다.');
+        return;
+      }
+      toast((res && res.message) || '구글 로그인에 실패했습니다.', {
+        label: '자동매매',
+        onAction: () => { location.href = 'auto'; },
+        duration: 7000,
+      });
+    });
+  }
+
   /* ─────────────────────────── 카드 ─────────────────────────── */
   function signalOf(coin) {
     if (!coin) return null;
@@ -335,14 +481,19 @@
     const cls = U.dirClass(coin.changePercent);
     const sig = signalOf(coin);
     const sw = coin.swing;
+    const holds = holdListOf(coin.market);
+    const held = holds.length > 0;
 
     const node = document.createElement('article');
-    node.className = 'stock-card coin-card' + (state.selected === coin.market ? ' is-active' : '');
+    node.className = 'stock-card coin-card' + (state.selected === coin.market ? ' is-active' : '') +
+      (held ? ' is-held' : '') + (coin.heldOnly || coin.outside ? ' is-outside' : '');
     node.dataset.market = coin.market;
+    if (held) node.dataset.holding = 'true';
     node.tabIndex = 0;
     node.setAttribute('role', 'button');
     node.setAttribute('aria-label',
-      `${coin.name} ${coin.ticker} ${price} ${chg}${sig ? ', ' + sig.label : ''}${sw ? ', ' + (sw.label || '스윙') : ''} — 상세 보기`);
+      `${coin.name} ${coin.ticker} ${price} ${chg}${held ? ', 보유 ' + holds.map(holdLineText).join(', ') : ''}${sig ? ', ' + sig.label : ''}${sw ? ', ' + (sw.label || '스윙') : ''} — 상세 보기`);
+    if (held) node.title = '빗썸·업비트 자동매매 보유 코인 — ' + holds.map(holdTitle).join(' / ');
 
     const sigHtml = sig
       ? `<span class="sig-badge is-${sig.level}" title="${U.escapeHtml(sig.reason)} (참고용, 투자 권유 아님)"><i></i>${sig.label}</span>`
@@ -358,6 +509,12 @@
       ? `<span class="cv-split">빗썸 ${U.fmtNum(coin.bithumbSharePct, 0)}% · 업비트 ${U.fmtNum(coin.upbitSharePct, 0)}%</span>`
       : '';
 
+    const holdHtml = held
+      ? `<div class="sc-hold sc-hold-coin">` +
+          holds.map((h) => `<span class="hold-line" title="${U.escapeHtml(holdTitle(h))}">${U.escapeHtml(holdLineText(h))}</span>`).join('') +
+        '</div>'
+      : '';
+
     node.innerHTML =
       '<div class="sc-top">' +
         `<span class="sc-name" title="${U.escapeHtml(coin.name)}">${U.escapeHtml(coin.name)}</span>` +
@@ -366,21 +523,47 @@
       '<div class="sc-meta">' +
         '<span class="tag coin">빗썸·업비트</span>' +
         `<span class="ticker">${U.escapeHtml(coin.ticker)}</span>` +
+        (held ? '<span class="qtag qtag-hold sc-hold-tag">보유</span>' : '') +
         swTag +
+        (coin.heldOnly ? '<span class="outside-tag">목록 밖</span>' : '') +
       '</div>' +
       `<div class="sc-quote"><span class="sc-price">${U.escapeHtml(price)}</span>` +
         `<span class="sc-chg ${cls}">${U.escapeHtml(chg)}</span></div>` +
+      holdHtml +
       `<div class="coin-value" title="빗썸·업비트 합산 24시간 거래대금">합산 ${U.escapeHtml(U.fmtTradeValue(coin.tradeValue24h))} ${share}</div>` +
       `<div class="sc-foot"><span class="sc-foot-left">${sigHtml}${btChip}</span><span class="sc-spark">${sparkSvg(coin)}</span></div>`;
     return node;
   }
 
   function filteredItems() {
+    if (state.filter === 'hold') {
+      return sortCoinRows(heldMarkets().map((m) => heldCoinNode(m)));
+    }
     const list = C().items.filter((it) => {
       if (state.filter === 'buy') return (signalOf(it) || {}).level === 'buy';
       if (state.filter === 'swing') return !!it.swing;
       return true;
     });
+    return pinHeld(sortCoinRows(withHeldOnly(list)));
+  }
+
+  /** 사이트 코인 목록(coins.json)에 없는 보유 코인도 카드로 보여 준다 */
+  function withHeldOnly(list) {
+    if (!heldCount()) return list;
+    if (state.filter === 'buy' || state.filter === 'swing') return list;   // 신호·스윙 필터는 그 기준만
+    const extra = heldOnlyMarkets().map(heldCoinNode);
+    return extra.length ? list.concat(extra) : list;
+  }
+
+  /** 어떤 정렬·필터에서도 보유 코인은 맨 위 (보유끼리는 고른 정렬 순서를 그대로 지킨다) */
+  function pinHeld(list) {
+    if (!heldCount()) return list;
+    const held = list.filter((it) => holdListOf(it.market).length);
+    if (!held.length) return list;
+    return held.concat(list.filter((it) => !holdListOf(it.market).length));
+  }
+
+  function sortCoinRows(list) {
     const score = (it) => { const g = signalOf(it); return g ? g.score : -99; };
     if (state.sort === 'value') {
       list.sort((a, b) => ((b.tradeValue24h || -1) - (a.tradeValue24h || -1)) || ((a.rank || 999) - (b.rank || 999)));
@@ -411,10 +594,20 @@
         else if (it.swing.type === 'mid') midN++;
       }
     });
-    if (els.coinCount) els.coinCount.textContent = String(C().items.length);
-    if (els.coinCntAll) els.coinCntAll.textContent = String(C().items.length);
+    const extraN = state.holds.status === 'ready' ? heldOnlyMarkets().length : 0;
+    const totalN = C().items.length + extraN;
+    if (els.coinCount) els.coinCount.textContent = String(totalN);
+    if (els.coinCntAll) els.coinCntAll.textContent = String(totalN);
     if (els.coinCntBuy) els.coinCntBuy.textContent = String(buy);
     if (els.coinCntSwing) els.coinCntSwing.textContent = String(swing);
+    const heldN = heldCount();
+    if (els.coinCntHold) {
+      const ready = state.holds.status === 'ready';
+      els.coinCntHold.textContent = ready ? String(heldN) : '';
+      els.coinCntHold.hidden = !ready;
+      const btn = els.coinCntHold.closest('button');
+      if (btn) btn.classList.toggle('is-on-hold', ready && heldN > 0);
+    }
 
     if (els.coinListNote) {
       const gen = C().generatedAt;
@@ -422,6 +615,7 @@
       const bits = ['빗썸·업비트 공통'];
       if (gen) bits.push(`데이터 ${U.fmtDateTime(gen)} (KST)`);
       bits.push(`스윙 추천 🔥단기 ${shortN} · 📈중기 ${midN}`);
+      if (state.holds.status === 'ready' && heldN) bits.push(`보유 ${heldN}종목은 맨 위 고정`);
       if (sel && sel.commonMarkets) bits.push(`공통 ${sel.commonMarkets}개 중 합산 거래대금 상위 ${C().items.length}개`);
       els.coinListNote.textContent = bits.join(' · ');
       els.coinListNote.hidden = false;
@@ -429,6 +623,20 @@
   }
 
   function emptyMessage() {
+    if (state.filter === 'hold') {
+      if (state.holds.status === 'ready') {
+        return '빗썸·업비트에 지금 들고 있는 코인이 없습니다.<br />봇이 사면 자동으로 맨 위에 <b>보유</b>로 올라옵니다.';
+      }
+      if (state.holds.status === 'loading' || state.holds.status === 'idle') return '코인 보유 종목을 불러오는 중입니다…';
+      if (state.holds.status === 'disabled') return '코인 보유 종목 연동을 쓸 수 없습니다.<br /><code>config.js</code>의 <code>controlApiBase</code>를 확인해 주세요.';
+      if (state.holds.status === 'error') {
+        return '코인 보유 종목을 불러오지 못했습니다.<br />' +
+          (state.holds.error ? `<span class="muted">${U.escapeHtml(state.holds.error)}</span><br />` : '') +
+          '잠시 후 <b>↻</b> 새로고침을 누르거나 <b>💼 보유</b>를 다시 눌러 주세요.';
+      }
+      return '코인 보유 종목을 보려면 구글 로그인이 필요합니다.<br />' +
+        '<a href="auto">자동매매 페이지</a>에서 <b>jungjs1981@gmail.com</b>으로 로그인하면 여기에 바로 나타납니다.';
+    }
     if (state.filter === 'buy') return '지금은 <b>매수 우위</b> 신호인 코인이 없습니다.<br />필터를 <b>전체</b>로 바꿔 확인해 보세요.';
     if (state.filter === 'swing') {
       const n = C().items.length;
@@ -527,6 +735,7 @@
     if (coin.high != null && coin.low != null) bits.push(`고가 ${fmtPx(coin.high)} · 저가 ${fmtPx(coin.low)}`);
     if (els.coinSub) els.coinSub.textContent = bits.join('   ') || '일봉 기준';
 
+    renderHoldCard(coin);
     renderSwingBadge(coin);
     renderMetrics(coin);
     renderSwingCard(coin);
@@ -534,6 +743,40 @@
     loadMemo(coin.symbol);
     renderSourceNote(coin);
     markActive();
+  }
+
+  /** 상세 맨 위 — 지금 들고 있는 곳(거래소·평단·단기/중기·수익률) */
+  function renderHoldCard(coin) {
+    const box = els.coinHoldCard;
+    if (!box) return;
+    const key = coin && String(coin.symbol || '').indexOf('-') >= 0 ? coin.symbol : (coin && coin.market);
+    const holds = coin ? holdListOf(key) : [];
+    if (!holds.length) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    const rows = holds.map((h) => {
+      const cls = U.dirClass(h.returnPct);
+      const ret = h.returnPct == null ? '' : `<span class="chc-ret ${cls}">${U.fmtPercent(h.returnPct)}</span>`;
+      const bits = [];
+      if (h.qty != null) bits.push(`${holdQtyText(h.qty)}개`);
+      if (h.entryPrice != null) bits.push(`평단 ${fmtPx(h.entryPrice)}`);
+      if (h.botLabel) bits.push(h.botLabel);
+      return '<div class="chc-row">' +
+        '<div class="chc-top">' +
+          `<span class="chc-ex">${U.escapeHtml(h.exchangeLabel || '')}</span>` +
+          (h.strategy ? `<span class="chc-tag">${U.escapeHtml(h.strategyLabel || h.strategy)}</span>` : '') +
+          ret +
+        '</div>' +
+        `<div class="chc-sub">${U.escapeHtml(bits.join(' · '))}</div>` +
+      '</div>';
+    }).join('');
+    box.hidden = false;
+    box.innerHTML =
+      '<div class="chc-head">💼 보유 중' +
+      `<span class="chc-count">${holds.length}곳</span>` +
+      '</div>' + rows;
   }
 
   function renderSwingBadge(coin) {
