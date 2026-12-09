@@ -147,19 +147,19 @@ window.APP_CONFIG = {
   controlApiBase: 'https://inventory-wisconsin-sudden-coleman.trycloudflare.com',
 
   /* ------------------------------------------------------------------------
-     코인 탭 — 빗썸(Bithumb) 원화 마켓
+     코인 탭 — 빗썸·업비트 원화 공통 대형주
      빗썸 공개 API는 CORS(access-control-allow-origin: *)를 허용하므로
      브라우저에서 직접 부를 수 있습니다. 정적 스냅샷은 GitHub Actions가
      scripts/fetch_coins.py 로 만들어 두고, 새로고침은 빗썸 API를 직접 조회합니다.
      ------------------------------------------------------------------------ */
-  /** 거래대금 상위 코인 + 전체 원화 마켓 목록 (data/coins.json) */
+  /** 선별 코인(80~100개) 요약 + 검색용 전체 원화 마켓 목록 (data/coins.json) */
   coinDataUrl: 'data/coins.json',
   /** 종목별 상세(일봉) 파일 폴더 (data/c/BTC.json) */
   coinDetailDir: 'data/c/',
   /** 빗썸 공개 API 베이스 */
   coinApi: 'https://api.bithumb.com/v1',
-  /** 목록에 보여줄 거래대금 상위 코인 수 */
-  coinTopCount: 50,
+  /** 목록에 보여줄 코인 수 상한 (coins.json 의 선별 코인 전체가 기본값) */
+  coinTopCount: 100,
   /** 코인 탭 자동 갱신 주기(ms) */
   coinAutoRefreshMs: 30000,
   /** 변동성 돌파 기준가 계수 K (래리 윌리엄스) */
