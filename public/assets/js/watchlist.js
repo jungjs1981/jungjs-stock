@@ -10,6 +10,8 @@
    · 💼 보유 종목 / 👀 지켜보는 종목 두 섹션 (해당 종목이 없으면 섹션을 숨긴다)
    · 보유 카드에는 '보유' 배지와 강조 테두리
    · 카드를 누르면 #stock=SYMBOL 상세 차트로 이동한다 (주식 탭이 그 화면을 그린다)
+   · 카드의 × (w-del) 는 관심종목에서 빼기 — 로그인·서버 저장은 watchlist-admin.js 가 맡는다.
+   · 로그인한 브라우저에서는 서버가 합친 목록(기본 − 뺀 것 + 넣은 것)을 applyRemote 로 받아 그린다.
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -25,7 +27,11 @@
     loaded: false,
     loading: false,
     error: null,
+    remote: false,        // 로그인해 서버 목록(기본 − 뺀 것 + 넣은 것)을 쓰는 중인지
   };
+
+  /** 로그인 상태에서 서버 관심종목을 받아 오는 함수 (watchlist-admin.js 가 꽂는다) */
+  let remoteLoader = null;
 
   const els = {};
 
@@ -38,11 +44,13 @@
     [els.wHoldGrid, els.wWatchGrid].forEach((grid) => {
       if (!grid) return;
       grid.addEventListener('click', (e) => {
+        if (e.target.closest('.w-del')) return;      // 빼기 버튼은 watchlist-admin.js 가 처리한다
         const card = e.target.closest('.qcard');
         if (card) openDetail(card.dataset.symbol);
       });
       grid.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (e.target.closest('.w-del')) return;
         const card = e.target.closest('.qcard');
         if (!card) return;
         e.preventDefault();
@@ -53,6 +61,16 @@
 
   /* ─────────────────────────── 데이터 ─────────────────────────── */
   async function load(force) {
+    // 로그인 상태 — 서버가 합친 목록을 다시 받는다 (새로고침 버튼도 이 길로 온다)
+    if (state.remote && remoteLoader) {
+      try {
+        await remoteLoader(force);
+      } catch (e) {
+        state.error = e && e.message ? e.message : 'unknown';
+        paintState();
+      }
+      return state.meta;
+    }
     if (state.loading) return state.meta;
     if (state.loaded && !force) return state.meta;
     state.loading = true;
@@ -78,10 +96,13 @@
   function paintState() {
     if (!els.wLoading) return;
     const hasItems = state.items.length > 0;
-    els.wLoading.hidden = hasItems || !!state.error;
+    els.wLoading.hidden = hasItems || state.loaded || !!state.error;
     if (state.error && !hasItems) {
       els.wEmpty.hidden = false;
       els.wEmpty.textContent = '관심종목 데이터를 읽지 못했습니다. 잠시 후 새로고침(R)을 눌러 주세요.';
+    } else if (state.loaded && !hasItems) {
+      els.wEmpty.hidden = false;
+      els.wEmpty.textContent = '관심종목이 비었습니다. 위 검색창에서 종목을 찾아 넣어 보세요.';
     } else {
       els.wEmpty.hidden = true;
     }
@@ -186,8 +207,12 @@
         </div>
       </div>
 
-      <div class="qstatus tone-${tone}" title="${U.escapeHtml(st.hint || '')}">
-        <span class="qdot" aria-hidden="true"></span>${U.escapeHtml(st.label || '—')}
+      <div class="w-statusrow">
+        <div class="qstatus tone-${tone}" title="${U.escapeHtml(st.hint || '')}">
+          <span class="qdot" aria-hidden="true"></span>${U.escapeHtml(st.label || '—')}
+        </div>
+        <button type="button" class="w-del" data-remove="${U.escapeHtml(item.symbol)}"
+          aria-label="${U.escapeHtml(item.name || item.symbol)} 관심종목에서 빼기" title="관심종목에서 빼기">×</button>
       </div>
 
       ${item.pick ? `<p class="w-pick"><span class="w-pick-k">추천 사유</span>${U.escapeHtml(item.pick)}</p>` : ''}
@@ -240,7 +265,40 @@
   }
 
   function show() {
+    if (state.remote && remoteLoader) {
+      load(false);                     // 탭에 들어올 때 최신 값으로 (내부에서 15초 스로틀)
+      return;
+    }
     if (!state.loaded && !state.loading) load(false);
+  }
+
+  /** 로그인 서버(오라클)가 합친 목록으로 갈아 끼운다 */
+  function applyRemote(payload) {
+    if (!payload || !Array.isArray(payload.items)) return false;
+    state.remote = true;
+    state.items = payload.items.filter((i) => i && i.symbol);
+    state.meta = payload;
+    state.loaded = true;
+    state.error = null;
+    render();
+    return true;
+  }
+
+  /** 서버 목록을 쓰는 중인지 (로그인/로그아웃에 따라) */
+  function setRemoteMode(on) {
+    const next = !!on;
+    if (state.remote === next) return;
+    state.remote = next;
+    if (!next) {
+      // 로그아웃 — 다시 정적 watchlist.json 으로 (읽는 동안 기존 카드는 그대로 둔다)
+      state.loaded = false;
+      state.meta = null;
+      load(true);
+    }
+  }
+
+  function setRemoteLoader(fn) {
+    remoteLoader = typeof fn === 'function' ? fn : null;
   }
 
   global.Watchlist = {
@@ -248,7 +306,11 @@
     load,
     show,
     render,
+    applyRemote,
+    setRemoteMode,
+    setRemoteLoader,
     get meta() { return state.meta; },
     get items() { return state.items.slice(); },
+    get remote() { return state.remote; },
   };
 })(window);

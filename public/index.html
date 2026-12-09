@@ -462,6 +462,20 @@
         </div>
       </header>
 
+      <div class="w-tools">
+        <form class="w-search" id="wSearchForm" role="search" autocomplete="off">
+          <input id="wSearchInput" class="w-search-input" type="search" inputmode="search" enterkeyhint="search"
+            placeholder="종목 검색 — 이름·티커 (삼성전자, NVDA)" aria-label="관심종목에 넣을 종목 검색"
+            autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <button type="submit" class="w-search-btn" id="wSearchBtn">검색</button>
+        </form>
+        <div class="w-account" id="wAccount">
+          <span class="w-account-state" id="wAccountState">종목을 직접 넣고 빼려면 구글 로그인이 필요합니다</span>
+          <button type="button" class="w-account-btn" id="wSignInBtn">로그인</button>
+        </div>
+        <div class="w-results" id="wResults" role="listbox" aria-label="검색 결과" hidden></div>
+      </div>
+
       <div id="wSummary" class="q-summary" aria-label="관심종목 요약"></div>
 
       <section class="q-section" id="wHoldSection" aria-labelledby="wHoldTitle">
@@ -484,8 +498,14 @@
       <p class="q-empty" id="wEmpty" hidden></p>
       <p class="q-note muted">
         지지선은 이동평균(20일)과 최근 저점으로 계산한 참고 값입니다. 카드를 누르면 그 종목의 상세 차트로 이동합니다.
-        종목을 늘리거나 보유 표시를 바꾸려면 <code>scripts/watchlist.py</code> 의 <code>UNIVERSE</code> 를 고치면 됩니다.
+        위 검색창에서 종목을 찾아 <b>+ 추가</b>, 카드 오른쪽 <b>×</b> 로 빼면 구글 로그인 기준으로
+        폰·PC에 같이 저장됩니다.
       </p>
+
+      <div class="w-toast" id="wToast" role="status" aria-live="polite" hidden>
+        <span id="wToastMsg"></span>
+        <button type="button" id="wToastAction" hidden></button>
+      </div>
     </section>
   </main>
 </div>
@@ -505,8 +525,10 @@
 <script src="assets/js/app.js?v=20261209-6"></script>
 <script src="assets/js/coinview.js?v=20261209-3"></script>
 <script src="assets/js/quantum.js?v=20261209-1"></script>
-<script src="assets/js/watchlist.js?v=20261210-1"></script>
+<script src="assets/js/watchlist.js?v=20261210-2"></script>
 <!-- 한투 보유 종목(로그인한 브라우저만) — 모듈이라 기존 스크립트 로딩을 막지 않는다 -->
 <script type="module" src="assets/js/holdings.js?v=20261209-3"></script>
+<!-- ⭐ 관심종목 직접 검색·추가·빼기 (구글 로그인 → 오라클 서버 저장) -->
+<script type="module" src="assets/js/watchlist-admin.js?v=20261210-1"></script>
 </body>
 </html>

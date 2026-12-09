@@ -11,7 +11,7 @@
 - 참고용 매수·매도 신호: 5·20 골든/데드크로스와 RSI(14) 반등·이탈 지점을 차트에 ▲매수 / ▼매도 마커로 표시(툴바 `신호` 토글, 기본 ON)하고, 종목 헤더에 종합 신호 배지(매수 우위/중립/매도 주의)와 관심종목 미니 상태 점 표시
 - 밸류에이션: 현재가·등락률·시가총액·PER·PBR·EPS·BPS·52주 최고/최저·배당수익률
 - **코인 탭**: 빗썸·업비트 원화 공통 상장 코인 중 **합산 거래대금 상위 80~100개 대형주**를 주식 탭과 같은 카드 목록으로(필터 전체/매수 우위/🔥 스윙, 정렬 신호점수/거래대금/등락률), 코인별 **신호 점수·2년 신호 백테스트·스윙 추천(단기/중기)**, 두 거래소 24시간 거래대금, 52주 최고·최저, RSI, 이동평균선, **변동성 돌파 기준가(K=0.5)**, 같은 차트·신호 체계, 코인별 메모
-- **⭐ 종수 관심종목 탭**: 사용자가 직접 고른 종목을 양자주 탭과 같은 기준으로 보여 줍니다 — 두산에너빌리티(정찰병 1주 보유)·펩트론에 더해 2026-12-10부터 **미국 바이오 4종목**(`VRTX`·`GILD`·`LLY`·`CORT`)이 함께 들어가고, 그 카드에는 **추천 사유 한 줄**(예: `VRTX` "추천 1순위 · 안정형 눌림목", `CORT` "고위험 · 12/17 FDA 결정")이 표시됩니다. 보유/지켜보는 종목 섹션, 상태 배지, **1차 예상 저점(MA20)·2차 바닥(6개월 최저)**, MA5·MA20·RSI(14), **6개월 스파크라인**, 국내는 원·미국은 달러 표기, 카드 클릭 시 상세 차트 이동 (`scripts/watchlist.py` → `data/watchlist.json`)
+- **⭐ 종수 관심종목 탭**: 사용자가 직접 고른 종목을 양자주 탭과 같은 기준으로 보여 주고, **검색해서 직접 넣고(× 로 빼고)** 폰·PC에 같이 저장합니다(구글 로그인 → 오라클 `auto-control`). 사용자가 직접 고른 종목을 양자주 탭과 같은 기준으로 보여 줍니다 — 두산에너빌리티(정찰병 1주 보유)·펩트론에 더해 2026-12-10부터 **미국 바이오 4종목**(`VRTX`·`GILD`·`LLY`·`CORT`)이 함께 들어가고, 그 카드에는 **추천 사유 한 줄**(예: `VRTX` "추천 1순위 · 안정형 눌림목", `CORT` "고위험 · 12/17 FDA 결정")이 표시됩니다. 보유/지켜보는 종목 섹션, 상태 배지, **1차 예상 저점(MA20)·2차 바닥(6개월 최저)**, MA5·MA20·RSI(14), **6개월 스파크라인**, 국내는 원·미국은 달러 표기, 카드 클릭 시 상세 차트 이동 (`scripts/watchlist.py` → `data/watchlist.json`)
 - 실시간 새로고침(R): 주식은 프록시 경유 Yahoo, 코인은 빗썸 공개 API를 브라우저에서 직접 조회 (코인 탭은 30초 자동 갱신 토글)
 - 종목별 개인 분석 메모(자동 저장)
 - **스윙 추천**: 단기(며칠~2주)·중기(2~4주)를 나눠 추천 종목을 목록 필터(`🔥 스윙`)와 카드 배지(🔥 단기 / 📈 중기)로 보여 주고, 상세 화면의 `스윙 관점 요약` 카드에 추천 이유·참고 매수 구간·이탈(손절) 기준선을 표시 (`scripts/swing.py`, `index.json`의 `swing`·`swingSkip`). 2026-12-08부터 국내 12·미국 10종목까지 넓혀 실전 표본을 쌓습니다.
@@ -394,6 +394,8 @@ python tests/backtest_test.py      # 12개 항목 (신호 규칙, 승률·평균
 목록 밖 코인 조회, 새로고침·자동 갱신, 메모·상세 복원, 모바일 1열·목록↔상세, 콘솔 오류)을,
 `tests/quantum_smoke_test.py`는 양자주 탭 30개 항목(탭 전환, 보유 6/추가 4 카드 분리, 보유 배지,
 1차·2차 저점·MA·RSI·스파크, 상세 차트 이동, 360/390px 가로 오버플로 0)을,
+`tests/watchlist_admin_smoke_test.py`는 ⭐ 관심종목 직접 검색·추가·빼기 21개 항목(로그인 전 안내, 서버 목록 반영,
+검색 결과, + 추가, × 두 번 확인, 되돌리기, 390px 가로 오버플로 0)을,
 `tests/watchlist_smoke_test.py`는 ⭐ 종수 관심종목 탭 47개 항목(데이터 파일 검사, 탭 순서, 보유·지켜보는 카드 분리,
 원화 표기, 6개월 스파크라인, 상세 차트 이동, 새로고침 유지, 360/390px 탭 4개 한 줄·가로 오버플로 0)을 실제 Chromium으로 확인합니다.
 (선택 사항 — playwright 필요)
@@ -437,12 +439,26 @@ python3 tests/quantum_smoke_test.py   # 양자주 탭 화면 테스트 (스크�
 ```bash
 python3 scripts/watchlist.py            # 시세를 새로 받아 watchlist.json 갱신 (data/s/*.json 도 채움)
 python3 scripts/watchlist.py --static   # 저장된 일봉만으로 다시 계산(네트워크 없음)
-python3 tests/watchlist_smoke_test.py   # 관심종목 탭 화면 테스트 (스크린샷: screenshots/)
+python3 tests/watchlist_smoke_test.py        # 관심종목 탭 화면 테스트 (스크린샷: screenshots/)
+python3 tests/watchlist_admin_smoke_test.py  # 검색·추가·빼기 UI (서버 응답은 가짜로 주입)
 ```
 
 - 종목 목록·보유 여부는 `scripts/watchlist.py` 의 `UNIVERSE` 에서 고칩니다.
   한 줄 추가하면 다음 갱신부터 탭에 카드가 하나 늘어납니다 (`holding: true/false`, `note: "정찰병 1주"`, `pick: "추천 사유 한 줄"`).
 - `pick` 은 카드의 **추천 사유 한 줄**(예: `GILD` "12/23 FDA 모멘텀 · 배당")로, 없으면 그 줄을 그리지 않습니다.
+- **직접 넣고 빼기 (2026-12-10)**: 탭 위 검색창에서 한글 이름·6자리 코드·미국 티커로 찾아 `+ 추가`,
+  카드 오른쪽 `×`(두 번 눌러 확인)로 뺍니다. 구글 로그인(`jungjs1981@gmail.com`) 상태에서만 저장되고,
+  로그인하지 않으면 기본 12종목을 읽기 전용으로 보여 주며 누를 때 로그인을 안내합니다.
+  - 화면: `public/assets/js/watchlist-admin.js` (`watchlist.js` 가 그리는 카드에 `×` 를 붙이고, 로그인하면 서버 목록으로 다시 그립니다)
+  - 서버(오라클 `129.203.185.156` `/opt/auto-control`):
+    `GET /api/watchlist` · `GET /api/watchlist-search?q=` · `POST /api/watchlist/add` · `POST /api/watchlist/remove`
+    (모두 Firebase ID 토큰 + `jungjs1981@gmail.com` 검증, 저장 파일 `state/custom_watchlist.json`)
+  - `state/custom_watchlist.json` = `added`(직접 넣은 종목) · `removed`(기본 목록에서 뺀 심볼) · `cache`(계산한 지표).
+    기본 목록은 배포된 `data/watchlist.json` 을 읽어(5분 캐시) 합치므로, `UNIVERSE` 를 고쳐 푸시해도 그대로 이어집니다.
+  - 지표는 `scripts/quantum.py`·`watchlist.py` 와 같은 규칙(MA5/20/60, RSI14, 1차 예상 저점 MA20, 2차 바닥 6개월 최저,
+    상태 배지, 6개월 스파크라인)을 서버가 Yahoo 일봉(1년)으로 계산합니다.
+  - 테스트: `tests/watchlist_admin_smoke_test.py` (로그인 전후·검색·추가·빼기·되돌리기·390px),
+    서버 `python3 -m unittest discover -s /opt/auto-control/tests` (`test_watchlist.py` 32개 포함)
   2026-12-10 추가한 미국 바이오 4종목은 `VRTX`(추천 1순위·안정형 눌림목)·`GILD`(12/23 FDA 모멘텀·배당)·
   `LLY`(비만약 대장주·눌림목)·`CORT`(고위험·12/17 FDA 결정)로 `group: "us"`(달러 표기)입니다.
 - 카드 계산은 양자주 탭과 같은 함수(`quantum.compute_item`)를 써서 두 탭의 지지선 기준이 같고,
