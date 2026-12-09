@@ -569,17 +569,22 @@ def main() -> int:
               and page.locator("#stockLayout").is_hidden() and page.locator("#quantumLayout").is_hidden())
         w_hold = page.locator("#wHoldGrid .qcard").count()
         w_watch = page.locator("#wWatchGrid .qcard").count()
-        check("관심종목 보유 1 · 지켜보는 1", w_hold == 1 and w_watch == 1, f"{w_hold}/{w_watch}")
-        check("관심종목 카드 심볼(두산에너빌리티·펩트론)", page.evaluate(
+        check("관심종목 보유 1 · 지켜보는 5", w_hold == 1 and w_watch == 5, f"{w_hold}/{w_watch}")
+        check("관심종목 카드 심볼(두산에너빌리티·펩트론·미국 바이오 4)", page.evaluate(
             "Array.from(document.querySelectorAll('#watchlistLayout .qcard')).map(c=>c.dataset.symbol).join(',')")
-            == "034020.KS,087010.KQ")
-        check("관심종목 원화 표기", page.evaluate("""() => {
+            == "034020.KS,087010.KQ,VRTX,GILD,LLY,CORT")
+        check("관심종목 국내 원·미국 달러 표기", page.evaluate("""() => {
           const t = Array.from(document.querySelectorAll('#watchlistLayout .qprice')).map((e) => e.textContent.trim());
-          return t.length === 2 && t.every((x) => x.endsWith('원'));
+          return t.length === 6 && t.filter((x) => x.endsWith('원')).length === 2
+            && t.filter((x) => x.startsWith('$')).length === 4;
+        }"""))
+        check("관심종목 미국 바이오 추천 사유 한 줄", page.evaluate("""() => {
+          const lines = Array.from(document.querySelectorAll('#wWatchGrid .w-pick')).map((e) => e.textContent);
+          return lines.length === 4 && lines.every((x) => x.indexOf('추천 사유') >= 0);
         }"""))
         check("관심종목 카드 구성(배지·지지선 2개·MA/RSI·스파크)", page.evaluate("""() => {
           const cards = Array.from(document.querySelectorAll('#watchlistLayout .qcard'));
-          return cards.length === 2 && cards.every((c) => {
+          return cards.length === 6 && cards.every((c) => {
             const ind = c.querySelector('.qinds');
             return !!c.querySelector('.qstatus') && c.querySelectorAll('.qlevel').length >= 2
               && !!c.querySelector('.qspark svg') && !!ind
@@ -655,7 +660,7 @@ def main() -> int:
         check("모바일 관심종목 탭 진입", mob.locator("#watchlistLayout").is_visible())
         check("모바일 관심종목 가로 스크롤 없음",
               mob.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 1)
-        check("모바일 관심종목 카드 2", mob.locator("#watchlistLayout .qcard").count() == 2,
+        check("모바일 관심종목 카드 6", mob.locator("#watchlistLayout .qcard").count() == 6,
               str(mob.locator("#watchlistLayout .qcard").count()))
         check("모바일 탭 4개 한 줄", mob.evaluate("""() => {
           const btns = Array.from(document.querySelectorAll('#tabNav .tab'));

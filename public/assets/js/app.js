@@ -1475,7 +1475,7 @@
    */
   const ANALYSIS_TAGS = {
     'swing-short': '🔥 단기 스윙', 'swing-mid': '📈 중기 스윙',
-    watch: '⭐ 관심종목', holding: '💼 보유', recent: '🕘 최근 보유',
+    watch: '⭐ 관심종목', holding: '💼 보유', recent: '🕘 최근 보유', quantum: '⚛️ 양자주',
   };
 
   function renderAnalysisCard(stock) {

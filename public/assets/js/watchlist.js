@@ -190,6 +190,8 @@
         <span class="qdot" aria-hidden="true"></span>${U.escapeHtml(st.label || '—')}
       </div>
 
+      ${item.pick ? `<p class="w-pick"><span class="w-pick-k">추천 사유</span>${U.escapeHtml(item.pick)}</p>` : ''}
+
       <div class="qlevels">
         ${levelHtml('1차 예상 저점', s1.label || 'MA20', s1, false, item.currency)}
         ${s1.alt ? levelHtml('└ 20일 저점', '', s1.alt, true, item.currency) : ''}

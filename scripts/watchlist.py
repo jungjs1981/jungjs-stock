@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """⭐ 종수 관심종목 탭 데이터 (public/data/watchlist.json)
 
-사용자가 직접 고른 관심종목(두산에너빌리티·펩트론)의 '저점·지지선 현황'을 계산한다.
+사용자가 직접 고른 관심종목(두산에너빌리티·펩트론·미국 바이오 4종목)의 '저점·지지선 현황'을 계산한다.
 계산 규칙과 화면에 쓰는 값은 ⚛️ 양자주 탭(scripts/quantum.py)과 완전히 같다.
 
   · 현재가·전일대비 등락률·최근 종가(스파크라인 — 최근 6개월)
@@ -16,7 +16,7 @@
   아래 UNIVERSE 목록에 한 줄만 더하거나 고치면 된다. 저장소에 푸시하면 다음 정기
   갱신(scripts/fetch_stocks.py → 이 모듈)부터 탭에 반영된다.
     {"symbol": "종목코드.KS|.KQ", "nameKo": "한글 이름", "holding": True/False,
-     "note": "카드에 붙일 짧은 메모(선택)", "group": "kr"|"us"}
+     "note": "카드에 붙일 짧은 메모(선택)", "pick": "추천 사유 한 줄(선택)", "group": "kr"|"us"}
   국내 종목은 코드 뒤에 .KS(코스피)·.KQ(코스닥)를 붙이고 group 을 "kr" 로 두면
   원화(예: '49,550원') 표기로 나온다.
 
@@ -56,6 +56,16 @@ UNIVERSE = [
     {"symbol": "034020.KS", "nameKo": "두산에너빌리티", "holding": True, "note": "정찰병 1주", "group": "kr"},
     # ── 지켜보는 종목 ───────────────────────────────────────────────────
     {"symbol": "087010.KQ", "nameKo": "펩트론", "holding": False, "group": "kr"},
+    # ── 미국 바이오 (2026-12-10 추천한 4종목) ─────────────────────────
+    #   pick = 카드에 한 줄로 보이는 추천 사유 (없으면 그 줄을 그리지 않는다)
+    {"symbol": "VRTX", "nameKo": "버텍스 파마슈티컬스", "holding": False, "note": "미국 바이오",
+     "pick": "추천 1순위 · 안정형 눌림목", "group": "us"},
+    {"symbol": "GILD", "nameKo": "길리어드 사이언스", "holding": False, "note": "미국 바이오",
+     "pick": "12/23 FDA 모멘텀 · 배당", "group": "us"},
+    {"symbol": "LLY", "nameKo": "일라이 릴리", "holding": False, "note": "미국 바이오",
+     "pick": "비만약 대장주 · 눌림목", "group": "us"},
+    {"symbol": "CORT", "nameKo": "코셉트 테라퓨틱스", "holding": False, "note": "미국 바이오",
+     "pick": "고위험 · 12/17 FDA 결정", "group": "us"},
 ]
 
 
@@ -70,6 +80,8 @@ def compute_item(meta: dict, stock: dict) -> dict:
         item["spark"] = spark6
         item["sparkPoints"] = len(spark6)
     item["sparkDays"] = SPARK_POINTS
+    if meta.get("pick"):
+        item["pick"] = meta["pick"]        # 추천 사유 한 줄 (카드에 표시)
     return item
 
 

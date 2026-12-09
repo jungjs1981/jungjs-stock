@@ -216,7 +216,8 @@ class SchemaTest(unittest.TestCase):
             self.assertEqual(it["symbol"], sym)
             self.assertEqual(len(it["tags"]) > 0, True)
             self.assertTrue(it["company"]["text"])
-            self.assertGreaterEqual(len(it["financialLines"]), 2)
+            # ETF(QTUM)는 PER 외 재무 지표가 없어 1줄이 정상이다
+            self.assertGreaterEqual(len(it["financialLines"]), 1 if sym == "QTUM" else 2)
             self.assertTrue(it["risks"])
             datetime.fromisoformat(it["updatedAt"])
 

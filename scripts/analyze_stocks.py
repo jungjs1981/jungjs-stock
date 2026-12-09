@@ -53,6 +53,7 @@ DATA_DIR = os.path.join(ROOT, "public", "data")
 SYMBOL_DIR = os.path.join(DATA_DIR, "s")
 INDEX_FILE = os.path.join(DATA_DIR, "index.json")
 WATCHLIST_FILE = os.path.join(DATA_DIR, "watchlist.json")
+QUANTUM_FILE = os.path.join(DATA_DIR, "quantum.json")      # ⚛️ 양자주 탭 14종목
 HOLDINGS_FILE = os.path.join(DATA_DIR, "holdings.json")   # 선택: {"symbols": [...]}
 ANALYSIS_FILE = os.path.join(DATA_DIR, "analysis.json")
 
@@ -254,8 +255,8 @@ def load_holdings() -> list[dict]:
     return [dict(h) for h in HOLDINGS]
 
 
-def pick_targets(index_payload, watch_payload, holdings=None, only=None) -> list[dict]:
-    """분석 대상 = 스윙 추천 + 보유 + 관심종목 (심볼 기준 중복 제거, 순서 유지)."""
+def pick_targets(index_payload, watch_payload, holdings=None, only=None, quantum_payload=None) -> list[dict]:
+    """분석 대상 = 스윙 추천 + 보유 + 관심종목 + ⚛️ 양자주 탭 (심볼 기준 중복 제거, 순서 유지)."""
     targets: dict[str, dict] = {}
 
     def add(sym, name, tag, note=""):
@@ -280,6 +281,10 @@ def pick_targets(index_payload, watch_payload, holdings=None, only=None) -> list
 
     for item in (watch_payload or {}).get("items") or []:
         add(item.get("symbol"), item.get("nameKo") or item.get("name"), "watch", item.get("note") or "")
+
+    # ⚛️ 양자주 탭 종목(보유 양자주 + 관련주 + 국내 양자보안) — 상세 화면의 📋 종목 분석 카드도 채운다
+    for item in (quantum_payload or {}).get("items") or []:
+        add(item.get("symbol"), item.get("nameKo") or item.get("name"), "quantum", item.get("note") or "")
 
     for h in holdings if holdings is not None else load_holdings():
         add(h.get("symbol"), h.get("name"), h.get("tag") or "holding", h.get("note") or "")
@@ -1088,11 +1093,12 @@ def main() -> int:
 
     index_payload = read_json(INDEX_FILE, {}) or {}
     watch_payload = read_json(WATCHLIST_FILE, {}) or {}
+    quantum_payload = read_json(QUANTUM_FILE, {}) or {}
     holdings = None
     if args.holdings:
         holdings = [{"symbol": s.strip().upper(), "note": ""} for s in args.holdings.split(",") if s.strip()]
 
-    targets = pick_targets(index_payload, watch_payload, holdings, only=args.only)
+    targets = pick_targets(index_payload, watch_payload, holdings, only=args.only, quantum_payload=quantum_payload)
     prev_payload = read_json(ANALYSIS_FILE, {}) or {}
     prev_items = prev_payload.get("items") or {}
     crumb = "" if args.static else fs.yahoo_crumb()
@@ -1132,7 +1138,7 @@ def main() -> int:
         "source": "네이버 증권 · 야후 파이낸스 · 위키백과 · 구글 뉴스 RSS (공개 데이터 자동 요약)",
         "disclaimer": "공개 데이터를 자동으로 정리한 참고 자료입니다. 투자 권유가 아니며, 판단 전 증권사 공시·시세를 확인하세요.",
         "rules": {
-            "targets": "🔥 스윙 추천 + 한투 보유 + ⭐ 종수 관심종목 (코인 제외)",
+            "targets": "🔥 스윙 추천 + 한투 보유 + ⭐ 종수 관심종목 + ⚛️ 양자주 (코인 제외)",
             "company": "한국어 위키백과 우선, 없으면 업종·상장·시가총액 + 영문 위키 요약",
             "news": "국내=네이버 증권 뉴스, 미국=구글 뉴스 RSS(티커·회사명 포함 기사만)",
             "financials": "네이버 연간 재무(확정치) / 야후 파이낸스 TTM",

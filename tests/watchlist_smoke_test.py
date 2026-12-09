@@ -4,9 +4,10 @@
 public/ 을 로컬로 띄워 Playwright(Chromium)로 종수 관심종목 탭을 실제로 렌더링해 확인한다.
 
   · 탭 바에 '⭐ 종수 관심종목'이 있고, 누르면 watchlist.json 으로 현황판이 그려지는지
-  · 보유 1종목(두산에너빌리티 — 보유 배지·강조) / 지켜보는 1종목(펩트론)이 섞이지 않고 나뉘는지
-  · 두 종목 모두 '원' 표기, 카드마다 현재가·등락률·상태 배지·1차 예상 저점/2차 바닥·MA5/MA20/RSI14·
-    6개월 스파크라인이 있는지
+  · 보유 1종목(두산에너빌리티 — 보유 배지·강조) / 지켜보는 5종목(펩트론 + 미국 바이오 4종목)이 섞이지 않고 나뉘는지
+  · 미국 바이오 4종목(VRTX·GILD·LLY·CORT) 카드에 추천 사유 한 줄이 보이는지
+  · 카드마다 현재가·등락률·상태 배지·1차 예상 저점/2차 바닥·MA5/MA20/RSI14·
+    6개월 스파크라인이 있는지 (국내는 원, 미국은 달러 표기)
   · 카드를 누르면 #stock=SYMBOL 상세 차트로 이동하는지 (data/s/*.json 은 탭 데이터가 함께 만든다)
   · 새로고침해도 탭이 유지되는지, 360x800 · 390x844 모바일에서 가로 오버플로 0건인지
 
@@ -44,6 +45,9 @@ for _libdir in ("../../.libs/usr/lib/x86_64-linux-gnu", "../../.local/browser-li
 
 checks: list[tuple[str, bool, str]] = []
 
+# 2026-12-10 관심종목 탭에 추가한 미국 바이오 4종목 (추천 사유 한 줄 포함)
+BIO = ["VRTX", "GILD", "LLY", "CORT"]
+
 
 def check(name: str, ok: bool, detail: str = "") -> None:
     checks.append((name, ok, detail))
@@ -74,18 +78,29 @@ def main() -> int:
     data = json.load(open(DATA, encoding="utf-8"))
     items = data.get("items") or []
     by_sym = {i.get("symbol"): i for i in items}
-    check("watchlist.json 에 2종목", data.get("count") == 2 and len(items) == 2, str(len(items)))
+    check("watchlist.json 에 6종목", data.get("count") == 6 and len(items) == 6, str(len(items)))
     check("두산에너빌리티 034020.KS = 보유", bool(by_sym.get("034020.KS", {}).get("holding")))
     check("펩트론 087010.KQ = 미보유", by_sym.get("087010.KQ", {}).get("holding") is False)
-    check("두 종목 모두 원화(KRW)", all(i.get("currency") == "KRW" for i in items),
-          json.dumps([i.get("currency") for i in items]))
-    check("두 종목 스파크라인 6개월(126개) 종가", all(len(i.get("spark") or []) >= 100 for i in items),
+    check("미국 바이오 4종목(VRTX·GILD·LLY·CORT) = 미보유", all(
+        by_sym.get(s, {}).get("holding") is False for s in BIO), json.dumps(
+        [(s, by_sym.get(s, {}).get("holding")) for s in BIO], ensure_ascii=False))
+    check("추천 사유 한 줄 4개(VRTX·GILD·LLY·CORT)", all(by_sym.get(s, {}).get("pick") for s in BIO),
+          json.dumps([(s, by_sym.get(s, {}).get("pick")) for s in BIO], ensure_ascii=False))
+    check("추천 사유 문구(VRTX 1순위·CORT FDA)",
+          "1순위" in str(by_sym.get("VRTX", {}).get("pick")) and "FDA" in str(by_sym.get("CORT", {}).get("pick")),
+          json.dumps([by_sym.get("VRTX", {}).get("pick"), by_sym.get("CORT", {}).get("pick")], ensure_ascii=False))
+    check("국내 2종목은 원화, 미국 4종목은 달러",
+          all(by_sym.get(s, {}).get("currency") == "KRW" for s in ("034020.KS", "087010.KQ"))
+          and all(by_sym.get(s, {}).get("currency") == "USD" for s in BIO),
+          json.dumps([(i.get("symbol"), i.get("currency")) for i in items], ensure_ascii=False))
+    check("여섯 종목 스파크라인 6개월(126개) 종가", all(len(i.get("spark") or []) >= 100 for i in items),
           json.dumps([len(i.get("spark") or []) for i in items]))
     check("지지선(1차 MA20·2차 6개월 최저) 계산", all(
         i.get("support1", {}).get("value") and i.get("support2", {}).get("value")
         and i.get("ma5") and i.get("ma20") and i.get("rsi14") is not None for i in items))
     check("상세 차트 파일 data/s/034020.KS.json", os.path.exists(os.path.join(SYMBOL_DIR, "034020.KS.json")))
     check("상세 차트 파일 data/s/087010.KQ.json", os.path.exists(os.path.join(SYMBOL_DIR, "087010.KQ.json")))
+    check("상세 차트 파일 data/s/VRTX.json", os.path.exists(os.path.join(SYMBOL_DIR, "VRTX.json")))
 
     exp_hold = [i["symbol"] for i in items if i.get("holding")]
     exp_watch = [i["symbol"] for i in items if not i.get("holding")]
@@ -126,12 +141,24 @@ def main() -> int:
         hold_syms = page.evaluate("Array.from(document.querySelectorAll('#wHoldGrid .qcard')).map(c=>c.dataset.symbol)")
         watch_syms = page.evaluate("Array.from(document.querySelectorAll('#wWatchGrid .qcard')).map(c=>c.dataset.symbol)")
         check("보유 카드 = 두산에너빌리티", hold_syms == exp_hold, json.dumps(hold_syms))
-        check("지켜보는 카드 = 펩트론", watch_syms == exp_watch, json.dumps(watch_syms))
+        check("지켜보는 카드 = 펩트론 + 미국 바이오 4종목", watch_syms == exp_watch, json.dumps(watch_syms))
         names = page.evaluate("Array.from(document.querySelectorAll('#watchlistLayout .qname')).map(n=>n.textContent.trim())")
-        check("한글 이름 표시", "두산에너빌리티" in names and "펩트론" in names, json.dumps(names, ensure_ascii=False))
+        check("한글 이름 표시", "두산에너빌리티" in names and "펩트론" in names
+              and "버텍스 파마슈티컬스" in names and "코셉트 테라퓨틱스" in names,
+              json.dumps(names, ensure_ascii=False))
         prices = page.evaluate("Array.from(document.querySelectorAll('#watchlistLayout .qprice')).map(e=>e.textContent.trim())")
-        check("원화 표기(‘원’ + 천 단위 쉼표)", len(prices) == 2 and all(t.endswith("원") and "," in t for t in prices),
+        check("국내는 ‘원’·미국은 ‘$’ 표기", any(t.endswith("원") for t in prices)
+              and sum(1 for t in prices if t.startswith("$")) == len(BIO)
+              and sum(1 for t in prices if t.endswith("원")) == 2,
               json.dumps(prices, ensure_ascii=False))
+        pick_lines = page.evaluate("Array.from(document.querySelectorAll('#wWatchGrid .w-pick')).map(e=>e.textContent.replace(/\\s+/g,' ').trim())")
+        check("미국 바이오 카드에 추천 사유 한 줄", len(pick_lines) == len(BIO)
+              and all("추천 사유" in t for t in pick_lines),
+              json.dumps(pick_lines, ensure_ascii=False))
+        check("추천 사유 내용(VRTX 1순위·GILD FDA·LLY 비만약·CORT 고위험)",
+              any("1순위" in t for t in pick_lines) and any("FDA" in t for t in pick_lines)
+              and any("비만약" in t for t in pick_lines) and any("고위험" in t for t in pick_lines),
+              json.dumps(pick_lines, ensure_ascii=False))
         check("보유 배지 = 보유 카드", page.locator("#wHoldGrid .qtag-hold").count() == len(exp_hold)
               and page.locator("#wWatchGrid .qtag-hold").count() == 0)
         check("보유 카드 강조 표시", page.locator('#wHoldGrid .qcard[data-holding="true"]').count() == len(exp_hold))
@@ -147,7 +174,7 @@ def main() -> int:
             const inds = c.querySelector('.qinds');
             const spark = c.querySelector('.qspark svg polyline');
             const q = price ? price.textContent.trim() : '';
-            return !!(name && name.textContent.trim() && price && q.endsWith('원')
+            return !!(name && name.textContent.trim() && price && (q.endsWith('원') || q.startsWith('$'))
               && chg && /%/.test(chg.textContent) && status && status.textContent.trim()
               && levels.length >= 2 && inds && /MA5/.test(inds.textContent) && /MA20/.test(inds.textContent)
               && /RSI/.test(inds.textContent) && spark && spark.getAttribute('points').split(' ').length > 60);
@@ -173,7 +200,7 @@ def main() -> int:
         updated = page.locator("#wUpdated").inner_text()
         check("갱신 시각 표시", "갱신" in updated and "—" not in updated, updated)
         summary_txt = " ".join(page.locator("#wSummary").inner_text().split())
-        check("요약 칩 총 2종목", "총 2 종목" in summary_txt or "총 2종목" in summary_txt, summary_txt)
+        check("요약 칩 총 6종목", "총 6 종목" in summary_txt or "총 6종목" in summary_txt, summary_txt)
         check("섹션 제목 2개(보유·지켜보는)", page.locator("#wHoldTitle").count() == 1 and page.locator("#wWatchTitle").count() == 1)
         page.screenshot(path=os.path.join(SHOTS, "50-watchlist-desktop.png"), full_page=True)
 
