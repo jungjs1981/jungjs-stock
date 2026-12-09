@@ -46,6 +46,20 @@
     return s.indexOf('-') >= 0 ? s.split('-')[1] : s;
   }
 
+  /**
+   * 검색용 별칭 — '엑스알피[리플]' 의 '리플', 업비트 한글명('엑스알피(리플)')처럼
+   * 괄호 안 이름과 거래소별 이름을 따로 떼어 낸다. ('리플' 검색 시 XRP가 먼저 나오게)
+   */
+  function aliasTokens(it) {
+    const tokens = [];
+    if (it.alias) tokens.push(it.alias);
+    const name = String(it.name || '');
+    const re = /[\[(]([^\])]+)[\])]/g;
+    let m;
+    while ((m = re.exec(name))) tokens.push(m[1]);
+    return tokens.map(normQuery).filter(Boolean);
+  }
+
   async function fetchJson(url, ms) {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, ms || 8000);
@@ -129,7 +143,8 @@
     const seen = Object.create(null);
     items.forEach((i) => {
       seen[i.market] = true;
-      list.push({ market: i.market, symbol: i.symbol, name: i.name, nameEn: i.nameEn, alias: i.alias });
+      list.push({ market: i.market, symbol: i.symbol, name: i.name, nameEn: i.nameEn,
+        alias: i.alias, tokens: aliasTokens(i) });
     });
     (data.searchable || []).forEach((s) => {
       const m = String(s.market || '').toUpperCase();
@@ -137,7 +152,8 @@
       seen[m] = true;
       const light = normItem({ ...s, market: m, searchOnly: true });
       state.byMarket[m] = light;
-      list.push({ market: m, symbol: light.symbol, name: light.name, nameEn: light.nameEn, alias: light.alias });
+      list.push({ market: m, symbol: light.symbol, name: light.name, nameEn: light.nameEn,
+        alias: light.alias, tokens: aliasTokens(light) });
     });
     state.searchList = list;
     state.generatedAt = data.generatedAt || null;
@@ -384,13 +400,14 @@
       const en = normQuery(it.nameEn);
       const sym = normQuery(it.symbol);
       const market = normQuery(it.market);
+      const toks = it.tokens || [];
       let s = 99;
       if (sym === nq || market === nq) s = 0;
       else if (sym.startsWith(nq)) s = 1;
-      else if (name === nq || alias === nq) s = 2;
-      else if (name.startsWith(nq) || alias.startsWith(nq)) s = 3;
+      else if (name === nq || alias === nq || toks.indexOf(nq) >= 0) s = 2;
+      else if (name.startsWith(nq) || alias.startsWith(nq) || toks.some((t) => t.indexOf(nq) === 0)) s = 3;
       else if (en.startsWith(nq)) s = 4;
-      else if (name.indexOf(nq) >= 0 || alias.indexOf(nq) >= 0) s = 5;
+      else if (name.indexOf(nq) >= 0 || alias.indexOf(nq) >= 0 || toks.some((t) => t.indexOf(nq) >= 0)) s = 5;
       else if (en.indexOf(nq) >= 0) s = 6;
       else if (market.indexOf(nq) >= 0) s = 7;
       if (s < 99) {

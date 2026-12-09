@@ -276,7 +276,7 @@ def main() -> int:
         page.fill("#coinSearchInput", "리플")
         page.wait_for_timeout(500)
         found = page.evaluate("Array.from(document.querySelectorAll('#coinSearchResults .search-item')).map(b => b.dataset.market)")
-        check("코인 검색 ‘리플’ → KRW-XRP", "KRW-XRP" in found, json.dumps(found, ensure_ascii=False))
+        check("코인 검색 ‘리플’ → KRW-XRP 우선", bool(found) and found[0] == "KRW-XRP", json.dumps(found, ensure_ascii=False))
         page.locator("#coinSearchResults .search-item").first.click()
         page.wait_for_timeout(2500)
         check("검색한 코인 상세 표시", "리플" in page.locator("#coinName").inner_text(), page.locator("#coinName").inner_text())
