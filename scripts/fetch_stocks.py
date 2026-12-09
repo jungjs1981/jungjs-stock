@@ -709,14 +709,14 @@ def refresh_backtests(universe, index_items, bundle_stocks) -> int:
     return 0
 
 
-def run_coin_collector(top: int = 50) -> None:
+def run_coin_collector(target: int = 100) -> None:
     """빗썸 코인 스냅샷(fetch_coins.py)을 이어서 수집한다. 실패해도 주식 결과는 그대로 둔다."""
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fetch_coins.py")
     if not os.path.exists(script):
         return
     print("\n· 빗썸 코인 데이터 수집 (scripts/fetch_coins.py)")
     try:
-        subprocess.run([sys.executable, script, "--top", str(top)], check=False, timeout=900)
+        subprocess.run([sys.executable, script, "--target", str(target)], check=False, timeout=1500)
     except Exception as e:  # noqa: BLE001
         print(f"  · 코인 수집을 건너뜁니다: {e}", file=sys.stderr)
 
@@ -922,7 +922,7 @@ def main() -> int:
 
     # 주식 저장이 끝나면 빗썸 코인 스냅샷도 갱신 (워크플로는 이 스크립트 하나만 호출한다)
     if not args.only and not args.no_coins:
-        run_coin_collector(top=50)
+        run_coin_collector(target=100)
     return 0
 
 

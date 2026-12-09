@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="preconnect" href="https://api.bithumb.com" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="assets/css/styles.css?v=20261209-2" />
+<link rel="stylesheet" href="assets/css/styles.css?v=20261209-3" />
 <script>
   // 첫 페인트 전에 테마를 정해 깜빡임을 막습니다.
   try {
@@ -37,7 +37,7 @@
 
     <nav class="tabs" id="tabNav" role="tablist" aria-label="시장 선택">
       <button type="button" class="tab is-active" role="tab" id="tabStock" data-tab="stock" aria-selected="true" aria-controls="stockLayout">주식</button>
-      <button type="button" class="tab" role="tab" id="tabCoin" data-tab="coin" aria-selected="false" aria-controls="coinLayout">코인<span class="tab-badge">빗썸</span></button>
+      <button type="button" class="tab" role="tab" id="tabCoin" data-tab="coin" aria-selected="false" aria-controls="coinLayout">코인<span class="tab-badge">빗썸·업비트</span></button>
       <button type="button" class="tab tab-quantum" role="tab" id="tabQuantum" data-tab="quantum" aria-selected="false" aria-controls="quantumLayout"><span class="tab-emoji" aria-hidden="true">⚛️</span>양자주</button>
       <button type="button" class="tab tab-watchlist" role="tab" id="tabWatchlist" data-tab="watchlist" aria-selected="false" aria-controls="watchlistLayout"><span class="tab-emoji" aria-hidden="true">⭐</span>종수 관심종목</button>
     </nav>
@@ -234,131 +234,157 @@
     </section>
   </main>
 
-  <!-- ── 본문: 코인 탭 (빗썸) ───────────────────────────────── -->
-  <main class="layout" id="coinLayout" role="tabpanel" aria-labelledby="tabCoin" hidden>
-    <aside class="sidebar coin-sidebar" aria-label="빗썸 코인 목록">
-      <div class="panel-head">
-        <h2>코인<span id="coinCount" class="count">0</span></h2>
-        <div class="seg sm" id="coinSortSeg" role="group" aria-label="코인 정렬">
-          <button type="button" data-sort="value" class="active">거래대금</button>
-          <button type="button" data-sort="up">상승</button>
-          <button type="button" data-sort="down">하락</button>
-        </div>
-      </div>
-      <div class="coin-search">
-        <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2" stroke-linecap="round"/></svg>
-        <input id="coinSearchInput" type="search" placeholder="코인 검색 — 비트코인, BTC, 리플" autocomplete="off" spellcheck="false"
-               role="combobox" aria-expanded="false" aria-controls="coinSearchResults" aria-autocomplete="list" aria-label="코인 검색" />
-        <div id="coinSearchResults" class="search-results" role="listbox" aria-label="코인 검색 결과" hidden></div>
-      </div>
-      <ul id="coinList" class="coin-list"></ul>
-      <div class="sidebar-foot">
-        <button id="coinAutoBtn" class="link-btn auto-btn" type="button" aria-pressed="false">자동 갱신 30초</button>
-        <span class="sep">·</span>
-        <span id="coinFootNote" class="muted">빗썸 원화</span>
-      </div>
-    </aside>
-
+  <!-- ── 본문: 코인 탭 (빗썸·업비트 통합 대형주) ─────────────── -->
+  <main class="layout stock-layout coin-layout" id="coinLayout" role="tabpanel" aria-labelledby="tabCoin" hidden>
     <section class="main-panel" id="coinPanel" tabindex="-1">
-      <div class="detail-bar coin-detail-bar" id="coinDetailBar">
-        <button id="coinBackBtn" class="back-btn" type="button">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-          코인 목록
-        </button>
-      </div>
-      <div id="coinEmpty" class="empty-state" hidden>
-        <div class="empty-icon">🪙</div>
-        <h2>코인을 선택하세요</h2>
-        <p>왼쪽 목록은 거래대금 상위 코인입니다. 검색창에서 전체 빗썸 원화 마켓을 찾을 수 있습니다.</p>
-      </div>
 
-      <article id="coinView" class="stock-view" hidden>
-        <header class="stock-head">
-          <div class="stock-id">
-            <h1 id="coinName">—</h1>
-            <div class="stock-meta">
-              <span id="coinTicker" class="ticker">—</span>
-              <span class="badge">빗썸 원화</span>
-              <span id="coinSource" class="src"></span>
-            </div>
-            <div id="coinSignalBadge" class="signal-badge is-neutral" title="참고용 기술적 지표이며 투자 권유가 아닙니다." hidden>
-              <span class="sb-dot" aria-hidden="true"></span>
-              <span class="sb-level">—</span>
-              <span class="sb-reason"></span>
-            </div>
+      <!-- ① 코인 전체 목록 -->
+      <section id="coinListView" class="list-view" aria-label="코인 전체 목록">
+        <header class="list-head">
+          <div class="list-title">
+            <h1>코인<span id="coinCount" class="count">0</span></h1>
+            <p class="list-sub">빗썸·업비트 <b>공통 대형주</b> — 카드를 누르면 상세로. 거래대금은 두 거래소 합산.</p>
           </div>
-          <div class="stock-quote">
-            <div class="quote-price" id="coinPrice">—</div>
-            <div class="quote-change" id="coinChange">—</div>
-            <div class="quote-sub" id="coinSub">—</div>
+          <div class="list-actions">
+            <div class="coin-search">
+              <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2" stroke-linecap="round"/></svg>
+              <input id="coinSearchInput" type="search" placeholder="코인 검색 — 비트코인, BTC, 리플" autocomplete="off" spellcheck="false"
+                     role="combobox" aria-expanded="false" aria-controls="coinSearchResults" aria-autocomplete="list" aria-label="코인 검색" />
+              <div id="coinSearchResults" class="search-results" role="listbox" aria-label="코인 검색 결과" hidden></div>
+            </div>
+            <button id="coinAutoBtn" class="tool-btn auto-btn" type="button" aria-pressed="false">자동 갱신 30초</button>
           </div>
         </header>
 
-        <div class="metrics" id="coinMetrics"></div>
-
-        <section class="card chart-card" aria-label="코인 가격 차트">
-          <div class="chart-toolbar">
-            <div class="seg" id="coinRangeSeg" role="group" aria-label="차트 기간">
-              <button type="button" data-range="3m">3개월</button>
-              <button type="button" data-range="6m" class="active">6개월</button>
-              <button type="button" data-range="1y">1년</button>
-              <button type="button" data-range="2y">2년</button>
-            </div>
-            <div class="toolbar-right">
-              <div class="seg sm" id="coinSignalSeg" role="group" aria-label="매수·매도 신호 표시">
-                <button type="button" id="coinSignalToggle" class="active" aria-pressed="true" title="차트에 매수(▲)·매도(▼) 참고 신호 표시">신호</button>
-              </div>
-              <div class="seg sm" id="coinIntervalSeg" role="group" aria-label="봉 주기">
-                <button type="button" data-interval="d" class="active">일봉</button>
-                <button type="button" data-interval="w">주봉</button>
-              </div>
-              <div class="seg sm ma-seg" id="coinMaSeg" role="group" aria-label="이동평균선">
-                <button type="button" data-ma="5" class="active" aria-pressed="true"><i style="--c:#eab308"></i>5</button>
-                <button type="button" data-ma="20" class="active" aria-pressed="true"><i style="--c:#14b8a6"></i>20</button>
-                <button type="button" data-ma="60" class="active" aria-pressed="true"><i style="--c:#a78bfa"></i>60</button>
-                <span class="ma-label">이동평균</span>
-              </div>
-            </div>
+        <div class="list-toolbar">
+          <div class="seg filter-seg" id="coinFilterSeg" role="group" aria-label="코인 필터">
+            <button type="button" data-filter="all" class="active" title="선별된 전체 코인">전체<span class="n" id="coinCntAll">0</span></button>
+            <button type="button" data-filter="buy" title="매수 우위 신호 코인만">매수 우위<span class="n" id="coinCntBuy">0</span></button>
+            <button type="button" data-filter="swing" title="스윙으로 볼 만한 추천 코인만 (단기·중기)">🔥 스윙<span class="n" id="coinCntSwing">0</span></button>
           </div>
-          <div id="coinChartStack">
-            <div id="coinPriceChart" class="chart price-chart"></div>
-            <div class="sub-head"><span>거래량</span><span id="coinVolumeNote" class="muted"></span></div>
-            <div id="coinVolumeChart" class="chart volume-chart"></div>
-            <div class="sub-head"><span>RSI (14)</span><span id="coinRsiValue" class="rsi-value">—</span></div>
-            <div id="coinRsiChart" class="chart rsi-chart"></div>
-            <div class="chart-legend">
-              <span><i style="--c:#eab308"></i>MA5</span>
-              <span><i style="--c:#14b8a6"></i>MA20</span>
-              <span><i style="--c:#a78bfa"></i>MA60</span>
-              <span class="legend-signal"><b class="up">▲</b> 매수 · <b class="down">▼</b> 매도 — 참고용 기술적 신호</span>
-              <span class="legend-right">상승 <b class="up">■</b> · 하락 <b class="down">■</b> · RSI 70↑ 과매수 / 30↓ 과매도</span>
-            </div>
+          <div class="seg sort-seg" id="coinSortSeg" role="group" aria-label="정렬">
+            <button type="button" data-sort="signal" class="active" title="신호 점수가 높은 순">신호점수순</button>
+            <button type="button" data-sort="value" title="두 거래소 합산 24시간 거래대금이 큰 순">거래대금순</button>
+            <button type="button" data-sort="change" title="오늘 등락률이 높은 순">등락률순</button>
           </div>
-          <div id="coinChartNotice" class="chart-fallback" hidden>차트 데이터를 불러오는 중입니다…</div>
-        </section>
+        </div>
 
-        <section class="card memo-card" aria-label="코인 분석 메모">
-          <header class="memo-head">
-            <h3>코인 분석 메모</h3>
-            <span id="coinMemoStatus" class="memo-status">자동 저장</span>
+        <div id="coinGrid" class="stock-grid coin-grid" role="group" aria-label="코인 목록"></div>
+        <p id="coinListEmpty" class="list-empty" hidden></p>
+        <p id="coinListNote" class="list-note muted" hidden></p>
+      </section>
+
+      <!-- ② 코인 상세 -->
+      <div id="coinDetailWrap" class="detail-wrap" hidden>
+        <div class="detail-bar coin-detail-bar">
+          <button id="coinBackBtn" class="back-btn" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            코인 목록
+          </button>
+          <button id="coinAutoBtn2" class="tool-btn auto-btn" type="button" aria-pressed="false" title="코인 시세를 30초마다 자동으로 갱신">자동 갱신 30초</button>
+        </div>
+
+        <div id="coinEmpty" class="empty-state" hidden>
+          <div class="empty-icon">🪙</div>
+          <h2>코인을 선택하세요</h2>
+          <p>코인 목록에서 코인을 고르거나, 위 검색창에 코인명·티커를 입력하세요.</p>
+        </div>
+
+        <article id="coinView" class="stock-view" hidden>
+          <header class="stock-head">
+            <div class="stock-id">
+              <h1 id="coinName">—</h1>
+              <div class="stock-meta">
+                <span id="coinTicker" class="ticker">—</span>
+                <span class="badge">빗썸·업비트</span>
+                <span id="coinSwing" class="swing-badge" hidden></span>
+                <span id="coinSource" class="src"></span>
+              </div>
+              <div id="coinSignalBadge" class="signal-badge is-neutral" title="참고용 기술적 지표이며 투자 권유가 아닙니다." hidden>
+                <span class="sb-dot" aria-hidden="true"></span>
+                <span class="sb-level">—</span>
+                <span class="sb-reason"></span>
+              </div>
+            </div>
+            <div class="stock-quote">
+              <div class="quote-price" id="coinPrice">—</div>
+              <div class="quote-change" id="coinChange">—</div>
+              <div class="quote-sub" id="coinSub">—</div>
+            </div>
           </header>
-          <textarea id="coinMemo" rows="5" placeholder="매수 근거, 목표가, 변동성 돌파 기준가, 리스크 요인을 적어 두세요. 입력하면 자동으로 저장됩니다." aria-label="코인 메모"></textarea>
-          <footer class="memo-foot">
-            <span id="coinMemoMeta" class="muted">—</span>
-            <span id="coinMemoCount" class="muted">0자</span>
-          </footer>
-        </section>
 
-        <footer class="page-foot">
-          <p id="coinSourceNote" class="muted">—</p>
-          <p class="muted disclaimer">
-            빗썸 원화(KRW) 마켓 시세입니다. 코인은 24시간 거래되어 아래 차트의 마지막 봉은 오늘 진행 중인 봉일 수 있고, 원화 시세는 해외 시세와 다를 수 있습니다. 변동성 돌파 기준가와 매수·매도 신호는 이동평균·RSI·전일 변동폭 기반 참고용 기술적 지표이며 투자 권유가 아닙니다.
-          </p>
-          <p class="muted credits">
-            시세·차트 데이터: 빗썸 공개 API · 차트: TradingView Lightweight Charts™ (Apache 2.0) · 코인 메모는 이 브라우저에만 저장됩니다.
-          </p>
-        </footer>
-      </article>
+          <div class="metrics" id="coinMetrics"></div>
+
+          <!-- 스윙 관점 요약 — 추천 코인은 이유·매수 구간·손절선, 아니면 사유 한 줄 -->
+          <section id="coinSwingCard" class="card swing-card" aria-label="코인 스윙 관점 요약" hidden></section>
+
+          <section class="card chart-card" aria-label="코인 가격 차트">
+            <div class="chart-toolbar">
+              <div class="seg" id="coinRangeSeg" role="group" aria-label="차트 기간">
+                <button type="button" data-range="3m">3개월</button>
+                <button type="button" data-range="6m" class="active">6개월</button>
+                <button type="button" data-range="1y">1년</button>
+                <button type="button" data-range="2y">2년</button>
+              </div>
+              <div class="toolbar-right">
+                <div class="seg sm" id="coinSignalSeg" role="group" aria-label="매수·매도 신호 표시">
+                  <button type="button" id="coinSignalToggle" class="active" aria-pressed="true" title="차트에 매수(▲)·매도(▼) 참고 신호 표시">신호</button>
+                </div>
+                <div class="seg sm" id="coinIntervalSeg" role="group" aria-label="봉 주기">
+                  <button type="button" data-interval="d" class="active">일봉</button>
+                  <button type="button" data-interval="w">주봉</button>
+                </div>
+                <div class="seg sm ma-seg" id="coinMaSeg" role="group" aria-label="이동평균선">
+                  <button type="button" data-ma="5" class="active" aria-pressed="true"><i style="--c:#eab308"></i>5</button>
+                  <button type="button" data-ma="20" class="active" aria-pressed="true"><i style="--c:#14b8a6"></i>20</button>
+                  <button type="button" data-ma="60" class="active" aria-pressed="true"><i style="--c:#a78bfa"></i>60</button>
+                  <span class="ma-label">이동평균</span>
+                </div>
+              </div>
+            </div>
+            <div id="coinChartStack">
+              <div id="coinPriceChart" class="chart price-chart"></div>
+              <div class="sub-head"><span>거래량</span><span id="coinVolumeNote" class="muted"></span></div>
+              <div id="coinVolumeChart" class="chart volume-chart"></div>
+              <div class="sub-head"><span>RSI (14)</span><span id="coinRsiValue" class="rsi-value">—</span></div>
+              <div id="coinRsiChart" class="chart rsi-chart"></div>
+              <div class="chart-legend">
+                <span><i style="--c:#eab308"></i>MA5</span>
+                <span><i style="--c:#14b8a6"></i>MA20</span>
+                <span><i style="--c:#a78bfa"></i>MA60</span>
+                <span class="legend-signal"><b class="up">▲</b> 매수 · <b class="down">▼</b> 매도 — 참고용 기술적 신호</span>
+                <span class="legend-right">상승 <b class="up">■</b> · 하락 <b class="down">■</b> · RSI 70↑ 과매수 / 30↓ 과매도</span>
+              </div>
+            </div>
+            <div id="coinChartNotice" class="chart-fallback" hidden>차트 데이터를 불러오는 중입니다…</div>
+            <div id="coinChartFallback" class="chart-fallback" hidden>
+              차트 라이브러리를 불러오지 못했습니다. 인터넷 연결(CDN)을 확인해 주세요.
+            </div>
+          </section>
+
+          <section class="card memo-card" aria-label="코인 분석 메모">
+            <header class="memo-head">
+              <h3>코인 분석 메모</h3>
+              <span id="coinMemoStatus" class="memo-status">자동 저장</span>
+            </header>
+            <textarea id="coinMemo" rows="5" placeholder="매수 근거, 목표가, 변동성 돌파 기준가, 리스크 요인을 적어 두세요. 입력하면 자동으로 저장됩니다." aria-label="코인 메모"></textarea>
+            <footer class="memo-foot">
+              <span id="coinMemoMeta" class="muted">—</span>
+              <span id="coinMemoCount" class="muted">0자</span>
+            </footer>
+          </section>
+
+          <footer class="page-foot">
+            <p id="coinSourceNote" class="muted">—</p>
+            <p class="muted disclaimer">
+              빗썸·업비트 원화(KRW) 마켓 시세를 함께 봅니다. 코인은 24시간 거래되어 아래 차트의 마지막 봉은 오늘 진행 중인 봉일 수 있고, 원화 시세는 해외 시세와 다를 수 있습니다. 신호 점수·과거 신호 백테스트·스윙 추천은 이동평균·RSI 기반 참고용 기술적 지표이며 투자 권유가 아닙니다.
+            </p>
+            <p class="muted credits">
+              시세·차트 데이터: 빗썸·업비트 공개 API · 차트: TradingView Lightweight Charts™ (Apache 2.0) · 코인 메모는 이 브라우저에만 저장됩니다.
+            </p>
+          </footer>
+        </article>
+      </div>
     </section>
   </main>
 
@@ -461,10 +487,10 @@
 <script src="assets/js/utils.js?v=20261203-3"></script>
 <script src="assets/js/store.js?v=20261203-3"></script>
 <script src="assets/js/data.js?v=20261205-1"></script>
-<script src="assets/js/coins.js?v=20261129-1"></script>
+<script src="assets/js/coins.js?v=20261209-1"></script>
 <script src="assets/js/charts.js?v=20261209-1"></script>
 <script src="assets/js/app.js?v=20261209-1"></script>
-<script src="assets/js/coinview.js?v=20261206-1"></script>
+<script src="assets/js/coinview.js?v=20261209-1"></script>
 <script src="assets/js/quantum.js?v=20261208-3"></script>
 <script src="assets/js/watchlist.js?v=20261208-1"></script>
 <!-- 한투 보유 종목(로그인한 브라우저만) — 모듈이라 기존 스크립트 로딩을 막지 않는다 -->

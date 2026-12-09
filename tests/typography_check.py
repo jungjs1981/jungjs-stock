@@ -182,15 +182,24 @@ def run(p) -> int:
         page.click("#tabStock")
         page.wait_for_timeout(300)
         page.click("#tabCoin")
-        page.wait_for_selector("#coinList .coin-item", timeout=20000)
+        page.wait_for_selector(".coin-card", timeout=20000)
         page.wait_for_timeout(900)
         check_overflow(page, "코인 탭")
+        ccols = page.evaluate(
+            "getComputedStyle(document.querySelector('.coin-grid')).gridTemplateColumns.split(' ').length")
+        check("모바일 코인 카드 1열", ccols == 1, f"{ccols}열")
         expect_sizes(page, "코인 목록", [
-            ("코인 이름", "#coinList .c-name", 15),
-            ("코인 가격", "#coinList .c-price", 14),
-            ("코인 등락", "#coinList .c-chg", 12.5),
-            ("코인 검색", "#coinSearchInput", 14),
+            ("코인 이름", ".coin-card .sc-name", 18),
+            ("코인 현재가", ".coin-card .sc-price", 20),
+            ("코인 등락", ".coin-card .sc-chg", 14),
+            ("코인 거래대금", ".coin-card .coin-value", 12.5),
+            ("코인 순위 배지", ".coin-card .coin-rank", 11),
+            ("코인 검색", "#coinSearchInput", 15),
+            ("코인 필터", '#coinFilterSeg button[data-filter="all"]', 13),
+            ("코인 정렬", '#coinSortSeg button[data-sort="value"]', 13),
         ])
+        check("모바일 코인 목록 · 이름 잘림 없음", clipped_count(page, ".coin-card .sc-name") == 0,
+              f"{clipped_count(page, '.coin-card .sc-name')}개 잘림")
         first_screen_shot(page, "102-mobile390-coin.png")
 
         # ── 양자주 탭 ──────────────────────────────────────────

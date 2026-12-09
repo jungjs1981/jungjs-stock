@@ -309,32 +309,6 @@ html[data-theme="light"] #themeBtn .ico-sun { display: block; }
 .coin-search .search-item .c-price { flex: 0 0 auto; text-align: right; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .coin-search .search-item .c-chg { flex: 0 0 auto; width: 54px; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
 
-.coin-list { list-style: none; margin: 0; padding: 0 6px 8px; overflow-y: auto; flex: 1 1 auto; }
-.coin-list::-webkit-scrollbar { width: 8px; }
-.coin-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
-.coin-item {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
-  grid-template-areas: "rank name price" "rank val chg";
-  gap: 1px 8px; align-items: center;
-  padding: 7px 10px; border-radius: 10px; cursor: pointer;
-  border: 1px solid transparent;
-  transition: background 0.14s var(--ease), border-color 0.14s var(--ease);
-}
-.coin-item + .coin-item { margin-top: 2px; }
-.coin-item:hover { background: var(--panel-hover); }
-.coin-item.is-active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
-.coin-item .c-rank { grid-area: rank; text-align: right; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.coin-item .c-name {
-  grid-area: name; font-weight: 600; font-size: 12.8px; letter-spacing: -0.01em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.coin-item .c-name small { margin-left: 5px; font-size: 10px; font-weight: 600; color: var(--muted); }
-.coin-item .c-price { grid-area: price; text-align: right; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.coin-item .c-chg { grid-area: chg; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.coin-item .c-val { grid-area: val; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.coin-sidebar .panel-head { gap: 8px; }
-.coin-sidebar .panel-head .seg button { padding: 0 7px; }
 .auto-btn.is-on { color: var(--accent); font-weight: 600; }
 .auto-btn.is-on::before {
   content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px;
@@ -624,31 +598,14 @@ html[data-theme="light"] .toast { background: #10151f; }
    · 데스크톱(>860px)은 지금처럼 왼쪽 목록 + 오른쪽 상세 두 단 그대로
    · 모바일은 코인 목록이 한 화면을 쓰고, 코인을 누르면 상세로 넘어간다
    ========================================================================== */
-.coin-detail-bar.detail-bar { display: none; }
+/* 코인 상세 상단 바는 주식 상세처럼 항상 보인다(2026-12-09). */
 
 @media (max-width: 860px) {
-  #coinLayout .coin-sidebar { max-height: none; }
-  #coinLayout .coin-list { max-height: none; overflow: visible; flex: 0 0 auto; }
-  #coinLayout .coin-sidebar .sidebar-foot { display: flex; }
-
-  #coinLayout.view-list .main-panel { display: none; }
-  #coinLayout.view-detail .coin-sidebar { display: none; }
-  #coinLayout.view-detail .coin-detail-bar.detail-bar { display: flex; align-items: center; justify-content: space-between; }
-
-  /* 목록 항목을 손가락으로 누르기 좋게 조금 키운다 */
-  #coinLayout .coin-item { padding: 9px 10px; }
-  #coinLayout .coin-item .c-name { font-size: 13.5px; }
-  #coinLayout .coin-item .c-price { font-size: 13px; }
-  #coinLayout .coin-item .c-chg { font-size: 11.5px; }
-  #coinLayout .coin-list { padding: 0 8px 4px; }
-
-  /* 취소·뒤로가기 버튼이 있는 상세 상단 — 주식 상세와 같은 모양 */
+  /* 코인 탭도 주식 탭처럼 목록 화면과 상세 화면을 번갈아 보여준다(hidden 속성). */
   #coinLayout .coin-detail-bar .back-btn { flex: 0 0 auto; }
 }
 
 @media (max-width: 560px) {
-  .coin-sidebar .panel-head { padding: 12px 12px 8px; }
-  .coin-sidebar .panel-head h2 { font-size: 14px; color: var(--text); }
   .coin-search { padding: 0 8px 8px; }
   .coin-search .search-icon { left: 19px; }
   .page-foot { padding-bottom: 4px; }
@@ -1282,17 +1239,8 @@ body[data-tab="watchlist"] .topbar-main .topbar-right { margin-left: 0; }
   .toast .undo { font-size: 13px; }
 
   /* ── 코인 탭 ─────────────────────────────────────────────── */
-  .coin-sidebar .panel-head h2 { font-size: 16px; color: var(--text); }
-  .coin-sidebar .panel-head .seg button { font-size: 12.5px; }
   .coin-search input { height: 40px; font-size: 14.5px; }
   .coin-search .search-icon { top: 20px; }
-  #coinLayout .coin-item { padding: 10px 10px; }
-  #coinLayout .coin-item .c-rank { font-size: 11.5px; }
-  #coinLayout .coin-item .c-name { font-size: 16px; }
-  #coinLayout .coin-item .c-name small { font-size: 11.5px; }
-  #coinLayout .coin-item .c-price { font-size: 15px; }
-  #coinLayout .coin-item .c-chg { font-size: 13px; }
-  #coinLayout .coin-item .c-val { font-size: 12px; }
   .coin-search .search-item .c-price { font-size: 14px; }
   .coin-search .search-item .c-chg { font-size: 12.5px; width: 60px; }
   .sidebar-foot { font-size: 12.5px; }
@@ -1365,4 +1313,57 @@ body[data-tab="watchlist"] .topbar-main .topbar-right { margin-left: 0; }
   /* 아주 좁은 폰(360·320)에서도 탭 글자는 13px 를 지킨다 — 여백만 줄인다 */
   .tabs .tab { padding: 0 6px; font-size: 13px; gap: 3px; }
   .sc-name { font-size: 18px; }
+}
+
+/* ==========================================================================
+   코인 탭 — 빗썸·업비트 통합 대형주 (2026-12-09 개편)
+   · 주식 탭과 같은 카드 그리드(.stock-card)를 그대로 써서 모바일 1열·큰 글씨를
+     stock-card 규칙(≤560px 18.5/21px)에서 함께 받는다.
+   ========================================================================== */
+.list-actions .coin-search { padding: 0; width: 258px; flex: 0 1 258px; }
+.list-actions .coin-search input { height: 34px; font-size: 12.5px; }
+.list-actions .coin-search .search-icon { left: 11px; top: 50%; transform: translateY(-50%); }
+.list-actions .coin-search .search-results { top: calc(100% + 4px); left: 0; right: auto; width: 320px; max-width: 78vw; }
+.list-actions .coin-search .search-item { align-items: center; }
+
+.coin-card .coin-rank {
+  flex: 0 0 auto; padding: 1px 6px; border-radius: 999px;
+  border: 1px solid var(--border-soft); background: var(--panel-2);
+  font-size: 9.5px; font-weight: 700; color: var(--muted);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.sc-meta .tag.coin { color: var(--accent); }
+.coin-value {
+  display: flex; align-items: baseline; gap: 6px; min-width: 0;
+  font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden;
+}
+.coin-value .cv-split {
+  font-size: 9.5px; opacity: 0.85;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+@media (max-width: 860px) {
+  .list-actions .coin-search { width: 100%; flex: 1 1 240px; }
+  .list-actions .coin-search input { height: 38px; font-size: 14.5px; }
+  .list-actions .coin-search .search-results { width: 100%; max-width: none; min-width: 0; }
+  .coin-card .coin-rank { font-size: 11px; padding: 1px 7px; }
+  .coin-value { font-size: 12px; }
+  .coin-value .cv-split { font-size: 11px; }
+}
+
+@media (max-width: 560px) {
+  .list-actions .coin-search { flex: 1 1 100%; width: 100%; }
+  .list-actions .coin-search input { height: 40px; font-size: 15px; }
+  .coin-card .coin-rank { font-size: 11.5px; }
+  .coin-value { font-size: 12.5px; gap: 5px; }
+  .coin-value .cv-split { font-size: 11.5px; }
+}
+
+/* 폰(≤560): 코인 검색창과 자동 갱신 버튼을 한 줄에 — 버튼이 통째로 넓어지지 않게 */
+@media (max-width: 560px) {
+  .coin-layout .list-actions { flex-wrap: nowrap; gap: 6px; align-items: center; }
+  .list-actions .coin-search { flex: 1 1 auto; width: auto; min-width: 0; padding: 0; }
+  .coin-layout .list-actions .auto-btn { flex: 0 0 auto; height: 40px; padding: 0 10px; font-size: 12.5px; }
+  .coin-layout .list-actions .auto-btn.is-on { font-size: 11.5px; }
 }

@@ -503,10 +503,10 @@ def main() -> int:
         page.click("#tabCoin")
         page.wait_for_timeout(3000)
         check("코인 탭 전환", page.locator("#coinLayout").is_visible() and page.locator("#stockLayout").is_hidden())
-        coin_items = page.locator(".coin-item").count()
+        coin_items = page.locator(".coin-card").count()
         check("코인 목록 표시", coin_items > 0, str(coin_items))
         if coin_items:
-            page.locator(".coin-item").first.click()
+            page.locator(".coin-card").first.click()
             page.wait_for_timeout(3000)
             check("코인 상세 열림", page.locator("#coinView").is_visible() and page.locator("#coinName").inner_text() != "—",
                   page.locator("#coinName").inner_text())
@@ -515,8 +515,8 @@ def main() -> int:
         page.click("#tabStock")
         page.wait_for_timeout(900)
         check("주식 탭 복귀 = 목록 또는 상세", page.locator("#stockLayout").is_visible())
-        check("주식 목록 카드 유지", page.locator(".stock-card").count() == card_count or page.locator("#detailWrap").is_visible(),
-              str(page.locator(".stock-card").count()))
+        check("주식 목록 카드 유지", page.locator("#stockGrid .stock-card").count() == card_count or page.locator("#detailWrap").is_visible(),
+              str(page.locator("#stockGrid .stock-card").count()))
 
         # ── 13b) ⚛️ 양자주 탭 ────────────────────────────────────
         check("탭 바에 양자주 탭", page.locator('#tabNav .tab[data-tab="quantum"]').count() == 1)

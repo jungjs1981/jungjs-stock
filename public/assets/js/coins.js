@@ -1,11 +1,12 @@
 /* ==========================================================================
-   coins.js — 빗썸 코인 데이터 (목록·상세·실시간 조회·검색)
+   coins.js — 빗썸·업비트 통합 코인 데이터 (목록·상세·실시간 조회·검색)
    --------------------------------------------------------------------------
    하이브리드 구조 (주식 탭과 같은 방식)
-     1) data/coins.json     GitHub Actions(scripts/fetch_coins.py)가 만든 원화 마켓 전체
-                            시세 요약 — 항상 표시된다.
-     2) data/c/{SYMBOL}.json 거래대금 상위 코인의 일봉 상세. 선택할 때만 내려받는다.
-     3) 빗썸 공개 API 직접 조회 (브라우저 CORS 허용) — 새로고침·상세 파일이 없는 코인.
+     1) data/coins.json     GitHub Actions(scripts/fetch_coins.py)가 만든
+                            빗썸·업비트 공통 대형주 80~100개 요약 — 항상 표시된다.
+                            (신호 점수·과거 신호 백테스트·스윙 추천·스파크 포함)
+     2) data/c/{SYMBOL}.json 선별 코인의 2년 일봉 + 상세 지표. 선택할 때만 내려받는다.
+     3) 빗썸 공개 API 직접 조회 (브라우저 CORS 허용) — 새로고침·목록 밖 코인.
 
    빗썸 응답 → 사이트 공통 종목 객체
      { symbol:'KRW-BTC', ticker:'BTC', market:'COIN', currency:'KRW', candles:[{t,o,h,l,c,v}], ... }
@@ -17,8 +18,11 @@
   const state = {
     items: [],
     byMarket: Object.create(null),
+    searchList: [],
     generatedAt: null,
     source: '',
+    selection: null,
+    swing: null,
     details: Object.create(null), // market -> {candles, at}
     liveMeta: Object.create(null), // market -> { at, ok }
     loaded: false,
@@ -65,8 +69,10 @@
     return {
       market: String(it.market || '').toUpperCase(),
       symbol: String(it.symbol || slug(it.market) || '').toUpperCase(),
+      ticker: String(it.ticker || it.symbol || slug(it.market) || '').toUpperCase(),
       name: it.name || it.symbol || it.market || '',
       nameEn: it.nameEn || it.name || '',
+      alias: it.alias || '',
       price: num(it.price),
       prevClose: num(it.prevClose),
       change: num(it.change),
@@ -76,6 +82,14 @@
       low: num(it.low),
       volume24h: num(it.volume24h),
       tradeValue24h: num(it.tradeValue24h),
+      bithumbTradeValue24h: num(it.bithumbTradeValue24h),
+      upbitTradeValue24h: num(it.upbitTradeValue24h),
+      bithumbSharePct: num(it.bithumbSharePct),
+      upbitSharePct: num(it.upbitSharePct),
+      bithumbPrice: num(it.bithumbPrice),
+      upbitPrice: num(it.upbitPrice),
+      bithumbChangePercent: num(it.bithumbChangePercent),
+      upbitChangePercent: num(it.upbitChangePercent),
       high52w: num(it.high52w),
       low52w: num(it.low52w),
       high52wDate: it.high52wDate || null,
@@ -83,6 +97,20 @@
       rank: num(it.rank),
       hasCandles: !!it.hasCandles,
       updatedAt: it.updatedAt || null,
+      candleCount: num(it.candleCount),
+      // 신호·백테스트·스윙 — scripts/fetch_coins.py 가 계산해 둔 값
+      trend: it.trend || null,
+      indicators: it.indicators || null,
+      spark: Array.isArray(it.spark) ? it.spark : null,
+      signalTrades: num(it.signalTrades),
+      signalWinRate: num(it.signalWinRate),
+      signalAvgReturn: num(it.signalAvgReturn),
+      signalTotalReturn: num(it.signalTotalReturn),
+      signalEnough: it.signalEnough === undefined ? null : !!it.signalEnough,
+      signalBacktest: it.signalBacktest || null,
+      swing: it.swing || null,
+      swingSkip: it.swingSkip || null,
+      searchOnly: !!it.searchOnly,
     };
   }
 
@@ -95,8 +123,27 @@
     state.items = items;
     state.byMarket = Object.create(null);
     items.forEach((i) => { state.byMarket[i.market] = i; });
+
+    // 목록에 없는 원화 마켓도 검색은 되게 (이름·티커만; 상세는 빗썸에서 바로 받는다)
+    const list = [];
+    const seen = Object.create(null);
+    items.forEach((i) => {
+      seen[i.market] = true;
+      list.push({ market: i.market, symbol: i.symbol, name: i.name, nameEn: i.nameEn, alias: i.alias });
+    });
+    (data.searchable || []).forEach((s) => {
+      const m = String(s.market || '').toUpperCase();
+      if (!m || seen[m]) return;
+      seen[m] = true;
+      const light = normItem({ ...s, market: m, searchOnly: true });
+      state.byMarket[m] = light;
+      list.push({ market: m, symbol: light.symbol, name: light.name, nameEn: light.nameEn, alias: light.alias });
+    });
+    state.searchList = list;
     state.generatedAt = data.generatedAt || null;
     state.source = data.source || '';
+    state.selection = data.selection || null;
+    state.swing = data.swing || null;
     state.loaded = true;
     return state;
   }
@@ -128,7 +175,7 @@
       high: num(t.high_price),
       low: num(t.low_price),
       volume24h: num(t.acc_trade_volume_24h),
-      tradeValue24h: num(t.acc_trade_price_24h),
+      bithumbTradeValue24h: num(t.acc_trade_price_24h),
       high52w: num(t.highest_52_week_price),
       low52w: num(t.lowest_52_week_price),
       high52wDate: t.highest_52_week_date || null,
@@ -213,7 +260,7 @@
       symbol: item.market,
       ticker: item.symbol || slug(item.market),
       market: 'COIN',
-      exchange: '빗썸',
+      exchange: '빗썸·업비트',
       currency: 'KRW',
       name: item.name || item.symbol || item.market,
       nameEn: item.nameEn || '',
@@ -226,6 +273,14 @@
       low: num(item.low),
       volume: num(item.volume24h),
       tradeValue: num(item.tradeValue24h),
+      bithumbTradeValue: num(item.bithumbTradeValue24h),
+      upbitTradeValue: num(item.upbitTradeValue24h),
+      bithumbSharePct: num(item.bithumbSharePct),
+      upbitSharePct: num(item.upbitSharePct),
+      bithumbPrice: num(item.bithumbPrice),
+      upbitPrice: num(item.upbitPrice),
+      bithumbChangePercent: num(item.bithumbChangePercent),
+      upbitChangePercent: num(item.upbitChangePercent),
       high52w: num(item.high52w),
       low52w: num(item.low52w),
       high52wDate: item.high52wDate || null,
@@ -233,6 +288,17 @@
       rank: num(item.rank),
       precision: global.U.coinDigits(price),
       candles: Array.isArray(candles) ? candles : [],
+      trend: item.trend || null,
+      indicators: item.indicators || null,
+      spark: item.spark || null,
+      signalBacktest: item.signalBacktest || null,
+      signalTrades: item.signalTrades,
+      signalWinRate: item.signalWinRate,
+      signalEnough: item.signalEnough,
+      swing: item.swing || null,
+      swingSkip: item.swingSkip || null,
+      hasCandles: !!item.hasCandles,
+      searchOnly: !!item.searchOnly,
       live: !!item.live,
       updatedAt: item.updatedAt || null,
       source: 'bithumb',
@@ -247,8 +313,9 @@
 
     const file = await loadDetail(m);
     if (file && Array.isArray(file.candles) && file.candles.length) {
-      const merged = Object.assign({}, state.byMarket[m] || {}, file);
-      state.details[m] = { item: normItem(merged), candles: file.candles, at: Date.now(), from: 'static' };
+      // 상세 파일에는 지표·백테스트가 함께 있어 요약보다 최신이다.
+      const merged = Object.assign({}, state.byMarket[m] || {}, normItem(file), { searchOnly: false });
+      state.details[m] = { item: merged, candles: file.candles, at: Date.now(), from: 'static' };
       return state.details[m];
     }
     try {
@@ -264,24 +331,38 @@
     return null;
   }
 
-  /** 실시간 시세를 목록/상세 캐시에 반영 */
+  /** 실시간 시세를 목록/상세 캐시에 반영 (거래대금은 빗썸 실시간 + 업비트 스냅샷 합산 유지) */
   function applyTickers(map) {
     Object.keys(map || {}).forEach((market) => {
       const t = map[market];
       const cur = state.byMarket[market];
-      state.byMarket[market] = cur ? Object.assign({}, cur, t) : normItem(t);
+      if (!cur) {
+        state.byMarket[market] = normItem(t);
+        return;
+      }
+      const upValue = cur.upbitTradeValue24h || 0;
+      const btValue = t.bithumbTradeValue24h != null ? t.bithumbTradeValue24h : cur.bithumbTradeValue24h;
+      const total = (btValue || 0) + upValue;
+      state.byMarket[market] = Object.assign({}, cur, t, {
+        bithumbTradeValue24h: btValue,
+        tradeValue24h: total || cur.tradeValue24h,
+        bithumbSharePct: total ? Math.round((btValue || 0) / total * 1000) / 10 : cur.bithumbSharePct,
+        upbitSharePct: total ? Math.round(upValue / total * 1000) / 10 : cur.upbitSharePct,
+        bithumbPrice: t.price != null ? t.price : cur.bithumbPrice,
+        bithumbChangePercent: t.changePercent != null ? t.changePercent : cur.bithumbChangePercent,
+      });
       state.liveMeta[market] = { at: Date.now(), ok: true };
     });
-    // 순위는 24시간 거래대금 기준으로 다시 매기고, 새로 상장된 코인도 목록에 넣는다.
-    const markets = [];
-    const seen = Object.create(null);
-    state.items.concat(Object.keys(state.byMarket).map((m) => state.byMarket[m])).forEach((it) => {
-      if (!it || !it.market || seen[it.market]) return;
-      seen[it.market] = true;
-      markets.push(it);
+    // 순위는 합산 24시간 거래대금 기준으로 다시 매긴다(목록에 있는 코인만).
+    state.items = state.items.slice().sort((a, b) => {
+      const av = state.byMarket[a.market] || a;
+      const bv = state.byMarket[b.market] || b;
+      return ((bv.tradeValue24h || -1) - (av.tradeValue24h || -1));
     });
-    state.items = markets.sort((a, b) => ((b.tradeValue24h || -1) - (a.tradeValue24h || -1)));
-    state.items.forEach((it, idx) => { it.rank = idx + 1; });
+    state.items.forEach((it, idx) => {
+      it.rank = idx + 1;
+      if (state.byMarket[it.market]) state.byMarket[it.market].rank = idx + 1;
+    });
     state.lastLiveAt = Date.now();
     return state.items;
   }
@@ -297,21 +378,25 @@
     if (!q) return [];
     const nq = normQuery(q);
     const scored = [];
-    state.items.forEach((it) => {
+    (state.searchList || []).forEach((it) => {
       const name = normQuery(it.name);
+      const alias = normQuery(it.alias);
       const en = normQuery(it.nameEn);
       const sym = normQuery(it.symbol);
       const market = normQuery(it.market);
       let s = 99;
       if (sym === nq || market === nq) s = 0;
       else if (sym.startsWith(nq)) s = 1;
-      else if (name === nq) s = 2;
-      else if (name.startsWith(nq)) s = 3;
+      else if (name === nq || alias === nq) s = 2;
+      else if (name.startsWith(nq) || alias.startsWith(nq)) s = 3;
       else if (en.startsWith(nq)) s = 4;
-      else if (name.indexOf(nq) >= 0) s = 5;
+      else if (name.indexOf(nq) >= 0 || alias.indexOf(nq) >= 0) s = 5;
       else if (en.indexOf(nq) >= 0) s = 6;
       else if (market.indexOf(nq) >= 0) s = 7;
-      if (s < 99) scored.push({ s, item: it });
+      if (s < 99) {
+        const full = state.byMarket[it.market];
+        scored.push({ s, item: full || it });
+      }
     });
     scored.sort((a, b) => (a.s - b.s) || ((a.item.rank || 999) - (b.item.rank || 999)));
     return scored.slice(0, lim).map((x) => x.item);
@@ -332,6 +417,8 @@
     get generatedAt() { return state.generatedAt; },
     get source() { return state.source; },
     get items() { return state.items; },
+    get selection() { return state.selection; },
+    get swing() { return state.swing; },
     get lastLiveAt() { return state.lastLiveAt || null; },
   };
 })(window);
