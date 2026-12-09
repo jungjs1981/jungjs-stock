@@ -25,6 +25,10 @@
     swing: {},         // symbol -> 스윙 추천 정보(index.json 의 swing)
     swingSkip: {},     // symbol -> 스윙 비추천 사유 한 줄
     swingMeta: null,   // index.json 의 스윙 요약(규칙·개수)
+    analysis: null,    // data/analysis.json 메타(갱신 시각·출처)
+    analysisItems: {}, // symbol -> 종목 분석(무슨 회사/재료/재무/리스크)
+    analysisTried: false,
+    analysisPromise: null,
     loaded: false,
   };
 
@@ -181,6 +185,34 @@
 
   function slug(symbol) {
     return String(symbol).toUpperCase().replace(/[^A-Z0-9.\-]/g, '_');
+  }
+
+  /**
+   * 종목 분석 카드 데이터(data/analysis.json) — 처음 상세 화면을 열 때 한 번만 받는다.
+   * 파일이 없거나 실패해도 화면의 나머지는 그대로 동작한다(카드만 숨김).
+   */
+  function loadAnalysis() {
+    if (state.analysisPromise) return state.analysisPromise;
+    if (state.analysisTried) return Promise.resolve(state.analysisItems);
+    state.analysisTried = true;
+    state.analysisPromise = (async () => {
+      try {
+        const res = await fetch(CFG.analysisUrl || 'data/analysis.json', { cache: 'no-cache' });
+        if (!res.ok) return state.analysisItems;
+        const data = await res.json();
+        state.analysis = data || null;
+        state.analysisItems = (data && data.items) || {};
+      } catch (e) {
+        state.analysisItems = state.analysisItems || {};
+      }
+      return state.analysisItems;
+    })();
+    return state.analysisPromise;
+  }
+
+  /** 종목 분석 — 없으면 null */
+  function analysisOf(symbol) {
+    return state.analysisItems[String(symbol || '').toUpperCase()] || null;
   }
 
   /** 종목별 상세 파일(data/s/SYMBOL.json)을 같은 출처에서 받아 온다. 없으면 null */
@@ -576,7 +608,7 @@
   global.Data = {
     loadBundled, loadCatalog, loadIndex, loadSymbolFile, ensureFull,
     fetchLive, get, has, hasFull, allSymbols, search, normalizeInput, resolveKorean,
-    keywordSymbols, aliasesOf, inIndex, swingOf, swingSkipOf,
+    keywordSymbols, aliasesOf, inIndex, swingOf, swingSkipOf, loadAnalysis, analysisOf,
     state,
     get indexList() { return state.indexList.slice(); },
     get generatedAt() { return state.generatedAt; },
@@ -586,5 +618,6 @@
     get indexReady() { return !!state.indexSymbols; },
     get curation() { return state.curation; },
     get swingMeta() { return state.swingMeta; },
+    get analysisMeta() { return state.analysis; },
   };
 })(window);

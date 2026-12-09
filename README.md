@@ -45,6 +45,8 @@ stock-site/
 │       ├── catalog.json          # 검색 자동완성용 종목 사전(불러명 포함)
 │       ├── coins.json            # 빗썸·업비트 공통 대형주 80~100개 요약(신호·백테스트·스윙·검색용 전체 목록)
 │       ├── symbols.json          # ★ 지금 종목 목록(자동 관리 결과, defaults/universe/_auto)
+│       ├── watchlist.json        # ⭐ 종수 관심종목 지지선 현황
+│       ├── analysis.json         # 📋 종목 분석(무슨 회사·재료·재무·리스크) — 스윙·보유·관심종목만
 │       ├── s/
 │       │   └── AAPL.json …       # 종목별 상세(일봉 2년) — 선택할 때만 내려받음
 │       └── c/
@@ -55,6 +57,9 @@ stock-site/
 │   ├── curate.py                 # 종목 목록 규칙(상승 편입·하락 제외·안전장치)
 │   ├── backtest.py               # 신호 백테스트(승률·평균·누적 수익률)
 │   ├── swing.py                  # 스윙 추천(단기·중기 선별·매수 구간·손절선)
+│   ├── watchlist.py              # ⭐ 종수 관심종목 지지선 데이터
+│   ├── quantum.py                # ⚛️ 양자주 탭 데이터
+│   ├── analyze_stocks.py         # 📋 종목 분석 카드(네이버·야후·위키·구글뉴스, 무료 소스만)
 │   ├── symbols.json              # ★ 초기 시드 목록(첫 실행용)
 │   └── appsscript-cors-proxy.gs  # 주식 실시간용 개인 CORS 프록시(Apps Script)
 ├── .github/workflows/
@@ -65,6 +70,7 @@ stock-site/
 │   ├── swing_test.py             # 스윙 추천 단위 테스트(선별·상한·필드)
 │   ├── ui_smoke_test.py          # 주식 탭 스모크 테스트
 │   ├── coin_smoke_test.py        # 코인 탭 스모크 테스트
+│   ├── analysis_smoke_test.py    # 📋 종목 분석 카드(스키마·4항목·뉴스 링크·390px) 테스트
 │   └── ui-test.workflow.yml      # PR용 CI 정의(.github/workflows/ 로 옮기면 자동 실행)
 ├── firebase.json                 # Hosting 설정(캐시 헤더 포함)
 ├── firestore.rules               # (선택) Firestore 보안 규칙
@@ -475,6 +481,37 @@ python3 tests/watchlist_smoke_test.py   # 관심종목 탭 화면 테스트 (스
 - 차트 축 글자도 폰에서 12px(가격축 폭 88px)로 키웠습니다(`assets/js/charts.js`).
 - 검사: `python3 tests/typography_check.py` — 390px 전 탭의 실제 `getComputedStyle().fontSize`, 가로 넘침 0,
   1440px 데스크톱이 예전 크기·다열 그대로인지까지 확인합니다.
+
+### 9-5. 📋 종목 분석 카드 (스윙 추천 · 한투 보유 · ⭐ 관심종목)
+
+종목 상세의 **📋 종목 분석** 카드가 **무슨 회사 / 최근 재료·이슈 / 실적·재무 / 주의할 리스크** 네 항목과
+최근 뉴스 링크를 보여 줍니다. 코인은 대상이 아니고, 아래 세 묶음만 분석합니다.
+
+- **대상**: `index.json` 의 `swing` 추천 전체 + `watchlist.json` 종목 + 한투 보유 종목
+  (`scripts/analyze_stocks.py` 의 `HOLDINGS`, 또는 `public/data/holdings.json` 의 `{"symbols": [...]}`)
+- **소스**(전부 무료·공개, 유료 LLM 없음)
+  - 회사 소개: 한국어 위키백과(없으면 영어 위키/야후 파이낸스 사업 요약)
+  - 뉴스: 국내=네이버 증권 종목 뉴스(회사명이 제목·본문에 있는 기사만) + 구글 뉴스 RSS,
+    미국=구글 뉴스 RSS(티커·회사명이 제목에 있는 기사만)
+  - 재무: 국내=네이버 증권 연간 재무(확정치), 미국=야후 파이낸스 TTM
+  - 리스크: 적자·고PER(35배↑)·고부채(200%↑)·RSI 70↑/30↓·5/20/60일선 역배열·52주 고점 대비 -20% 이하 등
+    **조회된 데이터에서 확인되는 것만** 적고, 없으면 "두드러지는 경고 신호 없음" 한 줄을 둡니다.
+- **원칙**: 조회되지 않은 수치는 채우지 않고 줄을 빼거나 `-` 로 둡니다. `analysis.json` 과 항목별
+  `updatedAt` 에 만든 시각을 남깁니다(화면 카드 우측 상단).
+
+```bash
+python3 scripts/analyze_stocks.py              # 전체 분석 갱신 (네트워크)
+python3 scripts/analyze_stocks.py --only WMB 034020.KS
+python3 scripts/analyze_stocks.py --static      # 저장된 일봉·기존 분석만으로 리스크 재계산
+python3 tests/analysis_smoke_test.py            # 스키마 + 390px 화면(4항목·뉴스 링크·글자 크기)
+```
+
+- `scripts/fetch_stocks.py` 가 관심종목 갱신 뒤 `analyze_stocks.py` 를 자동 호출하므로,
+  기존 워크플로(평일 16:10·07:10 KST)의 `git add public/data` 커밋·배포에 `analysis.json` 이 함께 실립니다.
+  워크플로 파일(`.github/workflows/`)은 건드리지 않습니다.
+- 보유 종목이 바뀌면 `scripts/analyze_stocks.py` 의 `HOLDINGS` 목록(심볼·메모)만 고치면 됩니다.
+  `public/data/holdings.json` 에 `{"symbols": ["WMB", "011200.KS"]}` 를 두면 그 목록이 우선합니다.
+- `firebase.json` 에 `data/analysis.json` 5분 캐시 헤더를 추가했습니다. 프런트(JS/CSS)를 고치면 `?v=` 값을 올립니다.
 
 ---
 

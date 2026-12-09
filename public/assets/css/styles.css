@@ -839,6 +839,39 @@ html[data-theme="light"] .toast { background: #10151f; }
 }
 .swing-skip-k { flex: 0 0 auto; font-weight: 700; color: var(--text-dim); }
 
+/* ── 📋 종목 분석 카드 (스윙·보유·관심종목 전용) ───────────────── */
+.analysis-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 12px; }
+.an-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.an-head h3 { margin: 0; font-size: 14px; letter-spacing: -0.01em; }
+.an-head-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.an-tag {
+  font-size: 10.5px; line-height: 18px; padding: 0 8px; border-radius: 999px;
+  color: var(--accent); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.an-updated { font-size: 11px; color: var(--muted); }
+.an-sec { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+.an-sec h4 { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; color: var(--text-dim); }
+.an-no {
+  width: 18px; height: 18px; flex: 0 0 auto; border-radius: 50%; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
+  color: var(--accent); background: var(--accent-soft);
+}
+.an-p { margin: 0; font-size: 13px; line-height: 1.65; color: var(--text); }
+.an-orig { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--muted); }
+.an-src { margin: 0; font-size: 10.5px; color: var(--muted); line-height: 1.5; }
+.an-src a { color: var(--accent); text-decoration: none; }
+.an-src a:hover { text-decoration: underline; }
+.an-list { margin: 0; padding-left: 17px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; line-height: 1.6; }
+.an-list li::marker { color: var(--muted); }
+.an-risk li::marker { color: #f97316; }
+.an-news { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.an-news li { display: flex; flex-direction: column; gap: 1px; }
+.an-news a { font-size: 12.5px; line-height: 1.5; color: var(--text); text-decoration: none; }
+.an-news a:hover { color: var(--accent); text-decoration: underline; }
+.an-news-meta { font-size: 10.5px; color: var(--muted); }
+.an-foot { margin: 2px 0 0; font-size: 10.5px; line-height: 1.5; color: var(--muted); }
+.an-empty { color: var(--muted); }
+
 @media (max-width: 620px) {
   .swing-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .swing-item { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 1px; }
@@ -1229,6 +1262,23 @@ body[data-tab="watchlist"] .topbar-main .topbar-right { margin-left: 0; }
   .swing-item .s { font-size: 12px; }
   .swing-note { font-size: 12.5px; line-height: 1.5; }
   .swing-skip { font-size: 13px; }
+
+  /* 📋 종목 분석 — 폰에서도 본문 14.5px 이상 */
+  .analysis-card { padding: 15px 15px 13px; gap: 11px; }
+  .an-head h3 { font-size: 16px; }
+  .an-tag { font-size: 11.5px; line-height: 20px; }
+  .an-updated { font-size: 12px; }
+  .an-sec { gap: 7px; padding-top: 11px; }
+  .an-sec h4 { font-size: 14px; }
+  .an-no { width: 20px; height: 20px; font-size: 12px; }
+  .an-p { font-size: 15px; line-height: 1.7; }
+  .an-orig { font-size: 13px; line-height: 1.6; }
+  .an-src { font-size: 12px; }
+  .an-list { font-size: 14.5px; line-height: 1.65; gap: 6px; }
+  .an-news { gap: 9px; }
+  .an-news a { font-size: 14.5px; line-height: 1.55; }
+  .an-news-meta { font-size: 12px; }
+  .an-foot { font-size: 12px; line-height: 1.6; }
 
   .memo-head h3 { font-size: 15px; }
   .memo-status { font-size: 12.5px; }

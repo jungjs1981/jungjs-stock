@@ -709,6 +709,18 @@ def refresh_backtests(universe, index_items, bundle_stocks) -> int:
     return 0
 
 
+def run_analysis() -> None:
+    """📋 종목 분석 카드(analyze_stocks.py)를 이어서 갱신한다. 실패해도 기존 분석은 그대로 둔다."""
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "analyze_stocks.py")
+    if not os.path.exists(script):
+        return
+    print("\n· 종목 분석 카드 데이터 (scripts/analyze_stocks.py)")
+    try:
+        subprocess.run([sys.executable, script], check=False, timeout=1500)
+    except Exception as e:  # noqa: BLE001
+        print(f"  · 종목 분석을 건너뜁니다(기존 analysis.json 유지): {e}", file=sys.stderr)
+
+
 def run_coin_collector(target: int = 100) -> None:
     """빗썸 코인 스냅샷(fetch_coins.py)을 이어서 수집한다. 실패해도 주식 결과는 그대로 둔다."""
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fetch_coins.py")
@@ -729,6 +741,7 @@ def main() -> int:
     ap.add_argument("--no-curate", action="store_true", help="종목 목록 자동 관리(편입/제외)를 건너뛴다")
     ap.add_argument("--curate-dry-run", action="store_true", help="편입/제외 계획만 출력하고 파일은 그대로 둔다")
     ap.add_argument("--backtest-only", action="store_true", help="저장된 일봉으로 신호 백테스트만 다시 계산(시세 조회 없음)")
+    ap.add_argument("--no-analysis", action="store_true", help="종목 분석 카드(analysis.json) 갱신을 건너뛴다")
     args = ap.parse_args()
 
     defaults, universe = load_symbols()
@@ -906,6 +919,11 @@ def main() -> int:
             print(watchlist.summary_text(watch_payload))
         except Exception as e:  # noqa: BLE001
             print(f"  · 관심종목 데이터를 건너뜁니다: {e}", file=sys.stderr)
+
+    # 7) 📋 종목 분석 카드 — 스윙 추천·보유·관심종목만 4항목 분석 (analysis.json)
+    #    사용자가 요청한 대로 워크플로 파일은 건드리지 않고, 이 스크립트 흐름 안에서 호출한다.
+    if not args.only and not args.defaults_only and not args.no_analysis:
+        run_analysis()
 
     total_kb = sum(
         os.path.getsize(os.path.join(SYMBOL_DIR, f)) for f in os.listdir(SYMBOL_DIR) if f.endswith(".json")

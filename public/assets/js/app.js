@@ -264,7 +264,7 @@
       'cntAll', 'cntKr', 'cntUs', 'cntWatch', 'cntHold', 'cntBuy', 'cntSwing', 'addBtn', 'exportBtn', 'importBtn', 'importFile',
       'detailWrap', 'backToListBtn', 'detailStarBtn', 'emptyState', 'stockView', 'mainPanel', 'stockLayout', 'coinLayout', 'quantumLayout', 'watchlistLayout', 'tabNav',
       'stockName', 'stockTicker', 'stockMarket', 'stockSwing', 'stockSource', 'stockPrice', 'stockChange', 'stockSub',
-      'metrics', 'swingCard', 'rangeSeg', 'intervalSeg', 'maSeg', 'signalSeg', 'signalToggle', 'signalBadge',
+      'metrics', 'swingCard', 'analysisCard', 'rangeSeg', 'intervalSeg', 'maSeg', 'signalSeg', 'signalToggle', 'signalBadge',
       'priceChart', 'volumeChart', 'rsiChart', 'chartStack', 'chartNotice',
       'rsiValue', 'volumeNote', 'chartFallback', 'memo', 'memoStatus', 'memoMeta', 'memoCount', 'sourceNote',
       'toast',
@@ -1124,6 +1124,7 @@
 
     renderMetrics(stock);
     renderSwingCard(stock);
+    renderAnalysisCard(stock);
     renderChart();
     loadMemo(stock.symbol);
     renderSourceNote(stock);
@@ -1365,6 +1366,89 @@
           `<span class="s">${U.escapeHtml(U.fmtPrice(stock.price, cur))}</span></div>` +
       `</div>` +
       `<p class="swing-note">이동평균·RSI·과거 신호 승률로 계산한 참고 기준입니다. 손절선은 종가 기준이며 투자 권유가 아닙니다.</p>`;
+  }
+
+  /**
+   * 📋 종목 분석 카드 — 스윙 추천 · 한투 보유 · ⭐ 관심종목만 data/analysis.json 에 있다.
+   * 네 항목(무슨 회사 / 최근 재료 / 실적·재무 / 주의할 리스크)과 최근 뉴스 링크를 보여 준다.
+   * 분석이 없는 종목(그 밖의 목록 종목)은 카드를 숨긴다.
+   */
+  const ANALYSIS_TAGS = { 'swing-short': '🔥 단기 스윙', 'swing-mid': '📈 중기 스윙', watch: '⭐ 관심종목', holding: '💼 보유' };
+
+  function renderAnalysisCard(stock) {
+    const box = els.analysisCard;
+    if (!box) return;
+    const sym = stock.symbol;
+    box.hidden = true;
+    box.innerHTML = '';
+    const paint = () => {
+      if (state.selected !== sym || state.view !== 'detail') return;
+      const a = Data.analysisOf(sym);
+      if (!a) return;
+      box.innerHTML = analysisCardHtml(a);
+      box.hidden = false;
+    };
+    if (typeof Data.loadAnalysis === 'function') {
+      Data.loadAnalysis().then(paint).catch(() => {});
+    }
+  }
+
+  function analysisCardHtml(a) {
+    const esc = U.escapeHtml;
+    const company = a.company || {};
+    const news = (a.news || []).slice(0, 4);
+    const fin = a.financialLines || [];
+    const risks = a.risks || [];
+    const tags = (a.tags || []).map((t) => ANALYSIS_TAGS[t]).filter(Boolean);
+    const updated = a.updatedAt ? U.fmtDateTime(a.updatedAt) : '';
+
+    const tagChips = tags.length
+      ? tags.map((t) => `<span class="an-tag">${esc(t)}</span>`).join('')
+      : '';
+
+    const companyHtml =
+      `<p class="an-p${company.text ? '' : ' an-empty'}">${company.text ? esc(company.text) : '—'}</p>` +
+      (company.original ? `<p class="an-orig">${esc(company.original)}</p>` : '') +
+      (company.source
+        ? `<p class="an-src">출처 ${esc(company.source)}` +
+          (company.url ? ` · <a href="${esc(company.url)}" target="_blank" rel="noopener noreferrer">원문 보기</a>` : '') +
+          '</p>'
+        : '');
+
+    const newsHtml = news.length
+      ? `<ul class="an-news">` + news.map((n) =>
+          `<li><a href="${esc(n.url || '#')}" target="_blank" rel="noopener noreferrer">${esc(n.title || '')}</a>` +
+          `<span class="an-news-meta">${[n.date, n.press].filter(Boolean).map(esc).join(' · ')}</span></li>`
+        ).join('') + `</ul>`
+      : '<p class="an-p an-empty">최근 확인된 관련 뉴스가 없습니다.</p>';
+    const newsSource = a.market === 'KR' ? '네이버 증권 종목 뉴스' : '구글 뉴스 RSS';
+
+    const listHtml = (items, cls) => items.length
+      ? `<ul class="an-list${cls ? ' ' + cls : ''}">` + items.map((t) => `<li>${esc(t)}</li>`).join('') + '</ul>'
+      : '<p class="an-p an-empty">—</p>';
+
+    return (
+      `<header class="an-head">` +
+        `<h3>📋 종목 분석</h3>` +
+        `<div class="an-head-right">${tagChips}` +
+          `<span class="an-updated" title="이 분석을 만든 시각">${updated ? updated + ' 갱신' : ''}</span></div>` +
+      `</header>` +
+      `<section class="an-sec">` +
+        `<h4><span class="an-no">1</span>무슨 회사인가</h4>${companyHtml}` +
+      `</section>` +
+      `<section class="an-sec">` +
+        `<h4><span class="an-no">2</span>최근 재료 · 이슈</h4>${newsHtml}` +
+        `<p class="an-src">출처 ${newsSource} · 기사 제목과 날짜만 옮겼습니다</p>` +
+      `</section>` +
+      `<section class="an-sec">` +
+        `<h4><span class="an-no">3</span>실적 · 재무</h4>${listHtml(fin)}` +
+        `<p class="an-src">${a.market === 'KR' ? '네이버 증권 연간 재무(확정치)' : '야후 파이낸스 TTM'} · 조회된 값만 표시</p>` +
+      `</section>` +
+      `<section class="an-sec">` +
+        `<h4><span class="an-no">4</span>주의할 리스크</h4>${listHtml(risks, 'an-risk')}` +
+      `</section>` +
+      `<p class="an-foot">공개 데이터를 자동으로 정리한 참고 자료입니다. 투자 권유가 아니며, 판단 전 증권사 공시·시세를 확인하세요.</p>`
+    );
   }
 
   function renderChart() {
