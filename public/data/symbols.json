@@ -1,17 +1,16 @@
 {
  "_comment": "자동 관리되는 종목 목록(마지막 수집 결과). defaults는 첫 화면 종목(public/data/stocks.json), universe는 검색·추가 시 즉시 열리는 전체 목록(public/data/s/*.json)입니다. 매 수집 때 상승 추세 주도주 편입·하락 추세 제외 규칙(scripts/curate.py)으로 다시 쓰이고, _auto 에 마지막 실행의 편입·제외 기록이 남습니다. 이 파일은 GitHub Actions가 public/data 와 함께 커밋합니다.",
  "defaults": [
-  "005930.KS",
   "000660.KS",
   "247540.KQ",
   "AAPL",
   "TSLA",
   "032830.KS",
   "068270.KS",
-  "034730.KS"
+  "034730.KS",
+  "028260.KS"
  ],
  "universe": [
-  "005930.KS",
   "000660.KS",
   "373220.KS",
   "005380.KS",
@@ -133,16 +132,65 @@
   "SAIL",
   "APP",
   "OC",
-  "ZM"
+  "ZM",
+  "456010.KQ",
+  "466100.KQ",
+  "267250.KS",
+  "319400.KQ",
+  "272210.KS",
+  "083450.KQ",
+  "086280.KS"
  ],
  "_auto": {
-  "updatedAt": "2026-12-09T08:47:36+09:00",
+  "updatedAt": "2026-12-09T09:30:11+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 123,
-  "addedCount": 0,
-  "removedCount": 0,
-  "added": [],
-  "removed": [],
+  "kept": 122,
+  "addedCount": 7,
+  "removedCount": 1,
+  "added": [
+   {
+    "symbol": "456010.KQ",
+    "name": "아이씨티케이",
+    "momentum20": 99.38
+   },
+   {
+    "symbol": "466100.KQ",
+    "name": "클로봇",
+    "momentum20": 49.91
+   },
+   {
+    "symbol": "267250.KS",
+    "name": "HD현대",
+    "momentum20": 26.05
+   },
+   {
+    "symbol": "319400.KQ",
+    "name": "현대무벡스",
+    "momentum20": 24.44
+   },
+   {
+    "symbol": "272210.KS",
+    "name": "한화시스템",
+    "momentum20": 19.75
+   },
+   {
+    "symbol": "083450.KQ",
+    "name": "GST",
+    "momentum20": 16.16
+   },
+   {
+    "symbol": "086280.KS",
+    "name": "현대글로비스",
+    "momentum20": 10.22
+   }
+  ],
+  "removed": [
+   {
+    "symbol": "005930.KS",
+    "name": "삼성전자",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 41.8 중립"
+   }
+  ],
   "floorKept": [],
   "noData": 0
  }
