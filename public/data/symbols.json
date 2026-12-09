@@ -4,11 +4,11 @@
   "000660.KS",
   "247540.KQ",
   "AAPL",
-  "TSLA",
   "032830.KS",
   "068270.KS",
   "034730.KS",
-  "028260.KS"
+  "028260.KS",
+  "V"
  ],
  "universe": [
   "000660.KS",
@@ -45,17 +45,13 @@
   "AAPL",
   "GOOGL",
   "META",
-  "TSLA",
   "INTC",
   "V",
   "MA",
-  "CVX",
   "WMT",
   "COST",
   "DIS",
-  "BA",
   "KO",
-  "PEP",
   "PLTR",
   "SCHD",
   "069500.KS",
@@ -140,17 +136,61 @@
   "272210.KS",
   "083450.KQ",
   "086280.KS",
-  "012330.KS",
-  "128940.KS"
+  "128940.KS",
+  "060720.KQ",
+  "MBX",
+  "AVAV"
  ],
  "_auto": {
-  "updatedAt": "2026-12-09T18:12:37+09:00",
+  "updatedAt": "2026-12-10T04:58:49+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 131,
-  "addedCount": 0,
-  "removedCount": 0,
-  "added": [],
-  "removed": [],
+  "kept": 126,
+  "addedCount": 3,
+  "removedCount": 5,
+  "added": [
+   {
+    "symbol": "060720.KQ",
+    "name": "KH바텍",
+    "momentum20": 54.22
+   },
+   {
+    "symbol": "MBX",
+    "name": "MBX Biosciences, Inc.",
+    "momentum20": 40.35
+   },
+   {
+    "symbol": "AVAV",
+    "name": "AeroVironment, Inc.",
+    "momentum20": 14.84
+   }
+  ],
+  "removed": [
+   {
+    "symbol": "TSLA",
+    "name": "Tesla, Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 39.5 중립"
+   },
+   {
+    "symbol": "CVX",
+    "name": "Chevron Corporation",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 46.2 중립"
+   },
+   {
+    "symbol": "BA",
+    "name": "The Boeing Company",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 37.3 중립"
+   },
+   {
+    "symbol": "PEP",
+    "name": "PepsiCo, Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 38.3 중립"
+   },
+   {
+    "symbol": "012330.KS",
+    "name": "현대모비스",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 49.3 중립"
+   }
+  ],
   "floorKept": [],
   "noData": 0
  }
