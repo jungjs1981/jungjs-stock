@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""라이브 확인용 — https://jungjs-stock.web.app 코인 탭(목록·상세)을 390px·1440px로 캡처."""
+"""라이브 확인용 — https://jungjs-stock.web.app 코인 탭(목록·상세)을 390px·1440px로 캡처.
+
+배포 뒤 실제 사이트에서 코인 카드·상세(백테스트·스윙 카드)·모바일 1열을 눈으로 확인한다.
+결과 스크린샷: 저장소 루트의 screenshots/ (gitignore)
+"""
 import os
 import sys
 
 from playwright.sync_api import sync_playwright
 
-SH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "screenshots")
+SH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "screenshots")
 URL = "https://jungjs-stock.web.app/"
 
 
