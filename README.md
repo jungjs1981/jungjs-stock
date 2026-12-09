@@ -509,8 +509,8 @@ python3 tests/analysis_smoke_test.py            # 스키마 + 390px 화면(4항�
 - `scripts/fetch_stocks.py` 가 관심종목 갱신 뒤 `analyze_stocks.py` 를 자동 호출하므로,
   기존 워크플로(평일 16:10·07:10 KST)의 `git add public/data` 커밋·배포에 `analysis.json` 이 함께 실립니다.
   워크플로 파일(`.github/workflows/`)은 건드리지 않습니다.
-- 보유 종목이 바뀌면 `scripts/analyze_stocks.py` 의 `HOLDINGS` 목록(심볼·메모)만 고치면 됩니다.
-  `public/data/holdings.json` 에 `{"symbols": ["WMB", "011200.KS"]}` 를 두면 그 목록이 우선합니다.
+- 보유 종목이 바뀌면 `scripts/analyze_stocks.py` 의 `HOLDINGS` 목록(심볼·메모·`tag`: `holding`=보유 / `recent`=최근 보유)만
+  고치면 됩니다. `public/data/holdings.json` 에 `{"symbols": ["WMB", "011200.KS"]}` 를 두면 그 목록이 우선합니다.
 - `firebase.json` 에 `data/analysis.json` 5분 캐시 헤더를 추가했습니다. 프런트(JS/CSS)를 고치면 `?v=` 값을 올립니다.
 
 ---

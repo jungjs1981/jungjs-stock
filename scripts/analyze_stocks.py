@@ -62,9 +62,9 @@ KST = timezone(timedelta(hours=9))
 # 국내 positions 는 비어 있고 미국 봇이 WMB 3주 보유, 삼성생명·HMM 은 당일 청산)
 # public/data/holdings.json 이 있으면 그 목록이 이 기본값을 대신한다.
 HOLDINGS = [
-    {"symbol": "WMB", "note": "한투 미국 봇 보유"},
-    {"symbol": "011200.KS", "note": "한투 국내 봇 최근 보유"},
-    {"symbol": "032830.KS", "note": "한투 국내 봇 최근 보유"},
+    {"symbol": "WMB", "note": "한투 미국 봇 보유 3주", "tag": "holding"},
+    {"symbol": "011200.KS", "note": "한투 국내 봇 12-09 청산(최근 보유)", "tag": "recent"},
+    {"symbol": "032830.KS", "note": "한투 국내 봇 12-09 청산(최근 보유)", "tag": "recent"},
 ]
 
 NAVER_NEWS_URL = "https://m.stock.naver.com/api/news/stock/{code}?pageSize=20"
@@ -248,7 +248,7 @@ def slug(symbol: str) -> str:
 def load_holdings() -> list[dict]:
     payload = read_json(HOLDINGS_FILE, None)
     if isinstance(payload, dict) and isinstance(payload.get("symbols"), list):
-        return [{"symbol": str(s).upper(), "note": ""} for s in payload["symbols"] if s]
+        return [{"symbol": str(s).upper(), "note": "", "tag": "holding"} for s in payload["symbols"] if s]
     if isinstance(payload, list):
         return [{"symbol": str(s).upper(), "note": ""} for s in payload if s]
     return [dict(h) for h in HOLDINGS]
@@ -282,7 +282,7 @@ def pick_targets(index_payload, watch_payload, holdings=None, only=None) -> list
         add(item.get("symbol"), item.get("nameKo") or item.get("name"), "watch", item.get("note") or "")
 
     for h in holdings if holdings is not None else load_holdings():
-        add(h.get("symbol"), h.get("name"), "holding", h.get("note") or "")
+        add(h.get("symbol"), h.get("name"), h.get("tag") or "holding", h.get("note") or "")
 
     out = list(targets.values())
     if only:

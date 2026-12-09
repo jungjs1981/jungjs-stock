@@ -1373,7 +1373,10 @@
    * 네 항목(무슨 회사 / 최근 재료 / 실적·재무 / 주의할 리스크)과 최근 뉴스 링크를 보여 준다.
    * 분석이 없는 종목(그 밖의 목록 종목)은 카드를 숨긴다.
    */
-  const ANALYSIS_TAGS = { 'swing-short': '🔥 단기 스윙', 'swing-mid': '📈 중기 스윙', watch: '⭐ 관심종목', holding: '💼 보유' };
+  const ANALYSIS_TAGS = {
+    'swing-short': '🔥 단기 스윙', 'swing-mid': '📈 중기 스윙',
+    watch: '⭐ 관심종목', holding: '💼 보유', recent: '🕘 최근 보유',
+  };
 
   function renderAnalysisCard(stock) {
     const box = els.analysisCard;
