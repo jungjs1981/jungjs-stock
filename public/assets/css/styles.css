@@ -1208,28 +1208,38 @@ body[data-tab="watchlist"] .topbar-main .topbar-right { margin-left: 0; }
 }
 
 /* 2년 저점 타점 백테스트 한 줄 — 관심종목·양자주 카드 (2026-12-10)
-   예: '2년 저점 승률 · 1달 73% (+2.7%) · 2주 53% · 30회' */
+   예: '2년 저점 승률 · 1달 73% (+2.7%) · 2주 53% · 30회'
+   줄은 차분한 회색, 승률 숫자만 위(빨강)·아래(파랑) 색으로 보여 준다. */
 .bt-line {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 5px;
   margin: 0; padding: 5px 9px; border-radius: 8px;
   font-size: 12px; font-weight: 600; line-height: 1.45; letter-spacing: -0.01em;
   color: var(--text-dim); word-break: keep-all;
   font-variant-numeric: tabular-nums;
-  border: 1px dashed var(--border-soft);
-  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--text) 3.5%, transparent);
 }
-.bt-line.is-good {
-  color: var(--up);
-  border-color: color-mix(in srgb, var(--up) 30%, var(--border-soft));
-  background: color-mix(in srgb, var(--up) 7%, transparent);
+.bt-line .bt-k {
+  flex: 0 0 auto; font-size: 12.5px; font-weight: 700; padding: 0 6px; border-radius: 999px;
+  color: var(--muted); border: 1px solid var(--border-soft); background: var(--panel);
 }
-.bt-line.is-weak { color: var(--muted); }
+.bt-line .bt-h { white-space: nowrap; }
+.bt-line .bt-h b { font-weight: 800; color: var(--text); }
+.bt-line .bt-h b.up { color: var(--up); }
+.bt-line .bt-h b.down { color: var(--down); }
+.bt-line .bt-h b.flat { color: var(--muted); }
+.bt-line .bt-h i { font-style: normal; font-weight: 600; color: var(--muted); }
+.bt-line .bt-h i.up { color: var(--up); }
+.bt-line .bt-h i.down { color: var(--down); }
+.bt-line .bt-sep { color: var(--muted); opacity: 0.7; }
+.bt-line .bt-n { color: var(--muted); }
 
 @media (max-width: 860px) {
-  .bt-line { font-size: 14px; padding: 6px 10px; }
+  .bt-line { font-size: 13.5px; padding: 6px 10px; gap: 3px 6px; }
 }
 
 @media (max-width: 560px) {
-  .bt-line { font-size: 14.5px; }
+  .bt-line { font-size: 14px; }
 }
 
 /* ==========================================================================

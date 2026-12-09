@@ -561,17 +561,35 @@
     return `2년 저점 승률 · ${part(bt.h21, '1달')} · ${part(bt.h10, '2주')} · ${signals}회`;
   }
 
-  /** 카드 한 줄 HTML (승률이 50% 이상이면 색을 살짝 준다) */
+  /** 카드 한 줄 HTML — 회색 줄에 승률 숫자만 위(빨강)·아래(파랑) 색을 준다 */
   function backtestHtml(bt, cls) {
-    const text = backtestText(bt);
-    const wr = bt && bt.h21 ? bt.h21.winRate : null;
-    const tone = wr === null || wr === undefined ? '' : (wr >= 55 ? ' is-good' : wr < 45 ? ' is-weak' : '');
+    const wing = (v) => (v >= 55 ? 'up' : v < 45 ? 'down' : '');
+    const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Number(v)).toFixed(1) + '%';
+    const wrap = (inner, title) => `<p class="bt-line ${escapeHtml(cls || '')}" title="${escapeHtml(title)}">${inner}</p>`;
     const title = bt && bt.signals
       ? `2년 일봉에서 20일선 부근(−2.5~+2.0%)·60일선 위·RSI 60 미만 저점 타점 ${bt.signals}회를 잡아, `
         + `2주(10거래일)·1달(21거래일) 뒤 종가 수익률을 센 값 (5거래일 쿨다운, 수수료 미반영)`
         + (bt.lastSignal ? ` · 최근 신호 ${bt.lastSignal}` : '')
       : '2년 일봉 저점 타점 백테스트';
-    return `<p class="bt-line ${escapeHtml(cls || '')}${tone}" title="${escapeHtml(title)}">${escapeHtml(text)}</p>`;
+    if (!bt) return wrap('<span class="bt-k">2년 저점 승률</span><span class="bt-h">일봉 부족</span>', title);
+    const signals = Number(bt.signals || 0);
+    if (!signals) {
+      return wrap('<span class="bt-k">2년 저점 승률</span><span class="bt-h">2년간 저점 타점 신호 없음</span>', title);
+    }
+    const part = (h, label) => {
+      if (!h || h.winRate === null || h.winRate === undefined) {
+        return `<span class="bt-h">${label} <b class="flat">—</b></span>`;
+      }
+      const wr = Number(h.winRate);
+      const avg = isFinite(h.avgReturn)
+        ? ` <i class="${dirClass(h.avgReturn)}">(${sign(h.avgReturn)})</i>` : '';
+      return `<span class="bt-h">${label} <b class="${wing(wr)}">${Math.round(wr)}%</b>${avg}</span>`;
+    };
+    const inner = '<span class="bt-k">2년 저점 승률</span>'
+      + part(bt.h21, '1달') + '<span class="bt-sep">·</span>'
+      + part(bt.h10, '2주') + '<span class="bt-sep">·</span>'
+      + `<span class="bt-n">${signals}회</span>`;
+    return wrap(inner, title);
   }
 
   global.U = {
