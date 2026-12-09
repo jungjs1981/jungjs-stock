@@ -63,6 +63,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 def main() -> int:
     os.makedirs(SHOTS, exist_ok=True)
+    # 상세·검색 테스트에 쓸 국내 종목 — 종목 목록은 자동 관리로 매일 바뀌므로
+    # 삼성전자가 있으면 쓰고, 없으면 목록의 첫 국내 종목을 쓴다.
+    with open(os.path.join(ROOT, "data", "index.json"), encoding="utf-8") as f:
+        index_items = (json.load(f).get("items") or [])
+    kr_items = [i for i in index_items if i.get("market") == "KR"] or index_items
+    detail_item = next((i for i in kr_items if i.get("symbol") == "005930.KS"), kr_items[0])
+    probe_sym = detail_item["symbol"]
+    probe_name = detail_item["name"]
+    probe_ticker = str(detail_item.get("ticker") or probe_sym.split(".")[0])
     httpd = socketserver.TCPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     port = httpd.server_address[1]
@@ -286,10 +295,10 @@ def main() -> int:
 
         # ── 6-1) 해시로 상세 직접 열기 ─────────────────────────────
         direct = ctx.new_page()
-        direct.goto(base + "#stock=005930.KS", wait_until="networkidle")
+        direct.goto(base + f"#stock={probe_sym}", wait_until="networkidle")
         direct.wait_for_timeout(2500)
         check("해시로 상세 직접 열기", direct.locator("#detailWrap").is_visible()
-              and direct.locator("#stockName").inner_text() == "삼성전자",
+              and direct.locator("#stockName").inner_text() == probe_name,
               direct.locator("#stockName").inner_text())
         check("직접 연 상세도 차트 렌더", direct.locator("#priceChart canvas").count() > 0)
         direct.close()
@@ -370,7 +379,7 @@ def main() -> int:
         sig_back = page.evaluate("window.Charts._debug().signals")
         check("신호 토글 ON 복원", bool(sig_back) and sig_back["total"] == sig_on["total"], json.dumps(sig_back, ensure_ascii=False))
 
-        logic = page.evaluate("""() => {
+        logic = page.evaluate("""(detailSymbol) => {
           const U = window.U;
           const mk = (closes) => closes.map((c, i) => {
             const d = new Date(Date.UTC(2024, 0, 1 + i));
@@ -384,7 +393,7 @@ def main() -> int:
           for (let i = 1; i <= 40; i++) upThenDown.push(140 - i * 1.5);
           const up = U.computeSignals(mk(downThenUp));
           const down = U.computeSignals(mk(upThenDown));
-          const spyBars = window.Data.get('005930.KS').candles;
+          const spyBars = (window.Data.get(detailSymbol) || {}).candles || [];
           const spy = U.computeSignals(spyBars);
           const gapOk = ['buy', 'sell'].every((type) => {
             const idx = spy.events.filter((e) => e.type === type).map((e) => e.index);
@@ -404,7 +413,7 @@ def main() -> int:
             markerText: Array.from(new Set(spy.markers.map((m) => m.text))).sort(),
             counts: spy.counts,
           };
-        }""")
+        }""", probe_sym)
         check("신호 로직: 매수(골든크로스·RSI 반등) 감지", logic["buyDetected"], json.dumps(logic["upReasons"], ensure_ascii=False))
         check("신호 로직: 매도(데드크로스·RSI 이탈) 감지", logic["sellDetected"], json.dumps(logic["downReasons"], ensure_ascii=False))
         check("신호 중복 억제(5봉)", logic["gapOk"])
@@ -414,12 +423,13 @@ def main() -> int:
         check("신호 안내 문구(투자 권유 아님)", "투자 권유가 아닙니다" in page.locator("body").inner_text())
 
         # 목록 카드 배지도 같은 점수 규칙을 쓰는지 (차트가 있는 종목)
-        badge_sync = page.evaluate("""() => {
-          const st = window.Data.get('005930.KS');
+        badge_sync = page.evaluate("""(sym) => {
+          const st = window.Data.get(sym);
+          if (!st || !st.candles || !st.candles.length) return { score: null, want: null, trend: null };
           const score = window.U.signalState(st.candles).score;
           const want = score >= 2 ? 'buy' : score <= -2 ? 'sell' : 'neutral';
           return { score, want, trend: st.trend ? st.trend.signal : null };
-        }""")
+        }""", probe_sym)
         check("목록·상세 신호 기준 공유", badge_sync["trend"] in (None, badge_sync["want"]), json.dumps(badge_sync, ensure_ascii=False))
 
         if page.evaluate("window.Data.curation"):
@@ -453,12 +463,12 @@ def main() -> int:
             page.wait_for_timeout(350)
             got = page.evaluate("Array.from(document.querySelectorAll('.search-item')).map((b) => b.dataset.symbol)")
             check(f"한글 별칭 검색 ‘{word}’ → {want}", got[:1] == [want], json.dumps(got, ensure_ascii=False))
-        page.fill("#searchInput", "삼성전자")
+        page.fill("#searchInput", probe_ticker)
         page.wait_for_timeout(400)
         page.locator(".search-item").first.click()
         page.wait_for_timeout(2200)
         check("검색 결과 클릭 → 상세", page.locator("#detailWrap").is_visible()
-              and page.locator("#stockName").inner_text() == "삼성전자",
+              and page.locator("#stockName").inner_text() == probe_name,
               page.locator("#stockName").inner_text())
         check("검색 이동 후 해시", page.evaluate("location.hash").startswith("#stock="), page.evaluate("location.hash"))
 
@@ -469,7 +479,7 @@ def main() -> int:
         check("메모 자동 저장 표시", "저장됨" in page.locator("#memoStatus").inner_text(), page.locator("#memoStatus").inner_text())
         page.reload(wait_until="load")
         page.wait_for_timeout(2500)
-        check("새로고침 후 상세 유지", page.locator("#stockName").inner_text() == "삼성전자", page.locator("#stockName").inner_text())
+        check("새로고침 후 상세 유지", page.locator("#stockName").inner_text() == probe_name, page.locator("#stockName").inner_text())
         check("새로고침 후 메모 유지", page.input_value("#memo") == memo_text)
 
         # ── 11) 관심종목 필터 + 목록 밖 종목 ───────────────────────
