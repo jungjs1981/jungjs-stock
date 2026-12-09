@@ -1421,7 +1421,9 @@
           `<span class="an-news-meta">${[n.date, n.press].filter(Boolean).map(esc).join(' · ')}</span></li>`
         ).join('') + `</ul>`
       : '<p class="an-p an-empty">최근 확인된 관련 뉴스가 없습니다.</p>';
-    const newsSource = a.market === 'KR' ? '네이버 증권 종목 뉴스' : '구글 뉴스 RSS';
+    const newsSource = a.newsSource || (a.market === 'KR'
+      ? '네이버 증권 종목 뉴스 · 구글 뉴스 RSS'
+      : '구글 뉴스 RSS');
 
     const listHtml = (items, cls) => items.length
       ? `<ul class="an-list${cls ? ' ' + cls : ''}">` + items.map((t) => `<li>${esc(t)}</li>`).join('') + '</ul>'

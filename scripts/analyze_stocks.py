@@ -622,6 +622,18 @@ def build_news(target, stock, static=False, prev=None) -> dict:
     return {"items": items, "query": query}
 
 
+def news_source_label(news_items: list[dict]) -> str:
+    """기사 링크의 출처를 그대로 적는다 (네이버 종목 뉴스 / 구글 뉴스 RSS)."""
+    labels = []
+    for n in news_items:
+        url = str(n.get("url") or "")
+        if "news.google." in url and "구글 뉴스 RSS" not in labels:
+            labels.append("구글 뉴스 RSS")
+        elif "naver.com" in url and "네이버 증권 종목 뉴스" not in labels:
+            labels.append("네이버 증권 종목 뉴스")
+    return " · ".join(labels)
+
+
 def build_materials(news_items: list[dict]) -> list[str]:
     if not news_items:
         return ["최근 확인된 관련 뉴스가 없습니다."]
@@ -1023,6 +1035,7 @@ def analyze_one(target, prev, crumb, static=False, write_missing=True, refresh_c
         "note": target.get("note") or "",
         "company": company,
         "news": news.get("items") or [],
+        "newsSource": news_source_label(news.get("items") or []),
         "materials": build_materials(news.get("items") or []),
         "financials": fin,
         "financialLines": build_financial_lines(fin, stock.get("currency") or "USD"),
