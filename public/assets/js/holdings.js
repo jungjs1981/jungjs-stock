@@ -9,6 +9,9 @@
          국내(kis-signal-trader)·미국(kis-us-signal-trader) 스윙 봇의 state/book.json
        - 코인 `GET /api/coin-holdings` → window.CoinHoldings
          빗썸(bithumb-trader)·업비트(upbit-trader) 스윙 봇의 state/book.json(+ 빗썸 AI)
+       - 토스 `GET /api/toss-holdings` → window.TossHoldings
+         토스증권 계좌의 실보유(평단·수량·평가손익) — 서버가 토스 Open API 를 읽는다
+   · 하나의 클라이언트에 여러 화면이 붙을 수 있다(`on(fn)`). 보유 데이터는 한 번만 받아 온다.
    · 로그인하지 않았거나 불러오지 못하면 이 모듈은 조용히 상태만 알린다.
      각 탭의 기존 기능은 이 모듈 없이도 100% 그대로 동작한다.
    · 개인 계좌 정보라서 브라우저 저장소(localStorage)에도 남기지 않는다.
@@ -127,23 +130,52 @@
     };
   }
 
+  /** 토스 — 토스증권 계좌 실보유 (평단·수량·평가손익). 서버 응답은 토스 Open API 모양 그대로다. */
+  function normalizeToss(h) {
+    const src = h || {};
+    const pl = src.profitLoss || {};
+    const mv = src.marketValue || {};
+    const daily = src.dailyProfitLoss || {};
+    return {
+      symbol: String(src.symbol || '').toUpperCase(),
+      name: String(src.name || src.symbol || ''),
+      marketCountry: String(src.marketCountry || '').toUpperCase() || (src.currency === 'KRW' ? 'KR' : 'US'),
+      currency: src.currency || 'USD',
+      qty: num(src.quantity),
+      avgPrice: num(src.averagePurchasePrice),
+      lastPrice: num(src.lastPrice),
+      purchaseAmount: num(src.purchaseAmount),
+      marketValue: num(mv.amount),
+      marketValueAfterCost: num(mv.amountAfterCost),
+      profit: num(pl.amount),
+      profitAfterCost: num(pl.amountAfterCost),
+      profitRate: num(pl.rate),
+      profitRateAfterCost: num(pl.rateAfterCost),
+      dayProfit: num(daily.amount),
+      dayRate: num(daily.rate),
+    };
+  }
+
   /* ── 클라이언트 하나 (엔드포인트·정리 규칙만 다르다) ───────────── */
   function createClient(cfg) {
     const endpoint = cfg.endpoint;
     const normalize = cfg.normalize;
     const label = cfg.label;
+    const keepMeta = Boolean(cfg.keepMeta);   // 요약(totals)·환율(fx)까지 화면에 넘길지
 
     // status: idle | loading | ready | signed_out | error | disabled
-    const state = { status: 'idle', items: [], books: [], at: null, error: '' };
+    const state = { status: 'idle', items: [], books: [], at: null, error: '', meta: null };
 
-    let onChange = null;
+    let listeners = [];
     let user = null;
     let timer = null;
     let busy = false;
     let transport = null;      // 테스트 대역(네트워크 없이 응답을 돌려준다)
     let watchingVisibility = false;
+    let initialized = false;   // 여러 화면이 init() 을 불러도 인증·타이머는 한 번만
 
     function snapshot() {
+      const meta = keepMeta ? state.meta : null;
       return {
         status: state.status,
         items: state.items.slice(),
@@ -151,17 +183,31 @@
         at: state.at,
         error: state.error,
         count: state.items.length,
+        totals: (meta && meta.totals) || null,
+        fx: (meta && meta.fx) || null,
+        stale: Boolean(meta && meta.stale),
       };
     }
 
     function emit() {
       const snap = snapshot();
-      if (typeof onChange !== 'function') return;
-      try {
-        onChange(snap);
-      } catch (e) {
-        console.warn(label + ' 화면 갱신 실패', e);
-      }
+      listeners.forEach((fn) => {
+        try {
+          fn(snap);
+        } catch (e) {
+          console.warn(label + ' 화면 갱신 실패', e);
+        }
+      });
+    }
+
+    /** 화면 하나 붙이기 — 해지 함수를 돌려준다 */
+    function on(fn) {
+      if (typeof fn !== 'function') return () => {};
+      listeners.push(fn);
+      return () => {
+        const i = listeners.indexOf(fn);
+        if (i >= 0) listeners.splice(i, 1);
+      };
     }
 
     function setStatus(status, error) {
@@ -171,6 +217,7 @@
         state.items = [];
         state.books = [];
         state.at = null;
+        state.meta = null;
       }
       emit();
     }
@@ -180,6 +227,7 @@
       state.items = items.map(normalize).filter((h) => h.symbol);
       state.books = Array.isArray(data && data.books) ? data.books : [];
       state.at = (data && data.now) || new Date().toISOString();
+      state.meta = data || null;
       state.status = 'ready';
       state.error = Array.isArray(data && data.errors) && data.errors.length ? data.errors.join(' · ') : '';
       emit();
@@ -295,7 +343,9 @@
 
     /* ── 시작 ───────────────────────────────────────────────────── */
     async function init(opts) {
-      onChange = (opts && opts.onChange) || null;
+      if (opts && typeof opts.onChange === 'function') on(opts.onChange);
+      if (initialized) return snapshot();
+      initialized = true;
       if (!enabled()) {
         setStatus('disabled', label + ' 연동 설정이 없습니다.');
         return snapshot();
@@ -325,7 +375,9 @@
 
     /* ── 테스트 대역 (테스트·스크린샷용) ─────────────────────────── */
     function injectForTest(items, meta) {
-      apply({ holdings: items || [], books: [], errors: [], now: (meta && meta.now) || new Date().toISOString() });
+      const payload = Object.assign({ holdings: items || [], books: [], errors: [] }, meta || {});
+      if (!payload.now) payload.now = new Date().toISOString();
+      apply(payload);
       return snapshot();
     }
 
@@ -340,6 +392,7 @@
 
     return {
       init,
+      on,
       refresh,
       signIn,
       signOut,
@@ -360,7 +413,14 @@
     normalize: normalizeCoin,
     label: '코인 보유 종목',
   });
+  const tossHoldings = createClient({
+    endpoint: '/api/toss-holdings',
+    normalize: normalizeToss,
+    label: '토스 보유 종목',
+    keepMeta: true,           // 합산 평가손익(totals)·환율(fx)을 양자주 탭 요약에 쓴다
+  });
 
   global.Holdings = holdings;              // 주식 탭 (한투)
   global.CoinHoldings = coinHoldings;      // 코인 탭 (빗썸·업비트)
+  global.TossHoldings = tossHoldings;      // ⚛️ 양자주 탭 (토스증권 실보유)
 })(window);

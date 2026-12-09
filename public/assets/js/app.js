@@ -113,6 +113,8 @@
     } catch (e) {}
     // 한투 보유 종목 — 로그인한 브라우저에서만, 실패해도 화면은 그대로 동작한다
     initHoldings();
+    // 토스증권 실보유 — ⚛️ 양자주 탭 카드와 종목 상세의 💼 보유 카드
+    initTossHoldings();
     initWatchlist();
     renderList();
 
@@ -195,6 +197,103 @@
     else updateListCounts();
   }
 
+  /* ───────────────────── 토스증권 실보유(💼) ─────────────────────
+     holdings.js 의 window.TossHoldings 가 오라클 제어 API(/api/toss-holdings)에서 받아 온
+     보유(평단·수량·평가손익)를 종목 상세의 💼 보유 카드에 붙인다.
+     양자주 탭 카드·요약은 quantum.js 가 같은 클라이언트를 함께 본다.
+     로그인하지 않았거나 불러오지 못하면 이 카드는 숨겨지고 기존 화면은 그대로다. */
+  const tossState = { status: 'idle', items: [], map: Object.create(null), fx: null, at: null, error: '' };
+
+  function initTossHoldings() {
+    const api = global.TossHoldings;
+    if (!api) return;
+    if (typeof api.on === 'function') api.on(onTossChange);
+    if (typeof api.init === 'function') api.init();
+  }
+
+  function onTossChange(snap) {
+    if (!snap) return;
+    tossState.status = snap.status;
+    tossState.items = snap.items || [];
+    tossState.map = Object.create(null);
+    tossState.items.forEach((h) => {
+      const key = String((h && h.symbol) || '').toUpperCase();
+      if (key) tossState.map[key] = h;
+    });
+    tossState.fx = snap.fx || null;
+    tossState.at = snap.at || null;
+    tossState.error = snap.error || '';
+    if (state.view === 'detail' && state.selected) renderTossHoldCard(state.selected);
+  }
+
+  function tossHoldOf(symbol) {
+    const key = String(symbol || '').toUpperCase();
+    if (!key) return null;
+    if (tossState.map[key]) return tossState.map[key];
+    return tossState.map[key.split('.')[0]] || null;
+  }
+
+  function tossMoney(v, currency, signed) {
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    const abs = Math.abs(v);
+    const sign = v < 0 ? '−' : (signed && v > 0 ? '+' : '');
+    if (currency === 'KRW') return sign + Math.round(abs).toLocaleString('ko-KR') + '원';
+    const digits = signed ? 2 : (abs >= 1 ? 2 : 4);
+    return sign + '$' + abs.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+
+  function tossQty(v) {
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    const abs = Math.abs(v);
+    const digits = abs >= 1000 ? 0 : abs >= 1 ? 2 : 4;
+    return v.toLocaleString('ko-KR', { minimumFractionDigits: 0, maximumFractionDigits: digits }) + '주';
+  }
+
+  function tossClock(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+
+  /** 종목 상세의 💼 토스 보유 카드 — 평단·수량·평가손익(수수료·세금 차감 후) · 오늘 손익 */
+  function renderTossHoldCard(symbol) {
+    const box = els.tossHoldCard;
+    if (!box) return;
+    const h = tossHoldOf(symbol);
+    if (!h) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    const cur = h.currency || 'USD';
+    const profit = h.profitAfterCost !== null && h.profitAfterCost !== undefined ? h.profitAfterCost : h.profit;
+    const rate = h.profitRateAfterCost !== null && h.profitRateAfterCost !== undefined ? h.profitRateAfterCost : h.profitRate;
+    const cls = U.dirClass(profit);
+    const dayCls = U.dirClass(h.dayProfit);
+    const day = h.dayProfit == null ? '—'
+      : `${tossMoney(h.dayProfit, cur, true)}${h.dayRate == null ? '' : ' (' + U.fmtPercent(h.dayRate) + ')'}`;
+    const at = tossState.at ? tossClock(tossState.at) : '';
+    const cell = (k, v, extra) => `<div class="th-cell">` +
+      `<span class="th-k">${U.escapeHtml(k)}</span>` +
+      `<b class="th-v ${extra || ''}">${v}</b></div>`;
+    box.innerHTML =
+      `<div class="th-head">` +
+        `<span class="th-title">💼 토스 보유</span>` +
+        (at ? `<span class="th-at">${U.escapeHtml(at)} 기준</span>` : '') +
+      `</div>` +
+      `<div class="th-grid">` +
+        cell('수량', tossQty(h.qty)) +
+        cell('내 평단', tossMoney(h.avgPrice, cur, false)) +
+        cell('평가금액', tossMoney(h.marketValueAfterCost, cur, false)) +
+        cell('평가손익', tossMoney(profit, cur, true), cls) +
+        cell('수익률', rate == null ? '—' : U.fmtPercent(rate), cls) +
+        cell('오늘', day, dayCls) +
+      `</div>` +
+      `<p class="th-note muted">수수료·세금 차감 후 기준 · 현재가 ${tossMoney(h.lastPrice, cur, false)}` +
+        `${isFinite(h.purchaseAmount) ? ' · 매입 ' + tossMoney(h.purchaseAmount, cur, false) : ''} · 토스증권 실보유</p>`;
+    box.hidden = false;
+  }
+
   /** 서버가 준 한투 보유 종목의 심볼(011200)을 사이트 심볼(011200.KS)로 맞춤다 */
   function resolveHoldingSymbol(h) {
     const raw = String((h && h.symbol) || '').toUpperCase();
@@ -264,7 +363,7 @@
       'cntAll', 'cntKr', 'cntUs', 'cntWatch', 'cntHold', 'cntBuy', 'cntSwing', 'addBtn', 'exportBtn', 'importBtn', 'importFile',
       'detailWrap', 'backToListBtn', 'detailStarBtn', 'emptyState', 'stockView', 'mainPanel', 'stockLayout', 'coinLayout', 'quantumLayout', 'watchlistLayout', 'tabNav',
       'stockName', 'stockTicker', 'stockMarket', 'stockSwing', 'stockSource', 'stockPrice', 'stockChange', 'stockSub',
-      'metrics', 'swingCard', 'analysisCard', 'rangeSeg', 'intervalSeg', 'maSeg', 'signalSeg', 'signalToggle', 'signalBadge',
+      'metrics', 'swingCard', 'analysisCard', 'tossHoldCard', 'rangeSeg', 'intervalSeg', 'maSeg', 'signalSeg', 'signalToggle', 'signalBadge',
       'priceChart', 'volumeChart', 'rsiChart', 'chartStack', 'chartNotice',
       'rsiValue', 'volumeNote', 'chartFallback', 'memo', 'memoStatus', 'memoMeta', 'memoCount', 'sourceNote',
       'toast',
@@ -1123,6 +1222,7 @@
     els.stockSub.textContent = parts.join('   ') || '일봉 기준';
 
     renderMetrics(stock);
+    renderTossHoldCard(stock.symbol);
     renderSwingCard(stock);
     renderAnalysisCard(stock);
     renderChart();

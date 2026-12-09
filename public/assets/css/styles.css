@@ -1447,3 +1447,95 @@ body[data-tab="watchlist"] .topbar-main .topbar-right { margin-left: 0; }
   .coin-layout .list-actions .auto-btn { flex: 0 0 auto; height: 40px; padding: 0 10px; font-size: 12.5px; }
   .coin-layout .list-actions .auto-btn.is-on { font-size: 11.5px; }
 }
+
+/* ==========================================================================
+   💼 토스증권 실보유 — ⚛️ 양자주 탭 카드·요약 바 + 종목 상세 보유 카 (2026-12-09)
+   · 카드 안: 내 평단 · 보유 수량 · 평가손익(금액·수익률, 수수료·세금 차감 후)
+   · 상단 바: 보유 양자주 전체 합산 평가손익(달러) + 원화 환산(≈ ₩)
+   · 숫자는 tabular-nums 로 자리수를 고정해 흔들리지 않게, 390px 폰에서도 한 줄에 들어가게
+   ========================================================================== */
+.qtoss {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 12px;
+  margin: 0 2px 14px; padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, #4c8dff 30%, var(--border-soft));
+  background: linear-gradient(135deg, rgba(76, 141, 255, 0.12), rgba(139, 92, 246, 0.08));
+}
+.qtoss-head { font-size: 12px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+.qtoss-head b { font-size: 13.5px; }
+.qtoss-k { font-size: 11px; font-weight: 600; color: var(--muted); margin-right: 4px; }
+.qtoss-pnl {
+  display: inline-flex; align-items: baseline; gap: 5px;
+  font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.qtoss-pnl b { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; }
+.qtoss-pnl em { font-style: normal; font-size: 12px; font-weight: 700; }
+.qtoss-pnl.up, .qtoss-pnl.up b, .qtoss-pnl.up em { color: var(--up); }
+.qtoss-pnl.down, .qtoss-pnl.down b, .qtoss-pnl.down em { color: var(--down); }
+.qtoss-pnl.flat, .qtoss-pnl.flat b, .qtoss-pnl.flat em { color: var(--text-dim); }
+.qtoss-krw { font-size: 12px; font-weight: 700; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.qtoss-at { margin-left: auto; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+
+/* 카드 안 보유 줄 */
+.qown {
+  display: flex; flex-direction: column; gap: 3px;
+  margin: 1px 0; padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, #4c8dff 26%, var(--border-soft));
+  background: linear-gradient(180deg, rgba(76, 141, 255, 0.10), rgba(139, 92, 246, 0.05));
+}
+.qown-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.qown-k { font-size: 10.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.qown-top b {
+  font-size: 13px; font-weight: 700; color: var(--text);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.qown-qty {
+  margin-left: auto; font-size: 11.5px; font-weight: 700; color: var(--text-dim);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.qown-pnl { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-variant-numeric: tabular-nums; }
+.qown-pnl b { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+.qown-pnl em { font-style: normal; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.qown-pnl.up b, .qown-pnl.up em { color: var(--up); }
+.qown-pnl.down b, .qown-pnl.down em { color: var(--down); }
+.qown-pnl.flat b, .qown-pnl.flat em { color: var(--text-dim); }
+
+/* 종목 상세의 💼 토스 보유 카드 */
+.toss-hold-card { display: flex; flex-direction: column; gap: 10px; }
+.th-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.th-title { font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; }
+.th-at { font-size: 11px; color: var(--muted); }
+.th-grid {
+  display: grid; gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+.th-cell {
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  padding: 8px 10px; border-radius: 10px;
+  background: var(--panel-2); border: 1px solid var(--border-soft);
+}
+.th-k { font-size: 11px; color: var(--muted); font-weight: 600; }
+.th-v {
+  font-size: 15px; font-weight: 700; letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums; word-break: keep-all;
+}
+.th-v.up { color: var(--up); }
+.th-v.down { color: var(--down); }
+.th-note { font-size: 11px; line-height: 1.5; word-break: keep-all; }
+
+/* 폰(≤560): 숫자를 더 키우고, 상단 바는 두 줄로 자연스럽게 접히게 */
+@media (max-width: 560px) {
+  .qtoss { padding: 10px 12px; gap: 4px 10px; }
+  .qtoss-head { font-size: 13px; }
+  .qtoss-pnl b { font-size: 17px; }
+  .qtoss-pnl em { font-size: 13px; }
+  .qtoss-krw { font-size: 13px; }
+  .qtoss-at { margin-left: 0; }
+  .qown-top b { font-size: 14.5px; }
+  .qown-qty { font-size: 12.5px; }
+  .qown-pnl b { font-size: 16.5px; }
+  .qown-pnl em { font-size: 13px; }
+  .th-grid { grid-template-columns: 1fr 1fr; gap: 7px; }
+  .th-v { font-size: 16px; }
+}

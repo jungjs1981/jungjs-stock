@@ -161,6 +161,9 @@
 
           <div class="metrics" id="metrics"></div>
 
+          <!-- 💼 토스증권 실보유 — 평단·수량·평가손익 (로그인 & 보유가 있을 때만) -->
+          <section id="tossHoldCard" class="card toss-hold-card" aria-label="토스증권 보유" hidden></section>
+
           <!-- 스윙 관점 요약 — 추천 종목은 이유·매수 구간·손절선, 아니면 사유 한 줄 -->
           <section id="swingCard" class="card swing-card" aria-label="스윙 관점 요약" hidden></section>
 
@@ -410,6 +413,9 @@
 
       <div id="qSummary" class="q-summary" aria-label="양자주 요약"></div>
 
+      <!-- 💼 토스 실보유 합산 평가손익 (로그인 & 보유가 있을 때만) -->
+      <div id="qTossBar" class="qtoss" aria-label="토스 보유 양자주 합산 평가손익" hidden></div>
+
       <section class="q-section" aria-labelledby="qHoldTitle">
         <header class="q-section-head">
           <h2 id="qHoldTitle">💼 보유 양자주<span id="qHoldCount" class="count">0</span></h2>
@@ -496,11 +502,11 @@
 <script src="assets/js/data.js?v=20261209-2"></script>
 <script src="assets/js/coins.js?v=20261209-2"></script>
 <script src="assets/js/charts.js?v=20261209-1"></script>
-<script src="assets/js/app.js?v=20261209-5"></script>
+<script src="assets/js/app.js?v=20261209-6"></script>
 <script src="assets/js/coinview.js?v=20261209-2"></script>
-<script src="assets/js/quantum.js?v=20261208-3"></script>
+<script src="assets/js/quantum.js?v=20261209-1"></script>
 <script src="assets/js/watchlist.js?v=20261208-1"></script>
 <!-- 한투 보유 종목(로그인한 브라우저만) — 모듈이라 기존 스크립트 로딩을 막지 않는다 -->
-<script type="module" src="assets/js/holdings.js?v=20261209-2"></script>
+<script type="module" src="assets/js/holdings.js?v=20261209-3"></script>
 </body>
 </html>

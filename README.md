@@ -534,6 +534,25 @@ python3 tests/analysis_smoke_test.py            # 스키마 + 390px 화면(4항�
 - 테스트: `python3 tests/coin_holdings_smoke_test.py` (서버 응답은 테스트 주입, 실제 계정·API는 쓰지 않음),
   서버는 `/opt/auto-control` 에서 `python3 -m unittest discover -s tests` (`test_coin_holdings.py`).
 
+### 9-7. 💼 양자주 탭 내 보유 (토스증권 평단·평가손익, 2026-12-09)
+
+⚛️ 양자주 탭은 로그인한 브라우저에서 **토스증권 실보유**의 평단·수량·평가손익을 카드에 붙여 보여 줍니다
+(`quantum.json` 의 보유 표시는 스크립트 설정이고, 이 값은 계좌 실보유입니다).
+
+- 서버: 오라클 `auto-control` 의 `GET /api/toss-holdings` (Firebase ID 토큰 + `jungjs1981@gmail.com` 검증).
+  토스 Open API `/api/v1/holdings` 를 봇(`/opt/toss-trailing-bot`)과 같은 설정·같은 토큰 파일로 한 번만 조회하고,
+  45초 메모리 캐시 · 실패 시 마지막 성공 응답(1시간) · 그것도 없으면 빈 목록으로 답합니다.
+- 화면: `assets/js/holdings.js` 의 `window.TossHoldings` (60초마다 갱신, `?refresh=1` 로 즉시 갱신)
+  - 양자주 카드: **내 평단 · 보유 수량 · 평가손익(금액·수익률)** — 수수료·세금 차감 후(`amountAfterCost`·`rateAfterCost`).
+    수익은 상승색(빨강), 손실은 하락색(파랑), 숫자는 `tabular-nums`.
+  - 탭 상단 요약 바(`#qTossBar`): 보유 양자주 합산 평가손익(달러)과 수익률, 원화 환산(서버가 주는 Yahoo USD/KRW 환율, 30분 캐시).
+  - 종목 상세(`#stock=SYMBOL`): `#tossHoldCard` — 수량·내 평단·평가금액·평가손익·수익률·오늘 손익.
+    `034020.KS` 같은 국내 표기는 토스의 `034020` 과 같은 종목으로 묶습니다.
+- 비로그인·오류 시에는 아무것도 그리지 않고 기존 화면 그대로이며, 보유 목록은 브라우저 저장소에 남기지 않습니다.
+- 토스에만 있고 `quantum.json` 에 없는 종목(예: 두산에너빌리티)은 양자주 탭에 나타나지 않습니다(종목 상세에서만 보입니다).
+- 확인: `python3 tests/quantum_holdings_smoke_test.py` (모의 응답 주입, 48개 검사 — 평단·수량·수익률·색·상세 카드·390px 넘침 0),
+  서버는 `test_toss_holdings.py` 17개.
+
 ---
 
 ## 10. 라이선스
