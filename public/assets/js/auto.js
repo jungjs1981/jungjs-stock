@@ -27,9 +27,12 @@ const els = {
   apiHost: $('apiHost'), themeBtn: $('themeBtn'), toast: $('toast'),
   dialog: $('confirmDialog'), dialogTitle: $('confirmTitle'), dialogBody: $('confirmBody'),
   confirmOk: $('confirmOk'),
-  // 탭 · 토스 종목
-  tabBots: $('tabBots'), tabToss: $('tabToss'), tabBotCount: $('tabBotCount'),
-  tabTossCount: $('tabTossCount'), botsPanel: $('botsPanel'), tossPanel: $('tossPanel'),
+  // 탭 · 한투 종목 · 토스 종목
+  tabBots: $('tabBots'), tabKis: $('tabKis'), tabToss: $('tabToss'), tabBotCount: $('tabBotCount'),
+  tabKisCount: $('tabKisCount'), tabTossCount: $('tabTossCount'),
+  botsPanel: $('botsPanel'), kisPanel: $('kisPanel'), tossPanel: $('tossPanel'),
+  kisGrid: $('kisGrid'), kisSummary: $('kisSummary'), kisCount: $('kisCount'),
+  kisMsg: $('kisMsg'), kisRefreshBtn: $('kisRefreshBtn'),
   tossGrid: $('tossGrid'), tossSummary: $('tossSummary'), tossCount: $('tossCount'),
   tossMsg: $('tossMsg'), tossRefreshBtn: $('tossRefreshBtn'),
   // ⚙️ 전체 봇 세부 수치 설정
@@ -49,6 +52,15 @@ const openToss = new Set();     // 펼쳐 둔 토스 종목 상세
 let activeTab = 'bots';
 let tossPositions = [];
 let tossBusy = false;
+let lastDataToss = null;     // 마지막 /api/toss/positions 응답 — 규칙 저장 뒤 다시 그릴 때
+// 한투 종목(/api/kis-holdings) — 보유 종목별 손절·보유 기간 배지와 '규칙 수정'
+let kisHoldings = [];      // 서버 holdings[] (rules 포함)
+let kisRuleBots = {};      // 봇별 기본값·상태
+let kisLimits = { stop_pct_min: 1, stop_pct_max: 50, hold_days_min: 1, hold_days_max: 120 };
+let kisBusy = false;
+let kisError = '';
+let kisEditing = '';       // 지금 펴 둔 편집 카드 키(bot|symbol) — 10초 갱신에도 입력을 지우지 않는다
+let kisSaving = '';
 // 6개 봇의 전략 수치(/api/bot-configs) — ⚙️ 전체 봇 세부 수치 설정
 let cfgBots = null;        // null = 아직 못 받음 · []=받았지만 없음
 let cfgSig = '';
@@ -217,6 +229,16 @@ function initAuth() {
       if (els.tossGrid) els.tossGrid.replaceChildren();
       if (els.tossCount) els.tossCount.textContent = '0';
       if (els.tabTossCount) els.tabTossCount.textContent = '—';
+      kisHoldings = [];
+      kisRuleBots = {};
+      kisEditing = '';
+      tossRuleEditing = '';
+      tossRuleSaving = '';
+      if (els.kisGrid) els.kisGrid.replaceChildren();
+      if (els.kisCount) els.kisCount.textContent = '0';
+      if (els.tabKisCount) els.tabKisCount.textContent = '—';
+      if (els.kisSummary) els.kisSummary.textContent = '—';
+      setKisMsg('');
       if (els.tossSummary) els.tossSummary.textContent = '—';
       setTossMsg('');
       show('gate');
@@ -288,21 +310,28 @@ function setTossMsg(message) {
   els.tossMsg.textContent = message;
 }
 
-/* ── 탭 (봇 제어 / 토스 종목) ──────────────────────────────── */
+/* ── 탭 (봇 제어 / 한투 종목 / 토스 종목) ──────────────────────── */
 function selectTab(name) {
-  activeTab = name === 'toss' ? 'toss' : 'bots';
+  activeTab = name === 'toss' ? 'toss' : (name === 'kis' ? 'kis' : 'bots');
   const isToss = activeTab === 'toss';
+  const isKis = activeTab === 'kis';
   if (els.tabBots) {
-    els.tabBots.classList.toggle('is-active', !isToss);
-    els.tabBots.setAttribute('aria-selected', String(!isToss));
+    els.tabBots.classList.toggle('is-active', activeTab === 'bots');
+    els.tabBots.setAttribute('aria-selected', String(activeTab === 'bots'));
+  }
+  if (els.tabKis) {
+    els.tabKis.classList.toggle('is-active', isKis);
+    els.tabKis.setAttribute('aria-selected', String(isKis));
   }
   if (els.tabToss) {
     els.tabToss.classList.toggle('is-active', isToss);
     els.tabToss.setAttribute('aria-selected', String(isToss));
   }
-  if (els.botsPanel) els.botsPanel.hidden = isToss;
+  if (els.botsPanel) els.botsPanel.hidden = activeTab !== 'bots';
+  if (els.kisPanel) els.kisPanel.hidden = !isKis;
   if (els.tossPanel) els.tossPanel.hidden = !isToss;
   if (isToss) loadToss();
+  if (isKis) loadKis();
 }
 
 async function loadBots({ silent = false } = {}) {
@@ -330,8 +359,9 @@ async function loadToss({ silent = false } = {}) {
   try {
     const data = await apiFetch('/api/toss/positions');
     tossPositions = data.positions || [];
+    if (data.rule_limits) kisLimits = Object.assign({}, kisLimits, data.rule_limits);
     renderToss(data);
-    setTossMsg('');
+    setTossMsg(data.rule_error || '');
   } catch (err) {
     const message = err instanceof ApiError && err.status === 0
       ? '제어 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'
@@ -343,8 +373,428 @@ async function loadToss({ silent = false } = {}) {
   }
 }
 
-/* ── ⚙️ 전체 봇 세부 수치 설정(/api/bot-configs) ──────────────── */
-/*
+/* ── 한투 종목 (/api/kis-holdings) — 보유 종목별 손절·보유 기간 ──────
+   서버가 book.json 의 positions[심볼]["swing"] 을 읽어, 지금 그 종목에 적용 중인
+   손절선·보유 기간(유형 기본값 + 개별 덮어쓰기)을 rules 로 내려 준다.
+   여기서 '규칙 수정' → POST /api/position-override 로 그 종목만 바꾼다.
+   · 손절은 음수 퍼센트(-15)로 보이지만, 안드로이드 숫자 키패드에 − 키가 없어서
+     ± 버튼과 '양수로 넣어도 −로 저장' 규칙을 둔다.
+   · 입력 중인 카드가 있으면 10초 갱신이 그 카드를 다시 그리지 않는다.
+*/
+function kisKey(h) {
+  return `${(h && h.bot) || ''}|${(h && h.symbol) || ''}`;
+}
+
+function setKisMsg(message) {
+  if (!els.kisMsg) return;
+  if (!message) {
+    els.kisMsg.hidden = true;
+    els.kisMsg.textContent = '';
+    return;
+  }
+  els.kisMsg.hidden = false;
+  els.kisMsg.textContent = message;
+}
+
+async function loadKis({ silent = false } = {}) {
+  if (!authReady || !auth || !auth.currentUser) return;
+  if (kisBusy) return;
+  kisBusy = true;
+  try {
+    const data = await apiFetch('/api/kis-holdings');
+    kisHoldings = Array.isArray(data.holdings) ? data.holdings : [];
+    kisRuleBots = data.rule_bots || {};
+    if (data.rule_limits) kisLimits = Object.assign({}, kisLimits, data.rule_limits);
+    kisError = data.rule_error || '';
+    if (!kisEditing) renderKis();
+    else updateKisCounts();
+    setKisMsg(kisError);
+  } catch (err) {
+    const message = err instanceof ApiError && err.status === 0
+      ? '제어 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      : (err && err.message) || '한투 종목을 불러오지 못했습니다.';
+    kisError = message;
+    setKisMsg(message);
+    if (!kisEditing) renderKis();
+    if (!silent) toast(message);
+  } finally {
+    kisBusy = false;
+  }
+}
+
+function updateKisCounts() {
+  const list = kisHoldings || [];
+  if (els.kisCount) els.kisCount.textContent = String(list.length);
+  if (els.tabKisCount) els.tabKisCount.textContent = String(list.length);
+  if (els.kisSummary) {
+    const kr = list.filter((h) => h.market === 'KR').length;
+    const over = list.filter((h) => h.rules && h.rules.is_overridden).length;
+    els.kisSummary.textContent = `보유 ${list.length}종목 · 국내 ${kr} · 미국 ${list.length - kr}` +
+      (over ? ` · 개별 설정 ${over}종목` : '');
+  }
+}
+
+function renderKis() {
+  updateKisCounts();
+  if (!els.kisGrid) return;
+  const list = kisHoldings || [];
+  if (!list.length) {
+    const empty = document.createElement('p');
+    empty.className = 'muted kis-empty';
+    empty.textContent = kisError || '한투 봇이 들고 있는 종목이 없습니다.';
+    els.kisGrid.replaceChildren(empty);
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  for (const h of list) frag.appendChild(renderKisCard(h));
+  els.kisGrid.replaceChildren(frag);
+}
+
+function renderKisCard(h) {
+  const market = h.market === 'KR' ? 'KR' : 'US';
+  const cur = h.currency || (market === 'KR' ? 'KRW' : 'USD');
+  const rule = h.rules || null;
+  const key = kisKey(h);
+  const editing = kisEditing === key;
+  const card = document.createElement('article');
+  card.className = 'kis-card' + (rule && rule.is_overridden ? ' is-individual' : '') +
+    (editing ? ' is-editing' : '');
+  card.dataset.key = key;
+
+  /* 머리 — 이름·티커·수량 / 현재가·평단·수익률 */
+  const head = document.createElement('header');
+  head.className = 'kis-head';
+  const title = document.createElement('div');
+  title.className = 'kis-title';
+  const h2 = document.createElement('h2');
+  h2.textContent = h.name && h.name !== h.symbol ? h.name : h.symbol;
+  const sub = document.createElement('span');
+  sub.className = 'kis-sub mono';
+  sub.textContent = [
+    h.name !== h.symbol ? h.symbol : null,
+    market === 'KR' ? '국내' : '미국',
+    `${fmtQty(h.qty)}주`,
+  ].filter(Boolean).join(' · ');
+  title.append(h2, sub);
+
+  const priceBox = document.createElement('div');
+  priceBox.className = 'kis-price';
+  const price = document.createElement('strong');
+  price.className = 'mono';
+  price.textContent = fmtPrice(h.last_price, cur);
+  const caps = document.createElement('span');
+  const entry = h.entry_price !== null && h.entry_price !== undefined
+    ? `평단 ${fmtPrice(h.entry_price, cur)}` : '평단 —';
+  caps.textContent = entry;
+  priceBox.append(price, caps);
+  if (h.return_pct !== null && h.return_pct !== undefined) {
+    const ret = document.createElement('span');
+    const n = Number(h.return_pct);
+    ret.className = 'kis-ret ' + (n >= 0 ? 'is-profit' : 'is-loss');
+    ret.textContent = `${n >= 0 ? '+' : ''}${Number.isFinite(n) ? n.toFixed(2) : h.return_pct}%`;
+    priceBox.appendChild(ret);
+  }
+  head.append(title, priceBox);
+
+  /* 지금 적용 중인 규칙 배지 + 규칙 수정 버튼 */
+  const tags = document.createElement('div');
+  tags.className = 'kis-tags';
+  if (rule) {
+    const typeTag = document.createElement('span');
+    typeTag.className = 'kis-tag is-type';
+    typeTag.textContent = rule.swing_label || '기본';
+    tags.appendChild(typeTag);
+
+    const stopTag = document.createElement('span');
+    stopTag.className = 'kis-tag is-stop' + (rule.is_overridden ? ' is-own' : '');
+    stopTag.textContent = `손절 ${rule.stop_label}`;
+    if (rule.stop_price) {
+      const p = document.createElement('small');
+      p.className = 'mono';
+      p.textContent = fmtPrice(rule.stop_price, cur);
+      stopTag.append(' ', p);
+    }
+    tags.appendChild(stopTag);
+
+    const holdTag = document.createElement('span');
+    holdTag.className = 'kis-tag is-hold' + (rule.is_overridden ? ' is-own' : '');
+    holdTag.textContent = `보유 ${rule.hold_label}`;
+    tags.appendChild(holdTag);
+
+    if (rule.is_overridden) {
+      const ind = document.createElement('span');
+      ind.className = 'kis-tag is-ind';
+      ind.textContent = '개별 설정';
+      tags.appendChild(ind);
+    }
+  } else {
+    const none = document.createElement('span');
+    none.className = 'kis-tag';
+    none.textContent = '규칙 정보 없음';
+    tags.appendChild(none);
+  }
+
+  const editBtn = document.createElement('button');
+  editBtn.type = 'button';
+  editBtn.className = 'kis-edit';
+  editBtn.textContent = editing ? '닫기' : '규칙 수정';
+  editBtn.setAttribute('aria-expanded', String(editing));
+  editBtn.addEventListener('click', () => {
+    if (kisEditing === key) {
+      kisEditing = '';
+      renderKis();
+      return;
+    }
+    kisEditing = key;
+    renderKis();
+    const next = els.kisGrid && els.kisGrid.querySelector(`.kis-card[data-key="${key}"] .kis-stop`);
+    if (next) {
+      next.focus();
+      next.select && next.select();
+    }
+  });
+  tags.appendChild(editBtn);
+
+  /* 편집 칸 — 손절(%) · 보유 기간(거래일) */
+  const editor = document.createElement('div');
+  editor.className = 'kis-editor';
+  editor.hidden = !editing;
+  if (rule) {
+    const lead = document.createElement('p');
+    lead.className = 'kis-lead';
+    lead.textContent = `지금 ${rule.swing_label} ${rule.stop_label} · ${rule.hold_label}`
+      + ` (봇 기본 ${rule.default_label})`;
+    editor.appendChild(lead);
+
+    // 손절 (%)
+    const stopRow = document.createElement('div');
+    stopRow.className = 'kis-field';
+    const stopLabel = document.createElement('label');
+    stopLabel.className = 'kis-label';
+    stopLabel.textContent = '손절 (%)';
+    const stopRange = document.createElement('small');
+    stopRange.textContent = `−${Number(kisLimits.stop_pct_max)}% ~ −${Number(kisLimits.stop_pct_min)}%`;
+    stopLabel.appendChild(stopRange);
+    const stopBox = document.createElement('div');
+    stopBox.className = 'kis-input';
+    const sign = document.createElement('button');
+    sign.type = 'button';
+    sign.className = 'kis-sign';
+    sign.textContent = '±';
+    sign.title = '부호 바꾸기 — 양수로 넣어도 저장할 때 −로 맞춰 줍니다';
+    sign.setAttribute('aria-label', '손절 부호 바꾸기');
+    const stopInput = document.createElement('input');
+    stopInput.className = 'kis-stop';
+    stopInput.type = 'text';
+    stopInput.inputMode = 'decimal';
+    stopInput.autocomplete = 'off';
+    stopInput.value = rule.stop_text || '';
+    stopInput.setAttribute('aria-label', '손절 퍼센트');
+    const stopUnit = document.createElement('span');
+    stopUnit.className = 'kis-unit';
+    stopUnit.textContent = '%';
+    sign.addEventListener('click', () => {
+      const raw = cfgSignText(stopInput.value).trim();
+      const num = Number(raw);
+      if (!raw || !Number.isFinite(num) || num === 0) {
+        stopInput.value = '-' + Number(kisLimits.stop_pct_min || 5);
+      } else {
+        stopInput.value = cfgNum(-num);
+      }
+      stopInput.focus();
+    });
+    stopInput.addEventListener('blur', () => {
+      const raw = cfgSignText(stopInput.value).trim();
+      const num = Number(raw);
+      if (raw && Number.isFinite(num) && num > 0) stopInput.value = '-' + num;
+    });
+    stopBox.append(sign, stopInput, stopUnit);
+    stopRow.append(stopLabel, stopBox);
+    editor.appendChild(stopRow);
+
+    // 보유 기간 (거래일)
+    const holdRow = document.createElement('div');
+    holdRow.className = 'kis-field';
+    const holdLabel = document.createElement('label');
+    holdLabel.className = 'kis-label';
+    holdLabel.textContent = '보유 기간 (거래일)';
+    const holdRange = document.createElement('small');
+    holdRange.textContent = `${Number(kisLimits.hold_days_min)} ~ ${Number(kisLimits.hold_days_max)}거래일`;
+    holdLabel.appendChild(holdRange);
+    const holdBox = document.createElement('div');
+    holdBox.className = 'kis-input';
+    const holdInput = document.createElement('input');
+    holdInput.className = 'kis-hold';
+    holdInput.type = 'number';
+    holdInput.inputMode = 'numeric';
+    holdInput.min = String(kisLimits.hold_days_min);
+    holdInput.max = String(kisLimits.hold_days_max);
+    holdInput.step = '1';
+    holdInput.autocomplete = 'off';
+    holdInput.value = rule.hold_kind === 'hours' ? '' : String(rule.hold_text || '');
+    if (rule.hold_kind === 'hours') holdInput.placeholder = '거래일';
+    holdInput.setAttribute('aria-label', '보유 기간 거래일');
+    const holdUnit = document.createElement('span');
+    holdUnit.className = 'kis-unit';
+    holdUnit.textContent = '일';
+    holdBox.append(holdInput, holdUnit);
+    holdRow.append(holdLabel, holdBox);
+    editor.appendChild(holdRow);
+
+    const hint = document.createElement('p');
+    hint.className = 'kis-hint';
+    hint.textContent = '손절은 양수로 넣어도 −로 저장됩니다(15 = -15%). 보유 기간은 거래일(주말·휴장일 제외)입니다.'
+      + (rule.hold_kind === 'hours' ? ' 지금은 시간 기준으로 잡혀 있어, 저장하면 거래일 기준으로 바뀝니다.' : '');
+    editor.appendChild(hint);
+
+    const actions = document.createElement('div');
+    actions.className = 'kis-actions';
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'kis-save';
+    saveBtn.textContent = '저장';
+    saveBtn.addEventListener('click', () => saveKisRule(h, editor, saveBtn));
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'kis-reset';
+    resetBtn.textContent = '기본값 복귀';
+    resetBtn.addEventListener('click', () => resetKisRule(h, resetBtn));
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'kis-cancel';
+    cancelBtn.textContent = '닫기';
+    cancelBtn.addEventListener('click', () => {
+      kisEditing = '';
+      renderKis();
+    });
+    actions.append(saveBtn, resetBtn, cancelBtn);
+    editor.appendChild(actions);
+  }
+
+  card.append(head, tags, editor);
+  return card;
+}
+
+async function saveKisRule(h, editor, saveBtn) {
+  if (!h || saveBtn.disabled || kisSaving) return;
+  const rule = h.rules || {};
+  const stopInput = editor.querySelector('.kis-stop');
+  const holdInput = editor.querySelector('.kis-hold');
+  const raw = cfgSignText(stopInput.value).trim();
+  const stopNum = Number(raw);
+  if (!raw || !Number.isFinite(stopNum) || stopNum === 0) {
+    toast('손절(%)을 숫자로 넣어 주세요.');
+    stopInput.focus();
+    return;
+  }
+  const stopSize = Math.abs(stopNum);
+  const stopLo = Number(kisLimits.stop_pct_min);
+  const stopHi = Number(kisLimits.stop_pct_max);
+  if (stopSize < stopLo - 1e-9 || stopSize > stopHi + 1e-9) {
+    toast(`손절은 ${stopLo}% ~ ${stopHi}% 사이에서 정할 수 있습니다.`);
+    stopInput.focus();
+    return;
+  }
+  const holdRaw = String(holdInput.value).trim();
+  const holdNum = Number(holdRaw);
+  const holdLo = Number(kisLimits.hold_days_min);
+  const holdHi = Number(kisLimits.hold_days_max);
+  if (!holdRaw || !Number.isFinite(holdNum) || !Number.isInteger(holdNum)) {
+    toast('보유 기간을 거래일 수로 넣어 주세요.');
+    holdInput.focus();
+    return;
+  }
+  if (holdNum < holdLo || holdNum > holdHi) {
+    toast(`보유 기간은 ${holdLo} ~ ${holdHi}거래일 사이에서 정할 수 있습니다.`);
+    holdInput.focus();
+    return;
+  }
+
+  const name = h.name || h.symbol;
+  const bot = (kisRuleBots && kisRuleBots[rule.bot]) || null;
+  const running = Boolean(bot && bot.active);
+  if (running) {
+    const ok = await askConfirm(
+      `${name} 규칙 저장`,
+      `지금 ${bot.name} 봇이 실행 중입니다. 저장하면 봇을 재시작해 바로 반영합니다. 진행할까요?`,
+      '저장·재시작',
+    );
+    if (!ok) return;
+  }
+
+  kisSaving = kisKey(h);
+  saveBtn.disabled = true;
+  saveBtn.textContent = '저장 중…';
+  setKisMsg('');
+  try {
+    const res = await apiFetch('/api/position-override', {
+      method: 'POST',
+      body: { bot: rule.bot || h.bot, symbol: h.symbol, stop_loss_pct: -stopSize, max_hold_days: holdNum },
+    });
+    applyKisResult(h, res);
+    kisEditing = '';
+    renderKis();
+    toast((res && res.message) || '저장했습니다.');
+  } catch (err) {
+    const message = (err && err.message) || '저장하지 못했습니다.';
+    setKisMsg(message);
+    toast(message);
+    saveBtn.disabled = false;
+    saveBtn.textContent = '저장';
+  } finally {
+    kisSaving = '';
+  }
+}
+
+async function resetKisRule(h, resetBtn) {
+  if (!h || (resetBtn && resetBtn.disabled) || kisSaving) return;
+  const rule = h.rules || {};
+  const name = h.name || h.symbol;
+  const ok = await askConfirm(
+    `${name} 기본값 복귀`,
+    `${name}에만 건 손절·보유 기간을 지우고 봇 기본 규칙(${rule.default_label || '단기/중기'})으로 되돌립니다. 진행할까요?`,
+    '기본값 복귀',
+  );
+  if (!ok) return;
+  kisSaving = kisKey(h);
+  if (resetBtn) {
+    resetBtn.disabled = true;
+    resetBtn.textContent = '되돌리는 중…';
+  }
+  setKisMsg('');
+  try {
+    const res = await apiFetch('/api/position-override', {
+      method: 'POST',
+      body: { bot: rule.bot || h.bot, symbol: h.symbol, reset: true },
+    });
+    applyKisResult(h, res);
+    kisEditing = '';
+    renderKis();
+    toast((res && res.message) || '기본값으로 되돌렸습니다.');
+  } catch (err) {
+    const message = (err && err.message) || '기본값으로 되돌리지 못했습니다.';
+    setKisMsg(message);
+    toast(message);
+    if (resetBtn) {
+      resetBtn.disabled = false;
+      resetBtn.textContent = '기본값 복귀';
+    }
+  } finally {
+    kisSaving = '';
+  }
+}
+
+/** 저장 응답의 rules 로 그 카드만 갱신하고, 서버 기준으로 한 번 더 받아 온다. */
+function applyKisResult(h, res) {
+  const key = kisKey(h);
+  if (res && res.rules) {
+    const i = (kisHoldings || []).findIndex((x) => kisKey(x) === key);
+    if (i >= 0) kisHoldings[i] = Object.assign({}, kisHoldings[i], { rules: res.rules });
+  }
+  loadKis({ silent: true });
+}
+
+/* ── ⚙️ 전체 봇 세부 수치 설정(/api/bot-configs) ──────────────── *//*
   서버가 봇별 .env 를 읽어 전략 수치(손절·트레일링·본전·자금·필터)를 한글 이름·단위·
   안전 범위와 함께 내려 준다. 화면은 입력칸만 만들고, 저장하면 POST 로 값들을 보낸다
   (서버가 범위 검사 → .env 원자 교체 → 봇이 실행 중이면 재시작해 바로 반영).
@@ -415,6 +865,7 @@ function startPolling() {
     loadBots({ silent: true });
     loadConfigs();
     if (activeTab === 'toss') loadToss({ silent: true });
+    if (activeTab === 'kis') loadKis({ silent: true });
   }, REFRESH_MS);
 }
 
@@ -606,8 +1057,11 @@ function renderCard(bot) {
 /* ── 토스 종목 그리기 ───────────────────────────────────────── */
 function renderToss(data) {
   const list = data.positions || [];
+  lastDataToss = data;
   if (els.tossCount) els.tossCount.textContent = String(list.length);
   if (els.tabTossCount) els.tabTossCount.textContent = String(list.length);
+  // 손절 규칙을 고치는 중이면 10초 갱신이 입력·펼침을 지우지 않게 그리지 않는다.
+  if (tossRuleEditing) return;
   // 보유에서 빠진 종목의 펼침 상태는 버린다
   const held = new Set(list.map((p) => p.symbol));
   for (const sym of [...openToss]) if (!held.has(sym)) openToss.delete(sym);
@@ -848,6 +1302,8 @@ function renderTossManualCard(pos) {
   stage.className = 'toss-tag is-stage';
   stage.textContent = '직접 매수 트레일링';
   tags.appendChild(stage);
+  const stopBadge = tossStopBadge(pos);      // 지금 적용 중인 손절선(개별 설정이면 is-own)
+  if (stopBadge) tags.appendChild(stopBadge);
   if (pos.manual_return_pct !== null && pos.manual_return_pct !== undefined) {
     const ret = document.createElement('span');
     ret.className = 'toss-tag';
@@ -888,6 +1344,23 @@ function renderTossManualCard(pos) {
   moreChevron.innerHTML = '<path d="M6 9l6 6 6-6"/>';
   more.append(moreText, moreChevron);
   tags.appendChild(more);
+  if (pos.rules) {
+    const ruleBtn = document.createElement('button');
+    ruleBtn.type = 'button';
+    ruleBtn.className = 'kis-edit toss-rule-btn';
+    ruleBtn.textContent = tossRuleEditing === pos.symbol ? '닫기' : '규칙 수정';
+    ruleBtn.setAttribute('aria-expanded', String(tossRuleEditing === pos.symbol));
+    ruleBtn.addEventListener('click', () => {
+      tossRuleEditing = tossRuleEditing === pos.symbol ? '' : pos.symbol;
+      renderToss(lastDataToss || { positions: tossPositions });
+      if (tossRuleEditing) {
+        const next = els.tossGrid && els.tossGrid.querySelector(
+          `.toss-card[data-symbol="${pos.symbol}"] .kis-stop`);
+        if (next) { next.focus(); next.select && next.select(); }
+      }
+    });
+    tags.appendChild(ruleBtn);
+  }
 
   const rows = pos.manual_lines || [];
   const strip = document.createElement('div');
@@ -976,8 +1449,221 @@ function renderTossManualCard(pos) {
     else openToss.delete(pos.symbol);
   });
 
+  const ruleEditor = tossRuleEditor(pos);
   card.append(head, tags, strip, tableWrap, foot);
+  if (ruleEditor) card.append(ruleEditor);
   return card;
+}
+
+/* ── 토스 직접 매수 종목 손절 규칙 — 배지 + '규칙 수정' (2026-12-11) ─────────
+   토스 봇은 직접 매수 종목(state.json manual_symbols)만 수익률 트레일링으로 보고,
+   보유 기간 제한이 없으므로 **손절(%)만** 종목별로 바꾼다.
+   서버: GET /api/toss/positions 의 manual 카드 rules · POST /api/position-override(bot=toss).
+*/
+let tossRuleEditing = '';     // 지금 펴 둔 토스 카드 심볼 — 10초 갱신이 입력을 지우지 않게
+let tossRuleSaving = '';
+
+function tossStopBadge(pos) {
+  const rule = pos && pos.rules;
+  if (!rule) return null;
+  const cur = pos.currency === 'KRW' ? 'KRW' : 'USD';
+  const tag = document.createElement('span');
+  tag.className = 'toss-tag' + (rule.is_overridden ? ' is-own' : '');
+  tag.textContent = `손절 ${rule.stop_label}`;
+  const stopRow = (pos.manual_lines || []).find((row) => row.key === 'stop');
+  if (stopRow && stopRow.level) {
+    const small = document.createElement('small');
+    small.className = 'mono';
+    small.textContent = ` ${fmtPrice(stopRow.level, cur)}`;
+    tag.appendChild(small);
+  }
+  return tag;
+}
+
+function tossRuleEditor(pos) {
+  const rule = pos && pos.rules;
+  if (!rule) return null;
+  const editing = tossRuleEditing === pos.symbol;
+  const editor = document.createElement('div');
+  editor.className = 'kis-editor toss-editor';
+  editor.hidden = !editing;
+  if (!editing) return editor;
+
+  const lead = document.createElement('p');
+  lead.className = 'kis-lead';
+  lead.textContent = `지금 평단 ${rule.stop_label} (봇 기본 ${rule.default_label}) — 보유 기간 제한 없음`;
+  editor.appendChild(lead);
+
+  const row = document.createElement('div');
+  row.className = 'kis-field';
+  const label = document.createElement('label');
+  label.className = 'kis-label';
+  label.textContent = '손절 (%)';
+  const range = document.createElement('small');
+  range.textContent = `−${Number(kisLimits.stop_pct_max)}% ~ −${Number(kisLimits.stop_pct_min)}%`;
+  label.appendChild(range);
+  const box = document.createElement('div');
+  box.className = 'kis-input';
+  const sign = document.createElement('button');
+  sign.type = 'button';
+  sign.className = 'kis-sign';
+  sign.textContent = '±';
+  sign.title = '부호 바꾸기 — 양수로 넣어도 저장할 때 −로 맞춰 줍니다';
+  sign.setAttribute('aria-label', '손절 부호 바꾸기');
+  const input = document.createElement('input');
+  input.className = 'kis-stop';
+  input.type = 'text';
+  input.inputMode = 'decimal';
+  input.autocomplete = 'off';
+  input.value = rule.stop_text || '';
+  input.setAttribute('aria-label', '손절 퍼센트');
+  const unit = document.createElement('span');
+  unit.className = 'kis-unit';
+  unit.textContent = '%';
+  sign.addEventListener('click', () => {
+    const raw = cfgSignText(input.value).trim();
+    const num = Number(raw);
+    if (!raw || !Number.isFinite(num) || num === 0) {
+      input.value = '-' + Number(kisLimits.stop_pct_min || 8);
+    } else {
+      input.value = cfgNum(-num);
+    }
+    input.focus();
+  });
+  input.addEventListener('blur', () => {
+    const raw = cfgSignText(input.value).trim();
+    const num = Number(raw);
+    if (raw && Number.isFinite(num) && num > 0) input.value = '-' + num;
+  });
+  box.append(sign, input, unit);
+  row.append(label, box);
+  editor.appendChild(row);
+
+  const hint = document.createElement('p');
+  hint.className = 'kis-hint';
+  hint.textContent = '양수로 넣어도 −로 저장됩니다(15 = -15%). 본전 보호·트레일링 익절은 그대로입니다.';
+  editor.appendChild(hint);
+
+  const actions = document.createElement('div');
+  actions.className = 'kis-actions';
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'kis-save';
+  saveBtn.textContent = '저장';
+  saveBtn.addEventListener('click', () => saveTossRule(pos, editor, saveBtn));
+  const resetBtn = document.createElement('button');
+  resetBtn.type = 'button';
+  resetBtn.className = 'kis-reset';
+  resetBtn.textContent = '기본값 복귀';
+  resetBtn.addEventListener('click', () => resetTossRule(pos, resetBtn));
+  const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
+  cancelBtn.className = 'kis-cancel';
+  cancelBtn.textContent = '닫기';
+  cancelBtn.addEventListener('click', () => {
+    tossRuleEditing = '';
+    renderToss(lastDataToss || { positions: tossPositions });
+  });
+  actions.append(saveBtn, resetBtn, cancelBtn);
+  editor.appendChild(actions);
+  return editor;
+}
+
+function applyTossResult(pos, res) {
+  if (res && res.rules) {
+    const i = (tossPositions || []).findIndex((p) => p.symbol === pos.symbol);
+    if (i >= 0) tossPositions[i] = Object.assign({}, tossPositions[i], { rules: res.rules });
+  }
+  loadToss({ silent: true });
+}
+
+async function saveTossRule(pos, editor, saveBtn) {
+  if (!pos || saveBtn.disabled || tossRuleSaving) return;
+  const rule = pos.rules || {};
+  const input = editor.querySelector('.kis-stop');
+  const raw = cfgSignText(input.value).trim();
+  const num = Number(raw);
+  if (!raw || !Number.isFinite(num) || num === 0) {
+    toast('손절(%)을 숫자로 넣어 주세요.');
+    input.focus();
+    return;
+  }
+  const size = Math.abs(num);
+  const lo = Number(kisLimits.stop_pct_min);
+  const hi = Number(kisLimits.stop_pct_max);
+  if (size < lo - 1e-9 || size > hi + 1e-9) {
+    toast(`손절은 ${lo}% ~ ${hi}% 사이에서 정할 수 있습니다.`);
+    input.focus();
+    return;
+  }
+  const name = pos.name || pos.symbol;
+  const bot = (bots || []).find((b) => b.id === 'toss');
+  if (bot && bot.state === 'running') {
+    const ok = await askConfirm(
+      `${name} 손절 저장`,
+      '지금 토스 봇이 실행 중입니다. 저장하면 봇을 재시작해 바로 반영합니다. 진행할까요?',
+      '저장·재시작',
+    );
+    if (!ok) return;
+  }
+  tossRuleSaving = pos.symbol;
+  saveBtn.disabled = true;
+  saveBtn.textContent = '저장 중…';
+  setTossMsg('');
+  try {
+    const res = await apiFetch('/api/position-override', {
+      method: 'POST',
+      body: { bot: 'toss', symbol: pos.symbol, stop_loss_pct: -size },
+    });
+    tossRuleEditing = '';
+    applyTossResult(pos, res);
+    toast((res && res.message) || '저장했습니다.');
+  } catch (err) {
+    const message = (err && err.message) || '저장하지 못했습니다.';
+    setTossMsg(message);
+    toast(message);
+    saveBtn.disabled = false;
+    saveBtn.textContent = '저장';
+  } finally {
+    tossRuleSaving = '';
+  }
+}
+
+async function resetTossRule(pos, resetBtn) {
+  if (!pos || (resetBtn && resetBtn.disabled) || tossRuleSaving) return;
+  const rule = pos.rules || {};
+  const name = pos.name || pos.symbol;
+  const ok = await askConfirm(
+    `${name} 기본값 복귀`,
+    `${name}에만 건 손절을 지우고 토스 봇 기본값(${rule.default_label || '평단 -8%'})으로 되돌립니다. 진행할까요?`,
+    '기본값 복귀',
+  );
+  if (!ok) return;
+  tossRuleSaving = pos.symbol;
+  if (resetBtn) {
+    resetBtn.disabled = true;
+    resetBtn.textContent = '되돌리는 중…';
+  }
+  setTossMsg('');
+  try {
+    const res = await apiFetch('/api/position-override', {
+      method: 'POST',
+      body: { bot: 'toss', symbol: pos.symbol, reset: true },
+    });
+    tossRuleEditing = '';
+    applyTossResult(pos, res);
+    toast((res && res.message) || '기본값으로 되돌렸습니다.');
+  } catch (err) {
+    const message = (err && err.message) || '기본값으로 되돌리지 못했습니다.';
+    setTossMsg(message);
+    toast(message);
+    if (resetBtn) {
+      resetBtn.disabled = false;
+      resetBtn.textContent = '기본값 복귀';
+    }
+  } finally {
+    tossRuleSaving = '';
+  }
 }
 
 /* ── ⚙️ 전체 봇 세부 수치 설정 그리기 ──────────────────────── */
@@ -1408,19 +2094,26 @@ function boot() {
   show('loading');
   if (els.refreshBtn) els.refreshBtn.addEventListener('click', () => loadBots());
   if (els.tossRefreshBtn) els.tossRefreshBtn.addEventListener('click', () => loadToss());
+  if (els.kisRefreshBtn) els.kisRefreshBtn.addEventListener('click', () => loadKis());
   if (els.tabBots) els.tabBots.addEventListener('click', () => selectTab('bots'));
+  if (els.tabKis) els.tabKis.addEventListener('click', () => selectTab('kis'));
   if (els.tabToss) els.tabToss.addEventListener('click', () => selectTab('toss'));
   if (els.stopAllBtn) els.stopAllBtn.addEventListener('click', onStopAll);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && auth && auth.currentUser) {
       loadBots({ silent: true });
       if (activeTab === 'toss') loadToss({ silent: true });
+      if (activeTab === 'kis') loadKis({ silent: true });
     }
   });
   window.addEventListener('keydown', (e) => {
     const t = e.target;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
-    if (!typing && (e.key === 'r' || e.key === 'R')) (activeTab === 'toss' ? loadToss() : loadBots());
+    if (!typing && (e.key === 'r' || e.key === 'R')) {
+      if (activeTab === 'toss') loadToss();
+      else if (activeTab === 'kis') loadKis();
+      else loadBots();
+    }
     if (!typing && (e.key === 't' || e.key === 'T')) els.themeBtn && els.themeBtn.click();
   });
   initAuth();

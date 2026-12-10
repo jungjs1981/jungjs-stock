@@ -764,3 +764,132 @@
   .auto-center h1 { font-size: 21px; }
   .auto-msg { font-size: 14px; }
 }
+
+/* ==========================================================================
+   한투 종목 — 보유 종목별 손절·보유 기간 배지 + '규칙 수정' (2026-12-11)
+   ========================================================================== */
+.kis-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); }
+.kis-empty { padding: 20px 2px; font-size: 13px; }
+.kis-card {
+  display: grid; gap: 9px; padding: 13px 14px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel);
+}
+.kis-card.is-individual { border-color: color-mix(in srgb, var(--accent) 34%, var(--border)); }
+.kis-card.is-editing { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+.kis-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.kis-title { min-width: 0; }
+.kis-title h2 { margin: 0; font-size: 16px; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.kis-sub { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+.kis-price { text-align: right; flex: 0 0 auto; display: grid; gap: 1px; }
+.kis-price strong { font-size: 17px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.kis-price span { font-size: 11px; color: var(--muted); }
+.kis-price .kis-ret { font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.kis-ret.is-profit { color: var(--up, #f04452); }
+.kis-ret.is-loss { color: var(--down, #22a06b); }
+
+.kis-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.kis-tag {
+  display: inline-flex; align-items: center; gap: 3px;
+  height: 26px; padding: 0 9px; border-radius: 999px;
+  border: 1px solid var(--border-soft, var(--border)); background: var(--panel-2);
+  color: var(--text-dim); font-size: 12px; font-weight: 700; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.kis-tag small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.kis-tag.is-type { color: var(--text-dim); }
+.kis-tag.is-stop { color: #e0645c; border-color: rgba(240, 68, 82, 0.32); background: rgba(240, 68, 82, 0.1); }
+.kis-tag.is-hold { color: #4c8dff; border-color: rgba(76, 141, 255, 0.32); background: rgba(76, 141, 255, 0.1); }
+.kis-tag.is-own { border-width: 2px; }
+.kis-tag.is-ind { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 38%, var(--border)); }
+.kis-edit {
+  margin-left: auto; flex: 0 0 auto; height: 30px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: 9px; background: var(--panel-2);
+  color: var(--text); font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.kis-edit:hover { border-color: var(--accent); color: var(--accent); }
+.kis-edit[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.kis-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.kis-editor { display: grid; gap: 9px; padding: 11px 12px 12px; border-radius: 10px; background: var(--panel-2); }
+.kis-editor[hidden] { display: none; }
+.kis-lead { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
+.kis-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.kis-label { display: flex; flex-direction: column; gap: 1px; font-size: 13px; font-weight: 700; }
+.kis-label small { font-size: 11px; font-weight: 500; color: var(--muted); }
+.kis-input {
+  display: inline-flex; align-items: center; gap: 5px; height: 38px; padding: 0 9px;
+  border: 1px solid var(--border); border-radius: 9px; background: var(--panel);
+}
+.kis-input:focus-within { border-color: var(--accent); }
+.kis-input input {
+  width: 72px; padding: 0; border: 0; background: none; color: var(--text);
+  font-family: inherit; font-size: 16px; font-weight: 800; text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.kis-input input:focus-visible { outline: none; }
+.kis-sign {
+  flex: 0 0 auto; width: 26px; height: 26px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: 7px; background: var(--chip, rgba(127, 148, 179, 0.12));
+  color: var(--text-dim); font-family: inherit; font-size: 14px; font-weight: 800; line-height: 1;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.kis-sign:hover { color: var(--text); border-color: var(--accent); }
+.kis-sign:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.kis-unit { font-size: 12px; color: var(--muted); }
+.kis-hint { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+.kis-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kis-save {
+  height: 36px; padding: 0 18px; border: 1px solid transparent; border-radius: 9px;
+  background: var(--accent); color: #fff; font-family: inherit; font-size: 13.5px; font-weight: 800;
+  cursor: pointer;
+}
+.kis-save:hover { filter: brightness(1.06); }
+.kis-save:disabled { opacity: 0.6; cursor: progress; }
+.kis-reset {
+  height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 9px;
+  background: var(--panel); color: var(--text-dim); font-family: inherit; font-size: 13px; font-weight: 700;
+  cursor: pointer;
+}
+.kis-reset:hover { border-color: var(--accent); color: var(--accent); }
+.kis-reset:disabled { opacity: 0.6; cursor: progress; }
+.kis-cancel {
+  height: 36px; padding: 0 12px; border: 0; border-radius: 9px; background: none;
+  color: var(--muted); font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.kis-cancel:hover { color: var(--text); }
+
+@media (max-width: 720px) {
+  .kis-card { gap: 10px; padding: 13px 13px 12px; }
+  .kis-title h2 { font-size: 19px; }
+  .kis-sub { font-size: 14px; }
+  .kis-price strong { font-size: 21px; }
+  .kis-price span { font-size: 14px; }
+  .kis-price .kis-ret { font-size: 15px; }
+  .kis-tag { height: 28px; font-size: 14px; padding: 0 10px; }
+  .kis-tag small { font-size: 13px; }
+  .kis-edit { height: 34px; font-size: 14.5px; padding: 0 14px; }
+  .kis-lead { font-size: 14px; }
+  .kis-label { font-size: 15px; }
+  .kis-label small { font-size: 12.5px; }
+  .kis-input { height: 44px; }
+  .kis-input input { width: 78px; font-size: 18px; }
+  .kis-sign { width: 30px; height: 30px; font-size: 16px; }
+  .kis-unit { font-size: 14px; }
+  .kis-hint { font-size: 13px; }
+  .kis-save { height: 44px; font-size: 15.5px; padding: 0 22px; }
+  .kis-reset { height: 44px; font-size: 15px; }
+  .kis-cancel { height: 44px; font-size: 15px; }
+  .kis-empty { font-size: 15px; }
+}
+
+/* ── 토스 직접 매수 종목 — 손절 배지·'규칙 수정'(2026-12-11) ─────────── */
+.toss-tag.is-own {
+  color: var(--accent); border-width: 2px;
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border-soft));
+}
+.toss-tag small { font-size: inherit; font-weight: 600; color: var(--muted); }
+.kis-edit.toss-rule-btn { margin-left: auto; }
+.toss-editor { margin-top: 2px; }
+.toss-editor[hidden] { display: none; }
