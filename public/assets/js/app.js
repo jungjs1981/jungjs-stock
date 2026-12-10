@@ -65,7 +65,7 @@
     if (global.Quantum) global.Quantum.init();
     // ⭐ 종수 관심종목 탭 — 화면 조립은 watchlist.js, 데이터는 data/watchlist.json
     if (global.Watchlist) global.Watchlist.init();
-    global.AppShell = { setTab, openStock };
+    global.AppShell = { setTab, openStock, liveSymbols, applyLiveQuotes };
     const savedTab = Store.setting('tab', 'stock');
     const initialTab = savedTab === 'coin' || savedTab === 'quantum' || savedTab === 'watchlist' ? savedTab : 'stock';
 
@@ -121,6 +121,12 @@
 
     // 첫 화면: 해시에 종목이 있으면 상세, 없으면 전체 목록
     setTab(initialTab);
+
+    // 실시간 시세(오라클 /api/live-quotes) — 60초 자동 갱신 + 탭 전환 때
+    if (global.LiveQuotes) {
+      global.LiveQuotes.start();
+      global.LiveQuotes.refresh(null);
+    }
 
     if (CFG.autoRefreshOnLoad && state.view === 'detail') refreshCurrent({ silent: true });
   }
@@ -581,6 +587,8 @@
     }
     // 숨겨졌던 차트 컨테이너의 크기가 바뀌므로 한 번 정렬한다
     setTimeout(() => { if (global.Charts) global.Charts.resize(); }, 80);
+    // 탭을 열 때마다 그 탭의 종목을 실시간 시세로 맞춘다(20초 안에 받은 종목은 건너뜀)
+    setTimeout(() => { if (global.LiveQuotes) global.LiveQuotes.refresh(null); }, 0);
   }
 
   /** `💼 보유` — 아직 보유 목록이 없으면 로그인을 안내하고, 성공하면 보유만 모아 본다 */
@@ -1221,6 +1229,8 @@
     if (st) renderStock(st);
     else showLoading(sym);
     document.title = (st ? st.name : sym) + ' · 주식·코인 분석';
+    // 상세 화면도 실시간 현재가 — 받아 둔 값이 있으면 즉시, 없으면 오라클에 한 번 더 요청
+    if (global.LiveQuotes) global.LiveQuotes.refresh([sym]);
 
     if (!Data.hasFull(sym)) {
       state.loadingSymbol = sym;
@@ -1729,6 +1739,72 @@
     updateChip(true);
   }
 
+  /* ───────────────────── 실시간 시세(live.js) 반영 ───────────────────── */
+
+  /** 지금 화면에서 실시간으로 보여 줄 종목 — 상세면 그 종목, 목록이면 지금 보이는 상위 30종목 */
+  function liveSymbols() {
+    if (state.tab !== 'stock') return [];
+    if (state.view === 'detail' && state.selected) return [state.selected];
+    return sortRows(sourceRows()).slice(0, 30).map((st) => st && st.symbol).filter(Boolean);
+  }
+
+  /** 목록 카드의 현재가·등락률만 바꿔 끼운다 (카드 순서·스크롤은 그대로) */
+  function patchListQuotes(map) {
+    if (!els.stockGrid) return;
+    els.stockGrid.querySelectorAll('.stock-card').forEach((card) => {
+      const sym = String(card.dataset.symbol || '').toUpperCase();
+      const q = map[sym];
+      if (!q || !isFinite(q.price)) return;
+      const st = Data.get(sym);
+      const cur = q.currency || (st && st.currency) || 'USD';
+      const price = card.querySelector('.sc-price');
+      const chg = card.querySelector('.sc-chg');
+      if (price) price.textContent = U.fmtPrice(q.price, cur);
+      if (chg) {
+        chg.textContent = q.changePercent == null ? '—' : U.fmtPercent(q.changePercent);
+        chg.className = 'sc-chg ' + U.dirClass(q.changePercent);
+      }
+    });
+  }
+
+  /** 상세 화면의 현재가·등락률을 실시간 값으로 덮어쓴다 (차트·메모는 건드리지 않는다) */
+  function patchDetailQuote(map) {
+    if (state.view !== 'detail' || !state.selected) return false;
+    const q = map[state.selected];
+    if (!q || !isFinite(q.price)) return false;
+    const st = Data.get(state.selected);
+    const cur = q.currency || (st && st.currency) || 'USD';
+    const cls = U.dirClass(q.changePercent);
+    if (els.stockPrice) els.stockPrice.textContent = U.fmtPrice(q.price, cur);
+    if (els.stockChange) {
+      els.stockChange.className = 'quote-change ' + cls;
+      els.stockChange.innerHTML = `<span class="pill-chg ${cls}">${U.fmtChange(q.change, cur)} (${U.fmtPercent(q.changePercent)})</span>`;
+    }
+    if (els.stockSource) els.stockSource.textContent = '실시간 시세';
+    if (els.stockSub) {
+      const parts = [];
+      const prev = q.change != null ? q.price - q.change : (st ? st.prevClose : null);
+      if (prev != null) parts.push(`전일 ${U.fmtPriceShort(prev, cur)}`);
+      if (st && st.open != null) parts.push(`시가 ${U.fmtPriceShort(st.open, cur)}`);
+      if (st && st.high != null && st.low != null) parts.push(`고가 ${U.fmtPriceShort(st.high, cur)} · 저가 ${U.fmtPriceShort(st.low, cur)}`);
+      els.stockSub.textContent = parts.join('   ') || '일봉 기준';
+    }
+    return true;
+  }
+
+  /** live.js 가 부른다 — 카드·상세에 실시간 시세를 반영하고 상단 칩을 '실시간'으로 */
+  function applyLiveQuotes(map) {
+    if (!map) return 0;
+    let n = 0;
+    Object.keys(map).forEach((sym) => { if (map[sym]) n += 1; });
+    if (!n) return 0;
+    patchListQuotes(map);
+    patchDetailQuote(map);
+    state.lastLive = Date.now();
+    updateChip();
+    return n;
+  }
+
   /* ─────────────────────────── 새로고침 ─────────────────────────── */
   async function refreshCurrent(opts) {
     const o = opts || {};
@@ -1750,6 +1826,7 @@
       els.refreshBtn.classList.add('spin');
       try {
         const meta = await global.Quantum.load(true);
+        if (global.LiveQuotes) global.LiveQuotes.refresh(null, { force: true });
         updateChip();
         if (!o.silent) toast(meta ? '양자주 현황을 새로 읽었습니다.' : '양자주 데이터를 읽지 못했습니다.');
       } finally {
@@ -1764,6 +1841,7 @@
       els.refreshBtn.classList.add('spin');
       try {
         const meta = await global.Watchlist.load(true);
+        if (global.LiveQuotes) global.LiveQuotes.refresh(null, { force: true });
         updateChip();
         if (!o.silent) toast(meta ? '관심종목 현황을 새로 읽었습니다.' : '관심종목 데이터를 읽지 못했습니다.');
       } finally {
@@ -1780,6 +1858,7 @@
         updateChip();
         renderList();
         if (global.Holdings) global.Holdings.refresh();
+        if (global.LiveQuotes) await global.LiveQuotes.refresh(null, { force: true });
         if (!o.silent) toast('전체 종목 목록을 새로 읽었습니다.');
       } catch (e) {
         if (!o.silent) toast('목록을 새로 읽지 못했습니다. 잠시 후 다시 시도해 주세요.');
@@ -1791,9 +1870,15 @@
 
     const symbol = state.selected;
     els.refreshBtn.classList.add('spin');
-    const res = await Data.fetchLive(symbol);
+    // 둘을 함께 보낸다 — 서버 실시간 현재가(빠름)를 먼저 보여 주고, 프록시(차트까지)는 늦게 와도 된다.
+    const livePromise = global.LiveQuotes
+      ? global.LiveQuotes.refresh([symbol], { force: true })
+      : Promise.resolve(null);
+    const resPromise = Data.fetchLive(symbol);
+    await livePromise;
     els.refreshBtn.classList.remove('spin');
     updateChip();
+    const res = await resPromise;
 
     if (res) {
       state.lastLive = Date.now();

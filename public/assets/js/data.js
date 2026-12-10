@@ -18,6 +18,7 @@
     catalog: [],
     live: {},          // 이번 세션에서 실시간으로 받아온 종목
     liveMeta: {},      // symbol -> { at, ok, via }
+    quotes: {},        // 오라클 실시간 시세 캐시(/api/live-quotes) — 가격만 덮어쓴다
     symbolFileTried: {}, // 상세 파일 요청을 이미 시도한 종목
     indexSymbols: null, // Set — 최신 목록(index.json)에 있는 심볼
     indexList: [],      // index.json 순서대로의 심볼 배열 (메인 전체 목록)
@@ -226,7 +227,8 @@
       const data = await res.json();
       const st = normalizeStock(data, sym);
       state.stocks[sym] = st;
-      return st;
+      // 이미 실시간 시세를 받아 두었으면 캔들 위에 그 가격을 얹어 돌려준다
+      return state.quotes[sym] ? quoteStock(sym, state.quotes[sym]) : st;
     } catch (e) {
       return null;
     }
@@ -235,11 +237,12 @@
   /** 상세 데이터 보장: 이미 있으면 그대로, 없으면 종목 파일 → 실시간 순으로 시도 */
   async function ensureFull(symbol) {
     const sym = String(symbol).toUpperCase();
+    const quote = state.quotes[sym];
     if (state.live[sym] && state.live[sym].candles.length) return state.live[sym];
     const cur = state.stocks[sym];
-    if (cur && cur.candles && cur.candles.length) return cur;
+    if (cur && cur.candles && cur.candles.length) return quote ? quoteStock(sym, quote) : cur;
     const file = await loadSymbolFile(sym);
-    if (file && file.candles.length) return file;
+    if (file && file.candles.length) return quote ? quoteStock(sym, quote) : file;
     return await fetchLive(sym);
   }
 
@@ -388,6 +391,78 @@
     }
   }
 
+  /* ---------------- 실시간 시세(오라클 /api/live-quotes) ---------------- */
+
+  /**
+   * 실시간 시세 하나를 종목 객체에 얹는다.
+   * 가격·등락률·전날 종가만 바꾸고 캔들·지표·이름은 그대로 둔다.
+   */
+  function liveOnto(base, quote) {
+    if (!base || !quote || !isFinite(quote.price) || Number(quote.price) <= 0) return base;
+    const price = Number(quote.price);
+    const change = num(quote.change);
+    const prev = change != null ? price - change : (base.prevClose != null ? base.prevClose : null);
+    const pct = num(quote.changePercent);
+    return Object.assign({}, base, {
+      price,
+      change,
+      changePercent: pct != null ? pct : base.changePercent,
+      prevClose: prev != null ? prev : base.prevClose,
+      currency: quote.currency || base.currency,
+      live: true,
+      liveQuote: true,
+      liveAt: quote.ts || null,
+      liveSource: quote.source || '',
+      updatedAt: quote.ts || base.updatedAt || null,
+    });
+  }
+
+  /** 실시간 시세를 종목 객체로 만들어 state.live 에 둔다(캔들은 원래 것을 이어 붙인다) */
+  function quoteStock(symbol, quote) {
+    const key = String(symbol).toUpperCase();
+    const market = /\.(KS|KQ)$/i.test(key) ? 'KR' : 'US';
+    const bundled = state.stocks[key] || {};
+    const liveBase = state.live[key] || {};
+    const base = Object.assign({
+      symbol: key,
+      ticker: market === 'KR' ? key.split('.')[0] : key,
+      name: key,
+      nameEn: key,
+      market,
+      currency: market === 'KR' ? 'KRW' : 'USD',
+      candles: [],
+    }, bundled, liveBase);
+    if ((!base.candles || !base.candles.length) && bundled.candles && bundled.candles.length) {
+      base.candles = bundled.candles;
+    }
+    if ((!base.spark || !base.spark.length) && bundled.spark && bundled.spark.length) {
+      base.spark = bundled.spark;
+    }
+    const merged = liveOnto(base, quote);
+    if (merged && merged.live) {
+      state.quotes[key] = quote;
+      state.live[key] = merged;
+      state.liveMeta[key] = { at: Date.now(), ok: true, via: 'live-quotes' };
+    }
+    return merged;
+  }
+
+  /** 여러 종목의 실시간 시세를 한번에 반영한다(카드·상세가 state.live 를 본다) */
+  function applyLiveQuotes(map) {
+    if (!map) return 0;
+    let n = 0;
+    Object.keys(map).forEach((sym) => {
+      const merged = map[sym] ? quoteStock(sym, map[sym]) : null;
+      if (merged && merged.live) n += 1;
+    });
+    return n;
+  }
+
+  /** 이 종목의 마지막 실시간 시세 — 없으면 null */
+  function liveQuoteOf(symbol) {
+    return state.quotes[String(symbol || '').toUpperCase()] || null;
+  }
+
   /**
    * 실시간 시세 조회. 성공하면 state.live 에 캐시하고 종목 객체를 돌려준다.
    * 실패하면 null (호출부는 내장 데이터를 그대로 사용)
@@ -421,12 +496,23 @@
       if (base && base.name && parsed.market === 'KR') merged.name = base.name;
       merged.live = true;
       merged.source = parsed.market === 'KR' ? 'yahoo-live+naver' : 'yahoo-live';
-      state.live[sym] = merged;
-      state.liveMeta[sym] = { at: Date.now(), ok: true, via: 'auto' };
-      return merged;
+      const quote = state.quotes[sym];
+      const final = quote ? liveOnto(merged, quote) : merged;   // 서버 실시간 값이 있으면 그쪽이 최신
+      state.live[sym] = final;
+      state.liveMeta[sym] = { at: Date.now(), ok: true, via: quote ? 'yahoo-live+live-quotes' : 'auto' };
+      return final;
     } catch (e) {
       lastErr = e;
     }
+    // 프록시(Yahoo)가 없거나 느릴 때 — 오라클 실시간 시세로 현재가·등락률만이라도 정확히 보여 준다.
+    try {
+      const maps = global.LiveQuotes ? await global.LiveQuotes.fetch([sym], { force: true }) : null;
+      const quote = maps && maps[sym];
+      if (quote) {
+        const merged = quoteStock(sym, quote);
+        if (merged && merged.live) return merged;
+      }
+    } catch (e) { /* 아래에서 실패로 기록한다 */ }
     state.liveMeta[sym] = { at: Date.now(), ok: false, error: lastErr ? lastErr.message : 'unknown' };
     return null;
   }
@@ -609,6 +695,7 @@
     loadBundled, loadCatalog, loadIndex, loadSymbolFile, ensureFull,
     fetchLive, get, has, hasFull, allSymbols, search, normalizeInput, resolveKorean,
     keywordSymbols, aliasesOf, inIndex, swingOf, swingSkipOf, loadAnalysis, analysisOf,
+    applyLiveQuotes, liveQuoteOf, quoteStock,
     state,
     get indexList() { return state.indexList.slice(); },
     get generatedAt() { return state.generatedAt; },

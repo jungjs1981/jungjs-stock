@@ -995,10 +995,18 @@ body[data-tab="quantum"] .topbar-main .topbar-right { margin-left: 0; }
   word-break: keep-all;
 }
 .q-guide b { color: var(--text); font-weight: 700; }
-.q-head-meta { flex: 0 0 auto; }
+.q-head-meta { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .q-updated {
   display: inline-block; font-size: 11.5px; color: var(--muted);
   padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-soft); background: var(--panel-2);
+  white-space: nowrap;
+}
+/* 실시간 시세 표시 — 스냅샷 갱신 시각 옆에 붙는다 (live.js) */
+.q-live {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11.5px; font-weight: 700; color: #16a34a;
+  padding: 4px 10px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #22c55e 35%, var(--border)); background: rgba(34, 197, 94, 0.1);
   white-space: nowrap;
 }
 
@@ -1145,6 +1153,7 @@ body[data-tab="quantum"] .topbar-main .topbar-right { margin-left: 0; }
   .qprice { font-size: 15px; }
   .q-head-meta { width: 100%; }
   .q-updated { font-size: 11px; }
+  .q-live { font-size: 11px; }
 }
 
 /* ==========================================================================

@@ -29,6 +29,7 @@
     loaded: false,
     loading: false,
     error: null,
+    live: Object.create(null),   // symbol -> 실시간 시세(live.js /api/live-quotes)
     // 토스증권 실보유 — holdings.js 의 window.TossHoldings 가 채운다 (로그인한 브라우저만)
     toss: { status: 'idle', items: [], map: Object.create(null), totals: null, fx: null, at: null, error: '' },
   };
@@ -38,7 +39,7 @@
   /* ─────────────────────────── 초기화 ─────────────────────────── */
   function init() {
     ['qHoldGrid', 'qWatchGrid', 'qKrGrid', 'qSummary', 'qUpdated', 'qGuide', 'qHoldCount', 'qWatchCount',
-      'qKrCount', 'qLoading', 'qEmpty', 'quantumLayout', 'qTossBar'].forEach((id) => { els[id] = $(id); });
+      'qKrCount', 'qLoading', 'qEmpty', 'quantumLayout', 'qTossBar', 'qLive'].forEach((id) => { els[id] = $(id); });
     if (!els.qHoldGrid) return;
 
     initToss();
@@ -258,6 +259,8 @@
     if (els.qSummary) els.qSummary.innerHTML = summaryHtml(items, data.summary || {});
     renderTossBar(items);
     paintState();
+    paintLive();
+    requestLive();
   }
 
   /** 가이드 문구에서 강조 대상(<b>…)만 살린다 — 나머지는 이스케이프 */
@@ -315,13 +318,109 @@
       : `지지선이 현재가보다 ${n.toFixed(1)}% 위 — 이미 아래로 이탈`;
   }
 
-  function levelHtml(kicker, sub, level, isAlt, currency) {
+  function levelHtml(kicker, sub, level, isAlt, currency, item, key) {
     if (!level || level.value === null || level.value === undefined) return '';
-    const d = level.distPct;
-    return `<div class="qlevel${isAlt ? ' is-alt' : ''}">
+    const d = item ? distOf(level, item) : level.distPct;
+    return `<div class="qlevel${isAlt ? ' is-alt' : ''}"${key ? ` data-lv="${key}"` : ''}>
         <span class="qk">${U.escapeHtml(kicker)}${sub ? `<small>${U.escapeHtml(sub)}</small>` : ''}</span>
         <span class="qv" title="${U.escapeHtml(distTitle(d))}">${U.fmtPrice(level.value, currency)}<em class="qdist">${distText(d)}</em></span>
       </div>`;
+  }
+
+  /* ─────────────────── 실시간 시세(live.js) 반영 ─────────────────── */
+
+  /** 카드에 쓸 현재가 — 실시간 시세가 있으면 그 값 */
+  function priceOf(item) {
+    const q = item ? state.live[String(item.symbol).toUpperCase()] : null;
+    return q && isFinite(q.price) ? Number(q.price) : (item ? item.price : null);
+  }
+
+  /** 카드에 쓸 등락률 */
+  function pctOf(item) {
+    const q = item ? state.live[String(item.symbol).toUpperCase()] : null;
+    return q && isFinite(q.changePercent) ? Number(q.changePercent) : (item ? item.changePercent : null);
+  }
+
+  /** 지지선까지 거리(%) — 실시간 현재가 기준으로 다시 계산 */
+  function distOf(level, item) {
+    if (!level || level.value === null || level.value === undefined) return null;
+    const p = priceOf(item);
+    if (!p || !isFinite(p)) return level.distPct;
+    return (Number(level.value) / p - 1) * 100;
+  }
+
+  function quoteHtml(item) {
+    const pct = pctOf(item);
+    return `<span class="qprice">${U.fmtPrice(priceOf(item), item.currency)}</span>`
+      + `<span class="qchg ${U.dirClass(pct)}">${U.fmtPercent(pct)}</span>`;
+  }
+
+  /** 카드마다 현재가·등락률·지지선 거리만 새 값으로(카드 순서·스크롤은 그대로) */
+  function patchCards() {
+    [els.qHoldGrid, els.qWatchGrid, els.qKrGrid].forEach((grid) => {
+      if (!grid) return;
+      grid.querySelectorAll('.qcard').forEach((card) => {
+        const sym = String(card.dataset.symbol || '').toUpperCase();
+        if (!state.live[sym]) return;
+        const item = state.items.find((i) => String(i.symbol).toUpperCase() === sym);
+        if (!item) return;
+        const box = card.querySelector('.qquote');
+        if (box) box.innerHTML = quoteHtml(item);
+        card.querySelectorAll('.qlevel[data-lv]').forEach((node) => {
+          const key = node.getAttribute('data-lv');
+          const level = key === 's2' ? item.support2
+            : key === 's1alt' ? (item.support1 || {}).alt
+            : item.support1;
+          if (!level) return;
+          const d = distOf(level, item);
+          const em = node.querySelector('.qdist');
+          if (em) em.textContent = distText(d);
+          const qv = node.querySelector('.qv');
+          if (qv) qv.title = distTitle(d);
+        });
+      });
+    });
+  }
+
+  /** 상단 '● 실시간 HH:MM' */
+  function paintLive() {
+    const box = els.qLive;
+    if (!box) return;
+    const L = global.LiveQuotes;
+    const has = state.items.some((i) => state.live[String(i.symbol).toUpperCase()]);
+    if (!L || !has || !L.lastAt) {
+      box.hidden = true;
+      box.textContent = '';
+      return;
+    }
+    box.textContent = L.label();
+    box.title = L.title();
+    box.hidden = false;
+  }
+
+  /** 지금 보이는 종목의 실시간 시세 받아 오기 */
+  function requestLive(force) {
+    const L = global.LiveQuotes;
+    if (!L || !L.enabled || !state.loaded) return;
+    const syms = state.items.map((i) => i.symbol);
+    if (syms.length) L.refresh(syms, { force: !!force });
+  }
+
+  /** live.js 가 부른다 — 실시간 시세를 카드에 반영 */
+  function applyLive(map) {
+    if (!map) return 0;
+    let n = 0;
+    Object.keys(map).forEach((sym) => {
+      const q = map[sym];
+      if (!q || !isFinite(q.price) || Number(q.price) <= 0) return;
+      state.live[String(sym).toUpperCase()] = q;
+      n += 1;
+    });
+    if (n) {
+      patchCards();
+      paintLive();
+    }
+    return n;
   }
 
   function cardHtml(item) {
@@ -329,7 +428,6 @@
     const st = item.status || {};
     const s1 = item.support1 || {};
     const s2 = item.support2 || {};
-    const chgCls = U.dirClass(item.changePercent);
     const hold = !!item.holding;
     const own = tossOf(item.symbol);
     const badges = [];
@@ -346,8 +444,7 @@
           ${badges.join('')}
         </div>
         <div class="qquote">
-          <span class="qprice">${U.fmtPrice(item.price, item.currency)}</span>
-          <span class="qchg ${chgCls}">${U.fmtPercent(item.changePercent)}</span>
+          ${quoteHtml(item)}
         </div>
       </div>
 
@@ -358,9 +455,9 @@
       ${own ? ownHtml(own) : ''}
       ${item.backtest ? U.backtestHtml(item.backtest, 'q-bt') : ''}
       <div class="qlevels">
-        ${levelHtml('1차 예상 저점', s1.label || 'MA20', s1, false, item.currency)}
-        ${s1.alt ? levelHtml('└ 20일 저점', '', s1.alt, true, item.currency) : ''}
-        ${levelHtml('2차 바닥', s2.label || '6개월 최저', s2, false, item.currency)}
+        ${levelHtml('1차 예상 저점', s1.label || 'MA20', s1, false, item.currency, item, 's1')}
+        ${s1.alt ? levelHtml('└ 20일 저점', '', s1.alt, true, item.currency, item, 's1alt') : ''}
+        ${levelHtml('2차 바닥', s2.label || '6개월 최저', s2, false, item.currency, item, 's2')}
       </div>
 
       <div class="qinds">
@@ -414,6 +511,8 @@
     show,
     render,
     tossOf,
+    applyLive,
+    requestLive,
     get meta() { return state.meta; },
     get items() { return state.items.slice(); },
     get toss() {
