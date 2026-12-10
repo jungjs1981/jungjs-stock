@@ -178,6 +178,10 @@
       state.swingMeta = data.swing || null;
       if (!state.generatedAt && data.generatedAt) state.generatedAt = data.generatedAt;
       state.indexCount = Object.keys(state.stocks).length;
+      // 목록에 이름·지표가 채워졌으니, 먼저 받아 둔 실시간 시세를 그 위에 다시 얹는다
+      Object.keys(state.quotes).forEach((sym) => {
+        if (state.stocks[sym]) quoteStock(sym, state.quotes[sym]);
+      });
       return { added, total: state.indexCount };
     } catch (e) {
       return [];
@@ -432,6 +436,12 @@
       currency: market === 'KR' ? 'KRW' : 'USD',
       candles: [],
     }, bundled, liveBase);
+    // 시세만 먼저 받아 둔 종목(이름을 모를 때 심볼로 채운 것)이 이름을 덮어쓰지 않게 한다
+    if (bundled.symbol) {
+      ['symbol', 'ticker', 'name', 'nameEn', 'market', 'exchange', 'currency'].forEach((k) => {
+        if (bundled[k]) base[k] = bundled[k];
+      });
+    }
     if ((!base.candles || !base.candles.length) && bundled.candles && bundled.candles.length) {
       base.candles = bundled.candles;
     }

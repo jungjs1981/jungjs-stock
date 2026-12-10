@@ -220,6 +220,9 @@ def main() -> int:
                 and close_enough(info["price"], q["price"], cur)
             check(f"상세 {sym} — 현재가 {info['price']} / {q['price'] if q else '—'}",
                   ok, json.dumps(info, ensure_ascii=False))
+            name = info["name"].strip()
+            check(f"상세 {sym} — 종목 이름 표시({name})",
+                  bool(name) and name.upper() not in (sym, sym.split(".")[0]), json.dumps(info, ensure_ascii=False))
             check(f"상세 {sym} — 가로 넘침 0", info["overflow"] <= 0, str(info["overflow"]))
             if sym in ("058610.KQ", "034020.KS"):
                 page.screenshot(path=os.path.join(SHOTS, f"live-detail-{sym.split('.')[0]}-390.png"))
