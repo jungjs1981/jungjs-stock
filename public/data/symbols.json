@@ -153,29 +153,13 @@
   "047050.KS"
  ],
  "_auto": {
-  "updatedAt": "2026-12-11T07:30:28+09:00",
+  "updatedAt": "2026-12-11T07:39:50+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
   "kept": 140,
   "addedCount": 0,
-  "removedCount": 3,
+  "removedCount": 0,
   "added": [],
-  "removed": [
-   {
-    "symbol": "AAPL",
-    "name": "Apple Inc.",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 42.8 중립"
-   },
-   {
-    "symbol": "GOOGL",
-    "name": "Alphabet Inc.",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 38.5 중립"
-   },
-   {
-    "symbol": "INTC",
-    "name": "Intel Corporation",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 38.7 중립"
-   }
-  ],
+  "removed": [],
   "floorKept": [],
   "noData": 0
  }
