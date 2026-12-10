@@ -156,28 +156,12 @@
   "047050.KS"
  ],
  "_auto": {
-  "updatedAt": "2026-12-10T14:20:32+09:00",
+  "updatedAt": "2026-12-10T14:45:07+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 140,
-  "addedCount": 3,
+  "kept": 143,
+  "addedCount": 0,
   "removedCount": 0,
-  "added": [
-   {
-    "symbol": "358570.KQ",
-    "name": "지아이이노베이션",
-    "momentum20": 31.79
-   },
-   {
-    "symbol": "039490.KS",
-    "name": "키움증권",
-    "momentum20": 24.87
-   },
-   {
-    "symbol": "047050.KS",
-    "name": "포스코인터내셔널",
-    "momentum20": 13.47
-   }
-  ],
+  "added": [],
   "removed": [],
   "floorKept": [],
   "noData": 0
