@@ -18,6 +18,7 @@ import functools
 import http.server
 import json
 import os
+import re
 import socketserver
 import sys
 import threading
@@ -823,6 +824,20 @@ def main() -> int:
         auto_link = np.locator("#autoNavLink")
         check("메인 헤더에 자동매매 링크", auto_link.count() == 1 and (auto_link.get_attribute("href") or "") == "auto",
               str(auto_link.get_attribute("href") if auto_link.count() else None))
+        # 2026-12-10 제보 회귀 — 손절 칸에 양수만 쳐도 −로 맞춰 저장하게 하는 장치가
+        # 실제 배포되는 파일에 있고, 캐시 버전이 함께 올라갔는지(폰 브라우저가 옛 auto.js 를
+        # 계속 쓰지 않게) 확인한다.
+        auto_html = open(os.path.join(ROOT, "auto.html"), encoding="utf-8").read()
+        auto_js = open(os.path.join(ROOT, "assets", "js", "auto.js"), encoding="utf-8").read()
+        check("/auto 손절 칸 부호 정규화 구현", "cfgFixSign" in auto_js and "cfg-sign" in auto_js,
+              "auto.js 에 cfgFixSign/cfg-sign 없음")
+        ver_js = re.search(r"auto\.js\?v=([\w.-]+)", auto_html)
+        ver_css = re.search(r"auto\.css\?v=([\w.-]+)", auto_html)
+        check("/auto 캐시 버전(auto.js = auto.css, 20261210-7 이상)",
+              bool(ver_js) and bool(ver_css) and ver_js.group(1) == ver_css.group(1)
+              and ver_js.group(1).replace("-", "").isdigit()
+              and int(ver_js.group(1).replace("-", "")) >= 202612107,
+              f"{ver_js.group(1) if ver_js else None} / {ver_css.group(1) if ver_css else None}")
         navctx.close()
 
         browser.close()

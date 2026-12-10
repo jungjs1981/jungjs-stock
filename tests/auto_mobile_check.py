@@ -440,6 +440,90 @@ def run(p, shots_only: bool) -> int:
         if not shots_only:
             check("범위 밖 값은 저장하지 않음", not CONFIGS_SAVES)
             cfg_kr2.locator('#cfg-kis-swing-MAX_POSITIONS').fill('4')
+
+        # ── 안드로이드 회귀: 숫자 키패드에 − 키가 없어도 손절 칸을 고칠 수 있다 ──
+        # (2026-12-10 제보 — − 입력 불가 + 양수로 넣으면 '범위를 벗어났습니다'로 저장 막힘)
+        stop_in = cfg_kr2.locator('#cfg-kis-swing-SHORT_STOP_LOSS_PCT')
+        if not shots_only:
+            neg_count = cfg_kr2.locator('.cfg-sign').count()
+            check("음수 범위 칸에 ± 버튼", neg_count == 3, str(neg_count))
+            check("손절 칸 ± 버튼이 입력칸 안",
+                  cfg_kr2.locator('.cfg-input .cfg-sign').count() == 3,
+                  str(cfg_kr2.locator('.cfg-input .cfg-sign').count()))
+            check("양수 전용 칸에는 ± 버튼 없음",
+                  cfg_kr2.locator('#cfg-kis-swing-MAX_POSITIONS').locator('xpath=..')
+                  .locator('.cfg-sign').count() == 0)
+            check("손절 입력칸은 −·. 받는 숫자 키패드(text/decimal)",
+                  (stop_in.get_attribute("type") or "") == "text"
+                  and (stop_in.get_attribute("inputmode") or "") == "decimal",
+                  f"{stop_in.get_attribute('type')}/{stop_in.get_attribute('inputmode')}")
+            check("양수 전용 칸은 number 유지",
+                  (cfg_kr2.locator('#cfg-kis-swing-MAX_POSITIONS').get_attribute("type") or "") == "number")
+
+        # 1) 포커스 아웃 때 부호 정규화 — 손절 칸에 8 → -8
+        stop_in.fill('8')
+        cfg_kr2.locator('.cfg-name').first.click()
+        page.wait_for_timeout(250)
+        if not shots_only:
+            blurred = stop_in.input_value()
+            check("손절 칸 양수 8 → 포커스 아웃 시 -8", blurred == "-8", blurred)
+        # 2) 저장할 때 부호 정규화 + 정상 저장 (실제 서버도 4.5 → -4.5 로 받는다)
+        CONFIGS_SAVES.clear()
+        stop_in.fill('8')
+        cfg_kr2.locator('.cfg-save').click()
+        page.wait_for_timeout(1000)
+        saved_neg = [s for s in CONFIGS_SAVES if s.get("bot") == "kis-swing"]
+        if not shots_only:
+            check("양수 8 저장 시 손절 -8 로 저장",
+                  bool(saved_neg) and saved_neg[-1]["values"].get("SHORT_STOP_LOSS_PCT") == -8,
+                  json.dumps(saved_neg[-1]["values"].get("SHORT_STOP_LOSS_PCT") if saved_neg else None))
+            check("저장 뒤 입력값 -8 로 갱신", stop_in.input_value() == "-8", stop_in.input_value())
+        # 3) 소수점도 그대로 — 4.5 → -4.5
+        CONFIGS_SAVES.clear()
+        stop_in.fill('4.5')
+        cfg_kr2.locator('.cfg-save').click()
+        page.wait_for_timeout(1000)
+        saved_frac = [s for s in CONFIGS_SAVES if s.get("bot") == "kis-swing"]
+        if not shots_only:
+            check("양수 4.5 저장 시 손절 -4.5 로 저장",
+                  bool(saved_frac) and saved_frac[-1]["values"].get("SHORT_STOP_LOSS_PCT") == -4.5,
+                  json.dumps(saved_frac[-1]["values"].get("SHORT_STOP_LOSS_PCT") if saved_frac else None))
+        # 4) 0 은 0 그대로 (매수 지정가 할인 0 = 현재가 매수)
+        off_in = cfg_kr2.locator('#cfg-kis-swing-BUY_ORDER_OFFSET_PCT')
+        off_in.fill('0')
+        cfg_kr2.locator('.cfg-name').first.click()
+        page.wait_for_timeout(250)
+        if not shots_only:
+            check("0 은 부호 그대로 0", off_in.input_value() == "0", off_in.input_value())
+        off_in.fill('-2')
+        page.wait_for_timeout(150)
+        # 5) ± 버튼 — 부호를 바꾼다 (음수·양수가 섞인 칸: 한투 미국 매수 지정가 오프셋 -3% ~ 1%)
+        cfg_us = page.locator('#configList .cfg-bot[data-id="kis-us"]')
+        cfg_us.locator('summary').click()
+        page.wait_for_timeout(400)
+        us_off = cfg_us.locator('#cfg-kis-us-US_BUY_ORDER_OFFSET_PCT')
+        us_off.fill('0.5')
+        cfg_us.locator('.cfg-name').first.click()
+        page.wait_for_timeout(200)
+        if not shots_only:
+            check("섞인 범위 칸은 양수 그대로(0.5)", us_off.input_value() == "0.5", us_off.input_value())
+        us_off.locator('xpath=..').locator('.cfg-sign').click()
+        page.wait_for_timeout(250)
+        if not shots_only:
+            check("± 버튼으로 부호 바꾸기(0.5 → -0.5)", us_off.input_value() == "-0.5", us_off.input_value())
+            check("± 뒤에도 가로 스크롤 없음(390)", no_h_overflow(page))
+        us_off.fill('-2')
+        cfg_us.locator('summary').click()
+        page.wait_for_timeout(200)
+        # 6) 범위 밖 양수는 여전히 막는다(손절 20 → -20 은 범위 밖)
+        CONFIGS_SAVES.clear()
+        stop_in.fill('20')
+        cfg_kr2.locator('.cfg-save').click()
+        page.wait_for_timeout(400)
+        if not shots_only:
+            check("범위 밖 양수는 정규화 후에도 막힘", not CONFIGS_SAVES)
+        stop_in.fill('-4.5')
+        page.wait_for_timeout(150)
         # 다른 봇도 펼쳐 확인 (토스·빗썸 AI)
         cfg_toss = page.locator('#configList .cfg-bot[data-id="toss"]')
         cfg_toss.locator('summary').click()

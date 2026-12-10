@@ -994,6 +994,70 @@ function cfgRangeText(f) {
   return `${Number(f.min).toLocaleString('ko-KR')} ~ ${Number(f.max).toLocaleString('ko-KR')}${unit}`;
 }
 
+/* 음수 전용 칸(손절 -15% ~ -1%, 매수 지정가 할인 -3% ~ 0% 등)인지.
+   안드로이드 숫자 키패드에는 `-` 키가 없어서, 이런 칸은 양수만 쳐도 부호를 맞춰 준다. */
+function cfgNegOnly(f) {
+  const lo = Number(f.min);
+  const hi = Number(f.max);
+  return Number.isFinite(lo) && Number.isFinite(hi) && lo < 0 && hi <= 0;
+}
+
+function cfgAllowsNeg(f) {
+  return Number.isFinite(Number(f.min)) && Number(f.min) < 0;
+}
+
+/* 입력칸의 부호를 저장 가능한 모양으로 맞춘다 — 음수 전용 칸에 8 을 넣으면 -8 로.
+   0 은 그대로 둔다(0 이 범위에 드는 칸은 0 그대로, 아니면 저장할 때 범위 안내). */
+function cfgFixSign(input) {
+  if (!input) return '';
+  let raw = String(input.value).trim();
+  const ascii = cfgSignText(raw);
+  if (ascii !== raw) {
+    raw = ascii;
+    input.value = ascii;
+  }
+  if (!raw || input.dataset.negOnly !== '1') return raw;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num <= 0) return raw;
+  const fixed = cfgNum(-num);
+  input.value = fixed;
+  return fixed;
+}
+
+function cfgSignText(value) {
+  const text = String(value).trim();
+  return text.startsWith('−') ? '-' + text.slice(1) : text;   // 전각 마이너스도 받아 준다
+}
+
+/* ± 버튼 — 부호를 바꾼다. 음수 전용 칸에서 이미 음수면 그대로 두고 이유를 알린다
+   (양수로 바꾸면 범위 밖이라 저장이 막히기 때문). */
+function cfgFlipSign(input, field) {
+  if (!input) return;
+  const raw = cfgSignText(input.value);
+  const num = Number(raw);
+  const lo = Number(input.dataset.min);
+  const hi = Number(input.dataset.max);
+  const clamp = (v) => {
+    if (Number.isFinite(lo) && v < lo) return lo;
+    if (Number.isFinite(hi) && v > hi) return hi;
+    return v;
+  };
+  let next;
+  if (!raw || !Number.isFinite(num) || num === 0) {
+    next = clamp(-(Math.abs(Number(input.step)) || 0.1));
+  } else if (num > 0) {
+    next = clamp(-num);
+  } else if (Number.isFinite(hi) && hi > 0) {
+    next = clamp(-num);
+  } else {
+    toast(`${(field && field.label) || '이 항목'}은 − 값만 넣을 수 있습니다.`);
+    input.focus();
+    return;
+  }
+  input.value = cfgNum(next);
+  input.focus();
+}
+
 function renderCfgField(bot, f) {
   const row = document.createElement('div');
   row.className = 'cfg-field';
@@ -1011,21 +1075,46 @@ function renderCfgField(bot, f) {
 
   const box = document.createElement('div');
   box.className = 'cfg-input';
+  const negOnly = cfgNegOnly(f);
+  const negOk = cfgAllowsNeg(f);
   const input = document.createElement('input');
   input.id = id;
-  input.type = 'number';
+  // 안드로이드 숫자 키패드(− 키 없음)에서도 손절 같은 음수 칸을 고칠 수 있게
+  // 음수 범위 칸은 숫자 키패드(text+decimal)로 두고 `-`·`.`·전각 마이너스를 받는다.
+  input.type = negOk ? 'text' : 'number';
   input.className = 'cfg-input-el';
-  input.inputMode = String(f.kind || '').startsWith('pct') ? 'decimal' : 'numeric';
+  input.inputMode = String(f.kind || '').startsWith('pct') || negOk ? 'decimal' : 'numeric';
   input.step = String(f.step || 1);
   input.min = String(f.min);
   input.max = String(f.max);
+  input.autocomplete = 'off';
   input.value = f.text !== undefined ? f.text : cfgNum(f.value);
   input.dataset.key = f.key;
   input.dataset.label = f.label;
+  input.dataset.min = String(f.min);
+  input.dataset.max = String(f.max);
+  if (negOnly) input.dataset.negOnly = '1';
+  if (negOk) {
+    input.setAttribute('inputmode', 'decimal');
+  }
   const unit = document.createElement('span');
   unit.className = 'cfg-unit';
   unit.textContent = f.unit || '';
+  if (negOk) {
+    const sign = document.createElement('button');
+    sign.type = 'button';
+    sign.className = 'cfg-sign';
+    sign.textContent = '±';
+    sign.setAttribute('aria-label', `${f.label} 부호 바꾸기 (양수로 넣어도 −로 맞춰 집니다)`);
+    sign.title = negOnly
+      ? '양수로 넣어도 저장할 때 −로 맞춰 줍니다'
+      : '부호 바꾸기 (−/+). 키보드에 − 키가 없어도 됩니다';
+    sign.addEventListener('click', () => cfgFlipSign(input, f));
+    box.append(sign);
+  }
   box.append(input, unit);
+  input.addEventListener('blur', () => cfgFixSign(input));
+  input.addEventListener('change', () => cfgFixSign(input));
   row.append(label, box);
 
   if (f.note) {
@@ -1136,15 +1225,18 @@ async function saveCfgBot(bot, body, saveBtn) {
   const inputs = Array.from(body.querySelectorAll('.cfg-input-el'));
   const values = {};
   for (const input of inputs) {
-    const raw = String(input.value).trim();
+    // 음수 전용 손절 칸에 양수만(8 · 4.5) 쳐도 저장 전에 부호를 맞춘다 (안드로이드 − 키 없음).
+    const raw = cfgFixSign(input);
     const num = Number(raw);
     if (!raw || !Number.isFinite(num)) {
       toast(`${input.dataset.label} 값을 숫자로 넣어 주세요.`);
       input.focus();
       return;
     }
-    if (num < Number(input.min) - 1e-9 || num > Number(input.max) + 1e-9) {
-      toast(`안내된 범위를 벗어났습니다 — ${input.dataset.label}`);
+    const lo = Number(input.dataset.min !== undefined ? input.dataset.min : input.min);
+    const hi = Number(input.dataset.max !== undefined ? input.dataset.max : input.max);
+    if (num < lo - 1e-9 || num > hi + 1e-9) {
+      toast(`안내된 범위를 벗어났습니다 — ${input.dataset.label} (${cfgNum(lo)} ~ ${cfgNum(hi)})`);
       input.focus();
       return;
     }

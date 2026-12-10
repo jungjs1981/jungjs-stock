@@ -468,6 +468,7 @@ def run(p) -> int:
                 ("항목 이름", ".cfg-name", 15),
                 ("안전 범위", ".cfg-range", 12.5),
                 ("입력칸", ".cfg-input input", 17),
+                ("부호 바꾸기 버튼", ".cfg-sign", 15),
                 ("단위", ".cfg-unit", 13.5),
                 ("저장 버튼", ".cfg-save", 15.5),
                 ("안내 문구", ".cfg-note", 13),
