@@ -456,18 +456,23 @@ def run(p) -> int:
                 ("운영 정보", ".bot-meta", 14),
                 ("규칙 문장", ".bot-rules li", 14),
             ])
-            # 매수 지정가 설정(한투 국내·미국 스윙) — 접힌 카드의 한 줄과 펼친 설정 칸
-            expect_sizes(ap, "/auto 지정가 설정", [
-                ("지정가 현재 값 줄", ".order-line-value", 14.5),
-                ("설정 제목", ".order-config .order-head h3", 14.5),
-                ("라벨", ".order-config .order-label", 14.5),
-                ("지정가 입력", ".order-config .order-pct", 17),
-                ("취소 시간 입력", ".order-config .order-time", 17),
-                ("프리셋 버튼", ".order-config .order-preset", 14.5),
-                ("저장 버튼", ".order-config .order-save", 15),
-                ("안내 문구", ".order-config .order-note", 13.5),
+            # ⚙️ 전체 봇 세부 수치 설정 — 묶음·봇 카드·항목 입력칸
+            ap.locator("#configFold summary").first.click()
+            ap.wait_for_timeout(400)
+            ap.locator('#configList .cfg-bot[data-id="kis-swing"] summary').click()
+            ap.wait_for_timeout(400)
+            expect_sizes(ap, "/auto 봇 설정", [
+                ("묶음 제목", ".cfg-fold-title", 16),
+                ("봇 이름", ".cfg-bot-name", 16),
+                ("그룹 제목", ".cfg-group h4", 14),
+                ("항목 이름", ".cfg-name", 15),
+                ("안전 범위", ".cfg-range", 12.5),
+                ("입력칸", ".cfg-input input", 17),
+                ("단위", ".cfg-unit", 13.5),
+                ("저장 버튼", ".cfg-save", 15.5),
+                ("안내 문구", ".cfg-note", 13),
             ])
-            check_overflow(ap, "/auto 지정가 설정")
+            check_overflow(ap, "/auto 봇 설정")
             check_overflow(ap, "/auto 봇 규칙 펼침")
             check_no_tiny_text(ap, "/auto 봇 규칙 펼침")
             first_screen_shot(ap, "105-mobile390-auto-bots.png")

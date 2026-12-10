@@ -10,7 +10,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="assets/css/styles.css?v=20261210-3" />
-<link rel="stylesheet" href="assets/css/auto.css?v=20261210-4" />
+<link rel="stylesheet" href="assets/css/auto.css?v=20261210-5" />
 <script>
   try {
     var t = localStorage.getItem('sajong.theme') || 'dark';
@@ -120,6 +120,18 @@
 
         <div id="botGrid" class="bot-grid" aria-live="polite"></div>
 
+        <!-- ⚙️ 전체 봇 세부 수치 설정 — 봇별 .env 의 전략 수치(손절·트레일링·본전·자금·필터) -->
+        <details id="configFold" class="cfg-fold">
+          <summary>
+            <span class="cfg-fold-title">⚙️ 전체 봇 세부 수치 설정</span>
+            <span class="cfg-fold-hint" id="configCount">—</span>
+            <svg class="cfg-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <p class="cfg-lead">손절·트레일링·본전·자금·진입 필터처럼 봇이 쓰는 숫자를 여기서 직접 바꿉니다. 항목마다 안전 범위가 있고, 저장하면 실행 중인 봇은 재시작해 바로 반영합니다.</p>
+          <div id="configList" class="cfg-list" aria-live="polite"></div>
+          <p id="configMsg" class="cfg-msg" hidden></p>
+        </details>
+
         <details id="stoppedWrap" class="bot-stopped" hidden>
           <summary>
             <span class="stopped-title">꺼진 봇 <b id="stoppedCount">0</b></span>
@@ -178,6 +190,6 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="assets/js/config.js?v=20261203-2"></script>
-<script type="module" src="assets/js/auto.js?v=20261210-4"></script>
+<script type="module" src="assets/js/auto.js?v=20261210-5"></script>
 </body>
 </html>

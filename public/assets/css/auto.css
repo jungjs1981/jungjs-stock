@@ -550,85 +550,82 @@
 }
 
 /* ==========================================================================
-   ⚙️ 매수 지정가 설정 (한투 국내·미국 스윙) — 2026-12-10
-   카드에 늘 보이는 한 줄(order-line) + 펼치면 나오는 설정 칸(order-config).
+   ⚙️ 전체 봇 세부 수치 설정 — 2026-12-10
+   손절·트레일링·본전·자금·진입 필터를 봇별로 펼쳐서 고친다(.cfg-*).
    ========================================================================== */
-.order-line {
-  display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap;
-  min-width: 0; margin-top: 2px; padding: 5px 8px;
-  border: 1px solid var(--border-soft); border-radius: 9px;
-  background: var(--panel-2);
+.cfg-fold {
+  border: 1px solid var(--border-soft); border-radius: 12px;
+  background: var(--panel); margin: 10px 0 12px;
 }
-.order-line-badge {
-  flex: 0 0 auto; font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em;
+.cfg-fold > summary {
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 13px; cursor: pointer; list-style: none;
+}
+.cfg-fold > summary::-webkit-details-marker { display: none; }
+.cfg-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+.cfg-fold-title { flex: 0 0 auto; font-size: 14px; font-weight: 800; color: var(--text); letter-spacing: -0.01em; }
+.cfg-fold-hint { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--muted); text-align: right;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cfg-chevron { flex: 0 0 auto; color: var(--muted); transition: transform 0.15s var(--ease); }
+.cfg-fold[open] .cfg-chevron { transform: rotate(180deg); }
+.cfg-lead { margin: 0; padding: 0 13px 10px; font-size: 12px; line-height: 1.55; color: var(--muted); }
+.cfg-list { display: grid; gap: 8px; padding: 0 10px 10px; }
+.cfg-empty { margin: 0; padding: 4px 4px 12px; font-size: 13px; }
+
+.cfg-bot { border: 1px solid var(--border-soft); border-radius: 10px; background: var(--panel-2); }
+.cfg-bot > summary {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  padding: 10px 11px; cursor: pointer; list-style: none;
+}
+.cfg-bot > summary::-webkit-details-marker { display: none; }
+.cfg-bot > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.cfg-bot-name { font-size: 13.5px; font-weight: 700; color: var(--text); }
+.cfg-bot-state {
+  flex: 0 0 auto; padding: 2px 7px; border-radius: 999px;
+  background: var(--panel); border: 1px solid var(--border-soft);
+  font-size: 11px; font-weight: 700; color: var(--muted);
+}
+.cfg-bot-state.is-live { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border-soft)); }
+.cfg-bot-brief { flex: 1 1 100%; min-width: 0; font-size: 12px; color: var(--text-dim);
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cfg-bot > summary .cfg-chevron { margin-left: auto; }
+.cfg-bot[open] > summary .cfg-chevron { transform: rotate(180deg); }
+.cfg-bot.has-error { border-color: color-mix(in srgb, var(--danger, #e5534b) 40%, var(--border-soft)); }
+
+.cfg-body { display: grid; gap: 11px; padding: 2px 11px 12px; }
+.cfg-group { display: grid; gap: 8px; }
+.cfg-group h4 {
+  margin: 2px 0 0; font-size: 12px; font-weight: 800; letter-spacing: 0.01em;
   color: var(--accent);
 }
-.order-line-value {
-  min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--text);
-  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
-}
-.order-line.is-market .order-line-badge { color: var(--muted); }
-.order-line.is-live { border-color: color-mix(in srgb, var(--accent) 36%, var(--border-soft)); }
-
-.order-config {
-  display: grid; gap: 8px; padding: 10px 11px;
-  border: 1px solid var(--border-soft); border-radius: 10px;
-  background: var(--panel-2);
-}
-.order-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.order-head h3 { margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
-.order-note { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
-.order-form { display: grid; gap: 8px; }
-.order-form.is-market .order-presets,
-.order-form.is-market .order-pct { opacity: 0.45; }
-.order-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.order-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.order-input {
-  display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 9px;
+.cfg-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 10px; }
+.cfg-label { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cfg-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.cfg-range { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cfg-input {
+  display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 9px;
   border: 1px solid var(--border); border-radius: 8px; background: var(--panel);
 }
-.order-input:focus-within { border-color: var(--accent); }
-.order-input input {
-  width: 56px; padding: 0; border: 0; background: none; color: var(--text);
-  font-family: inherit; font-size: 14px; font-weight: 700; text-align: right;
+.cfg-input:focus-within { border-color: var(--accent); }
+.cfg-input input {
+  width: 72px; padding: 0; border: 0; background: none; color: var(--text);
+  font-family: inherit; font-size: 14.5px; font-weight: 700; text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.order-input input:focus-visible { outline: none; }
-.order-unit { font-size: 12px; color: var(--muted); }
-.order-seg {
-  display: inline-flex; gap: 3px; padding: 2px;
-  border: 1px solid var(--border-soft); border-radius: 9px; background: var(--panel);
-}
-.order-seg-btn {
-  height: 28px; padding: 0 12px; border: 0; border-radius: 7px;
-  background: transparent; color: var(--text-dim);
-  font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
-}
-.order-seg-btn.is-active { background: var(--accent-soft); color: var(--accent); }
-.order-seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.order-presets { display: flex; flex-wrap: wrap; gap: 5px; }
-.order-preset {
-  height: 28px; padding: 0 10px; border: 1px solid var(--border-soft); border-radius: 8px;
-  background: var(--panel); color: var(--text-dim);
-  font-family: inherit; font-size: 12px; font-weight: 600;
-  font-variant-numeric: tabular-nums; cursor: pointer;
-}
-.order-preset:hover { color: var(--text); }
-.order-preset.is-active {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-soft));
-  background: var(--accent-soft); color: var(--accent);
-}
-.order-preset:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.order-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-.order-save {
+.cfg-input input:focus-visible { outline: none; }
+.cfg-unit { min-width: 11px; font-size: 12px; color: var(--muted); }
+.cfg-note { grid-column: 1 / -1; margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+.cfg-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; padding-top: 3px; }
+.cfg-save {
   flex: 0 0 auto; height: 34px; padding: 0 16px; border: 1px solid transparent; border-radius: 9px;
   background: var(--accent); color: #fff; font-family: inherit; font-size: 13px; font-weight: 700;
   cursor: pointer; transition: filter 0.15s var(--ease), transform 0.12s var(--ease);
 }
-.order-save:hover { filter: brightness(1.06); }
-.order-save:active { transform: scale(0.98); }
-.order-save:disabled { opacity: 0.6; cursor: progress; }
-.order-hint { flex: 1 1 130px; min-width: 0; font-size: 11px; line-height: 1.45; color: var(--muted); }
+.cfg-save:hover { filter: brightness(1.06); }
+.cfg-save:active { transform: scale(0.98); }
+.cfg-save:disabled { opacity: 0.6; cursor: progress; }
+.cfg-hint { flex: 1 1 130px; min-width: 0; font-size: 11px; line-height: 1.45; color: var(--muted); }
+.cfg-msg { margin: 0 12px 12px; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
 
 /* ==========================================================================
    📱 /auto 가독성 3차 — 글씨 한 단계 더 (2026-12-10 · "자동매매도 글씨 크기 작아 ㅠㅠ")
@@ -688,23 +685,30 @@
   .toss-card .toss-foot { font-size: 14px; }
   .toss-empty { font-size: 15px; }
 
-  /* 매수 지정가 */
-  .order-line { padding: 7px 9px; gap: 8px; }
-  .order-line-badge { font-size: 13px; }
-  .order-line-value { font-size: 14.5px; }
-  .order-config { padding: 12px 12px 13px; gap: 9px; }
-  .order-head h3 { font-size: 14.5px; }
-  .order-note { font-size: 13.5px; }
-  .order-label { font-size: 14.5px; }
-  .order-input { height: 42px; padding: 0 11px; gap: 6px; }
-  .order-input input { width: 68px; font-size: 18px; }
-  .order-unit { font-size: 14px; }
-  .order-seg { padding: 3px; gap: 4px; }
-  .order-seg-btn { height: 36px; padding: 0 16px; font-size: 14.5px; }
-  .order-presets { gap: 6px; }
-  .order-preset { height: 38px; padding: 0 12px; font-size: 14.5px; }
-  .order-save { height: 44px; padding: 0 22px; font-size: 15.5px; }
-  .order-hint { font-size: 13.5px; line-height: 1.5; }
+  /* 전체 봇 세부 수치 설정 */
+  .cfg-fold { margin: 8px 0 12px; }
+  .cfg-fold > summary { padding: 13px 14px; }
+  .cfg-fold-title { font-size: 16px; }
+  .cfg-fold-hint { font-size: 13px; }
+  .cfg-lead { font-size: 13.5px; line-height: 1.6; padding: 0 14px 11px; }
+  .cfg-list { gap: 9px; padding: 0 10px 11px; }
+  .cfg-bot > summary { padding: 12px 12px; gap: 8px; }
+  .cfg-bot-name { font-size: 16px; }
+  .cfg-bot-state { font-size: 12.5px; padding: 3px 8px; }
+  .cfg-bot-brief { font-size: 13.5px; line-height: 1.45; }
+  .cfg-body { padding: 2px 12px 14px; gap: 13px; }
+  .cfg-group h4 { font-size: 14px; }
+  .cfg-field { gap: 4px 10px; }
+  .cfg-name { font-size: 15px; }
+  .cfg-range { font-size: 12.5px; }
+  .cfg-input { height: 42px; padding: 0 11px; gap: 6px; }
+  .cfg-input input { width: 80px; font-size: 17px; }
+  .cfg-unit { font-size: 13.5px; }
+  .cfg-note { font-size: 13px; line-height: 1.5; }
+  .cfg-save { height: 44px; padding: 0 22px; font-size: 15.5px; }
+  .cfg-hint { font-size: 13px; line-height: 1.5; }
+  .cfg-msg { font-size: 13.5px; }
+  .cfg-empty { font-size: 14.5px; }
 
   .auto-dialog h2 { font-size: 19px; }
   .auto-dialog p { font-size: 15px; }

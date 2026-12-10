@@ -63,7 +63,7 @@ def load_fixture(name: str) -> dict:
 
 BOTS = load_fixture("bots")
 TOSS = load_fixture("toss")
-ORDER = load_fixture("order-config")
+CONFIGS = load_fixture("bot-configs")
 
 checks: list[tuple[str, bool, str]] = []
 
@@ -113,33 +113,36 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def order_stub_response(body: dict, current: dict) -> dict:
-    """POST /api/kis-order-config 대역 — 서버처럼 값만 바꿔 최신 상태를 돌려준다."""
+def configs_stub_response(body: dict, current: dict) -> dict:
+    """POST /api/bot-configs 대역 — 서버처럼 값만 바꿔 최신 상태를 돌려준다."""
     bot_id = body.get("bot")
     bot = next((b for b in current["bots"] if b["id"] == bot_id), None)
     if bot is None:
         return {"ok": False, "code": "unknown_bot", "message": "없는 봇입니다."}
-    if "offset_pct" in body:
-        pct = float(body["offset_pct"])
-        bot["offset_pct"] = pct
-        bot["offset_text"] = (f"{pct:.2f}").rstrip("0").rstrip(".") or "0"
-        bot["offset_label"] = "현재가" if abs(pct) < 1e-9 else f"{pct:+.1f}%".replace("+-", "-")
-    if "timeout_sec" in body:
-        bot["timeout_sec"] = int(body["timeout_sec"])
-        bot["timeout_min"] = bot["timeout_sec"] / 60
-        bot["timeout_text"] = f"{bot['timeout_sec'] // 60}분"
-    if "limit_enabled" in body:
-        bot["limit_enabled"] = bool(body["limit_enabled"])
-        bot["mode"] = "limit" if bot["limit_enabled"] else "market"
-    pct = float(bot["offset_pct"])
-    if bot["mode"] == "market":
-        bot["summary"] = "매수 시장가 · 지정가 없음"
-    elif abs(pct) < 1e-9:
-        bot["summary"] = f"현재가 지정가 · {bot['timeout_text']} 미체결 취소"
-    else:
-        bot["summary"] = f"현재가 {bot['offset_label']} 지정가 · {bot['timeout_text']} 미체결 취소"
-    return {"ok": True, "bot": bot, "applied": "next_start",
-            "message": "저장했습니다. 봇은 지금 꺼져 있어 다음 기동(장 시작 타이머) 때 반영됩니다."}
+    values = body.get("values") or {}
+    fields = {f["key"]: f for g in bot["groups"] for f in g["fields"]}
+    for key, raw in values.items():
+        f = fields.get(key)
+        if f is None:
+            return {"ok": False, "code": "unknown_field", "message": f"바꿀 수 없는 항목입니다. ({key})"}
+        value = float(raw)
+        kind = f["kind"]
+        if kind in ("pct_frac_neg", "pct_num_neg"):
+            value = -abs(value)
+        elif kind in ("pct_frac_pos", "pct_num_pos"):
+            value = abs(value)
+        if value < f["min"] or value > f["max"]:
+            return {"ok": False, "code": "out_of_range",
+                    "message": f"{f['label']} 값은 {f['min']} ~ {f['max']} 사이에서 정할 수 있습니다."}
+        f["value"] = value
+        f["text"] = (f"{value:.2f}".rstrip("0").rstrip(".") or "0") if kind.startswith(("pct_",)) \
+            else str(int(round(value)))
+        f["missing"] = False
+    return {
+        "ok": True, "bot": bot, "applied": "next_start",
+        "changed": {k: float(v) for k, v in values.items()},
+        "message": "저장했습니다. 지금은 봇이 꺼져 있어 다음 기동 때 반영됩니다.",
+    }
 
 
 def stub_routes(page) -> None:
@@ -156,21 +159,22 @@ def stub_routes(page) -> None:
         status=200, content_type="application/json", headers=CORS,
         body=json.dumps(TOSS, ensure_ascii=False)))
 
-    def order_handler(route):
+    def configs_handler(route):
         request = route.request
         payload = json.loads(request.post_data) if request.post_data else {}
-        data = order_stub_response(payload, ORDER) if request.method == "POST" else ORDER
-        ORDER_SAVES.append(payload)
+        data = configs_stub_response(payload, CONFIGS) if request.method == "POST" else CONFIGS
+        if request.method == "POST":
+            CONFIGS_SAVES.append(payload)
         route.fulfill(status=200, content_type="application/json", headers=CORS,
                       body=json.dumps(data, ensure_ascii=False))
 
-    page.route("**/api/kis-order-config", order_handler)
+    page.route("**/api/bot-configs", configs_handler)
 
 
 ACTIVE = [b for b in BOTS["bots"] if b["enabled"]]
 STOPPED = [b for b in BOTS["bots"] if not b["enabled"]]
 TOSS_SYMBOLS = [p["name"] for p in TOSS["positions"]]
-ORDER_SAVES: list[dict] = []      # /api/kis-order-config POST 로 실제 보낸 본문(테스트 확인용)
+CONFIGS_SAVES: list[dict] = []    # /api/bot-configs POST 로 실제 보낸 본문(테스트 확인용)
 
 
 def family_of(bot_id: str) -> int:
@@ -336,67 +340,107 @@ def run(p, shots_only: bool) -> int:
         page.locator(".bot-more").first.click()
         page.wait_for_timeout(150)
 
-        # ── 매수 지정가 설정 (한투 국내·미국 스윙) ──────────────────
-        kr = page.locator('#botGrid .bot-card[data-id="kis-swing"]')
-        us = page.locator('#botGrid .bot-card[data-id="kis-us"]')
-        kr_line = kr.locator('.order-line-value')
-        us_line = us.locator('.order-line-value')
+        # ── ⚙️ 전체 봇 세부 수치 설정 ───────────────────────────────
+        fold = page.locator('#configFold')
         if not shots_only:
-            check("국내 스윙 카드에 매수 지정가 한 줄",
-                  kr_line.count() == 1 and "지정가" in (kr_line.first.text_content() or ""),
-                  kr_line.first.text_content() if kr_line.count() else "없음")
-            check("미국 스윙 카드에 매수 지정가 한 줄",
-                  us_line.count() == 1 and "지정가" in (us_line.first.text_content() or ""),
-                  us_line.first.text_content() if us_line.count() else "없음")
-            check("다른 봇 카드에는 지정가 줄 없음",
-                  page.locator('#botGrid .bot-card[data-id="toss"] .order-line').count() == 0)
-        kr.locator('.bot-more').click()
-        page.wait_for_timeout(300)
-        pct_value = kr.locator('.order-pct').input_value()
-        time_value = kr.locator('.order-time').input_value()
-        kr_seg = kr.locator('.order-seg-btn').count()
+            check("설정 묶음 기본 접힘", fold.count() == 1 and not fold.evaluate("(d) => d.open"))
+            check("설정 묶음 제목", "전체 봇 세부 수치 설정" in (fold.locator('summary').first.text_content() or ""))
+        shoot(page, "66e-auto-mobile-390-config-folded.png")
+        fold.locator('summary').first.click()
+        page.wait_for_timeout(500)
+        cfg_ids = page.evaluate(
+            "Array.from(document.querySelectorAll('#configList .cfg-bot')).map((d) => d.dataset.id)")
         if not shots_only:
-            check("국내 카드 지정가 입력값 -0.2", pct_value == "-0.2", pct_value)
-            check("국내 카드 미체결 취소 10분", time_value == "10", time_value)
-            check("국내 카드에 지정가/시장가 전환 2개", kr_seg == 2, str(kr_seg))
-            check("국내 카드 '매수 지정가 설정' 제목",
-                  kr.locator('.order-head h3').count() == 1)
-        us.locator('.bot-more').click()
-        page.wait_for_timeout(300)
+            check("설정 묶음 펼치면 6개 봇", cfg_ids == ["kis-swing", "kis-us", "toss",
+                                                        "bithumb-ai", "bithumb-swing", "upbit-swing"],
+                  json.dumps(cfg_ids))
+            check("설정 묶음 가로 스크롤 없음(390)", no_h_overflow(page))
+        # 한투 국내 — 24개 항목 펼쳐서 값·범위·단위 확인
+        cfg_kr = page.locator('#configList .cfg-bot[data-id="kis-swing"]')
+        cfg_kr.locator('summary').click()
+        page.wait_for_timeout(400)
         if not shots_only:
-            check("미국 카드에는 지정가/시장가 전환 없음", us.locator('.order-seg-btn').count() == 0)
-            check("미국 카드 지정가 입력값 -0.2", us.locator('.order-pct').input_value() == "-0.2")
-        # 프리셋 → 저장 → 서버에 보낸 본문·화면 갱신
-        kr.locator('.order-preset[data-pct="-0.3"]').click()
+            check("한투 국내 항목 24개", cfg_kr.locator('.cfg-input-el').count() == 24,
+                  str(cfg_kr.locator('.cfg-input-el').count()))
+            check("손절 입력값 -4.5",
+                  cfg_kr.locator('#cfg-kis-swing-SHORT_STOP_LOSS_PCT').input_value() == "-4.5",
+                  cfg_kr.locator('#cfg-kis-swing-SHORT_STOP_LOSS_PCT').input_value())
+            check("중기 손절 -7",
+                  cfg_kr.locator('#cfg-kis-swing-MID_STOP_LOSS_PCT').input_value() == "-7")
+            check("종목당 최대 금액 250000",
+                  cfg_kr.locator('#cfg-kis-swing-MAX_POSITION_KRW').input_value() == "250000")
+            check("최소 종합점수 45",
+                  cfg_kr.locator('#cfg-kis-swing-MIN_COMPOSITE_SCORE').input_value() == "45")
+            check("단위 표시(원·%·점)",
+                  cfg_kr.locator('.cfg-unit').all_text_contents().count("원") > 0
+                  and "%" in cfg_kr.locator('.cfg-unit').all_text_contents()
+                  and "점" in cfg_kr.locator('.cfg-unit').all_text_contents())
+            kr_ranges = cfg_kr.locator('.cfg-range').all_text_contents()
+            check("안전 범위 안내", any("-15% ~ -1%" in r for r in kr_ranges), json.dumps(kr_ranges[:3], ensure_ascii=False))
+            check("항목 이름이 한글", cfg_kr.locator('.cfg-name').first.text_content() == "매수 지정가 할인",
+                  cfg_kr.locator('.cfg-name').first.text_content())
+            check("항목 설명(안내 문구) 있음", cfg_kr.locator('.cfg-note').count() > 5,
+                  str(cfg_kr.locator('.cfg-note').count()))
+            check("설정 펼침 가로 스크롤 없음(390)", no_h_overflow(page))
+        cfg_kr.scroll_into_view_if_needed()
+        page.wait_for_timeout(200)
+        shoot(page, "66f-auto-mobile-390-config-kis.png")
+        # 저장 → POST 본문
+        CONFIGS_SAVES.clear()
+        cfg_kr.locator('#cfg-kis-swing-SHORT_STOP_LOSS_PCT').fill('-6')
+        cfg_kr.locator('.cfg-save').click()
+        page.wait_for_timeout(1000)
+        saved = [s for s in CONFIGS_SAVES if s.get("bot") == "kis-swing"]
         if not shots_only:
-            check("프리셋 -0.3 클릭 → 입력값 -0.3", kr.locator('.order-pct').input_value() == "-0.3")
-        ORDER_SAVES.clear()
-        kr.locator('.order-save').click()
-        page.wait_for_timeout(900)
-        saves = [s for s in ORDER_SAVES if s.get("bot") == "kis-swing"]
+            check("저장 → POST 본문에 24개 값", bool(saved) and len(saved[-1].get("values", {})) == 24,
+                  json.dumps(list(saved[-1].get("values", {}).items())[:2], ensure_ascii=False) if saved else "없음")
+            check("저장 본문 손절 -6", bool(saved) and saved[-1]["values"].get("SHORT_STOP_LOSS_PCT") == -6)
+            check("저장 본문 종목당 금액 250000",
+                  bool(saved) and saved[-1]["values"].get("MAX_POSITION_KRW") == 250000)
+            after_val = page.locator('#cfg-kis-swing-SHORT_STOP_LOSS_PCT').input_value()
+            check("저장 뒤 입력값 -6 로 갱신", after_val == "-6", after_val)
+        # 범위 밖은 저장 전에 막는다
+        CONFIGS_SAVES.clear()
+        cfg_kr2 = page.locator('#configList .cfg-bot[data-id="kis-swing"]')
+        cfg_kr2.locator('#cfg-kis-swing-MAX_POSITIONS').fill('99')
+        cfg_kr2.locator('.cfg-save').click()
+        page.wait_for_timeout(400)
         if not shots_only:
-            check("저장 → POST 본문(봇·지정가·초)",
-                  bool(saves) and saves[-1].get("offset_pct") == -0.3
-                  and saves[-1].get("timeout_sec") == 600
-                  and saves[-1].get("limit_enabled") is True,
-                  json.dumps(saves[-1:], ensure_ascii=False))
-            after = page.locator('#botGrid .bot-card[data-id="kis-swing"] .order-line-value')
-            check("저장 뒤 카드 한 줄이 -0.3%% 로 갱신",
-                  after.count() == 1 and "-0.3%" in (after.first.text_content() or ""),
-                  after.first.text_content() if after.count() else "없음")
-            check("지정가 설정 펼침 · 가로 스크롤 없음(390)", no_h_overflow(page))
-        shoot(page, "66c-auto-mobile-390-order-config.png")
+            check("범위 밖 값은 저장하지 않음", not CONFIGS_SAVES)
+            cfg_kr2.locator('#cfg-kis-swing-MAX_POSITIONS').fill('4')
+        # 다른 봇도 펼쳐 확인 (토스·빗썸 AI)
+        cfg_toss = page.locator('#configList .cfg-bot[data-id="toss"]')
+        cfg_toss.locator('summary').click()
+        cfg_ai = page.locator('#configList .cfg-bot[data-id="bithumb-ai"]')
+        cfg_ai.locator('summary').click()
+        page.wait_for_timeout(400)
+        if not shots_only:
+            check("토스 항목 6개", cfg_toss.locator('.cfg-input-el').count() == 6)
+            check("토스 비상 손절 -15",
+                  cfg_toss.locator('#cfg-toss-TOSS_EMERGENCY_STOP_PCT').input_value() == "-15")
+            check("빗썸 AI 1건 매수 5500",
+                  cfg_ai.locator('#cfg-bithumb-ai-AI_TRADE_AMOUNT_KRW').input_value() == "5500")
+            check("빗썸 AI 손절 -2",
+                  cfg_ai.locator('#cfg-bithumb-ai-AI_STOP_LOSS_PCT').input_value() == "-2")
+            check("설정 펼침 가로 스크롤 없음(390) 2", no_h_overflow(page))
+        cfg_ai.scroll_into_view_if_needed()
+        page.wait_for_timeout(200)
+        shoot(page, "66g-auto-mobile-390-config-ai.png")
+        # 360px
         page.set_viewport_size({"width": 360, "height": 780})
-        page.wait_for_timeout(250)
+        page.wait_for_timeout(300)
         if not shots_only:
-            check("지정가 설정 가로 스크롤 없음(360)", no_h_overflow(page))
-        shoot(page, "66d-auto-mobile-360-order-config.png")
+            check("설정 가로 스크롤 없음(360)", no_h_overflow(page))
+        shoot(page, "66h-auto-mobile-360-config.png")
         page.set_viewport_size({"width": 390, "height": 844})
         page.wait_for_timeout(200)
-        page.locator('.bot-card[data-id="kis-swing"] .bot-more').first.click()
-        page.locator('.bot-card[data-id="kis-us"] .bot-more').first.click()
+        # 접어서 원래 화면으로
+        cfg_ai.locator('summary').click()
+        cfg_toss.locator('summary').click()
+        cfg_kr2.locator('summary').click()
         page.wait_for_timeout(200)
-
+        fold.locator('summary').first.click()
+        page.wait_for_timeout(300)
 
         # ── 꺼진 봇 접힘/펼침 ────────────────────────────────────
         stopped = page.locator("#stoppedWrap")
