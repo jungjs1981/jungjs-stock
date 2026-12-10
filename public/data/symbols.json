@@ -140,15 +140,28 @@
   "060720.KQ",
   "MBX",
   "AVAV",
-  "012330.KS"
+  "012330.KS",
+  "125490.KQ",
+  "000500.KS"
  ],
  "_auto": {
-  "updatedAt": "2026-12-10T08:17:34+09:00",
+  "updatedAt": "2026-12-10T09:02:34+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
   "kept": 130,
-  "addedCount": 0,
+  "addedCount": 2,
   "removedCount": 0,
-  "added": [],
+  "added": [
+   {
+    "symbol": "125490.KQ",
+    "name": "한라캐스트",
+    "momentum20": 34.7
+   },
+   {
+    "symbol": "000500.KS",
+    "name": "가온전선",
+    "momentum20": 20.05
+   }
+  ],
   "removed": [],
   "floorKept": [],
   "noData": 0
