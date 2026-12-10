@@ -614,7 +614,9 @@ function renderToss(data) {
 
   const totals = { USD: 0, KRW: 0 };
   let partial = false;
+  let manualCount = 0;
   for (const pos of list) {
+    if (pos.manual) { manualCount += 1; continue; }   // 직접 매수는 고정 예정가가 없다(% 트레일링)
     if (pos.total_amount === null || pos.total_amount === undefined) { partial = true; continue; }
     const n = Number(pos.total_amount);
     if (Number.isFinite(n)) totals[pos.currency === 'KRW' ? 'KRW' : 'USD'] += n;
@@ -624,8 +626,9 @@ function renderToss(data) {
   if (totals.KRW) parts.push(fmtMoney(totals.KRW, 'KRW'));
   if (els.tossSummary) {
     const head = `보유 ${list.length}종목 · 매도 예정 합계 ${parts.join(' + ') || '—'}${partial ? ' (일부 계산 불가)' : ''}`;
+    const manual = manualCount ? ` · 직접 매수 ${manualCount}종목은 % 트레일링` : '';
     const tail = data.ma_at ? ` · 이평선 ${fmtTime(data.ma_at)} 기준` : '';
-    els.tossSummary.textContent = head + tail;
+    els.tossSummary.textContent = head + manual + tail;
   }
 
   const frag = document.createDocumentFragment();
@@ -640,6 +643,7 @@ function renderToss(data) {
 }
 
 function renderTossCard(pos) {
+  if (pos.manual) return renderTossManualCard(pos);   // 직접 매수 종목 = % 트레일링 카드
   const cur = pos.currency === 'KRW' ? 'KRW' : 'USD';
   const open = openToss.has(pos.symbol);
   const card = document.createElement('article');
@@ -795,6 +799,174 @@ function renderTossCard(pos) {
     at.textContent = ` · 이평선 ${fmtTime(pos.ma_at)} 기준`;
     foot.appendChild(at);
   }
+
+  more.addEventListener('click', () => {
+    const nowOpen = !card.classList.contains('is-open');
+    card.classList.toggle('is-open', nowOpen);
+    more.setAttribute('aria-expanded', String(nowOpen));
+    if (nowOpen) openToss.add(pos.symbol);
+    else openToss.delete(pos.symbol);
+  });
+
+  card.append(head, tags, strip, tableWrap, foot);
+  return card;
+}
+
+/* 직접 매수 종목 카드 — 이평선 단계 대신 평단 대비 수익률 트레일링 기준선 3줄.
+   서버(/api/toss/positions)가 manual_lines[] 로 손절·본전 보호·트레일링 발동가를 내려 준다. */
+function renderTossManualCard(pos) {
+  const cur = pos.currency === 'KRW' ? 'KRW' : 'USD';
+  const open = openToss.has(pos.symbol);
+  const card = document.createElement('article');
+  card.className = 'toss-card is-manual' + (pos.excluded ? ' is-excluded' : '') + (open ? ' is-open' : '');
+  card.dataset.symbol = pos.symbol;
+
+  const head = document.createElement('header');
+  head.className = 'toss-head';
+  const title = document.createElement('div');
+  title.className = 'toss-title';
+  const h2 = document.createElement('h2');
+  h2.textContent = pos.name && pos.name !== pos.symbol ? pos.name : pos.symbol;
+  const sub = document.createElement('span');
+  sub.className = 'toss-sub mono';
+  sub.textContent = [pos.name !== pos.symbol ? pos.symbol : null, pos.market, `${fmtQty(pos.qty)}주`]
+    .filter(Boolean).join(' · ');
+  title.append(h2, sub);
+
+  const priceBox = document.createElement('div');
+  priceBox.className = 'toss-price';
+  const price = document.createElement('strong');
+  price.textContent = fmtPrice(pos.price, cur);
+  const priceCap = document.createElement('span');
+  priceCap.textContent = `현재가 · 평가 ${fmtMoney(pos.hold_value, cur)}`;
+  priceBox.append(price, priceCap);
+  head.append(title, priceBox);
+
+  const tags = document.createElement('div');
+  tags.className = 'toss-tags';
+  const stage = document.createElement('span');
+  stage.className = 'toss-tag is-stage';
+  stage.textContent = '직접 매수 트레일링';
+  tags.appendChild(stage);
+  if (pos.manual_return_pct !== null && pos.manual_return_pct !== undefined) {
+    const ret = document.createElement('span');
+    ret.className = 'toss-tag';
+    const rate = Number(pos.manual_return_pct);
+    ret.textContent = `${rate > 0 ? '+' : ''}${rate.toFixed(2)}%`;
+    tags.appendChild(ret);
+  }
+  if (pos.excluded) {
+    const off = document.createElement('span');
+    off.className = 'toss-tag is-off';
+    off.textContent = '매도 감시 제외';
+    tags.appendChild(off);
+  }
+  if (pos.block && !pos.excluded) {
+    const block = document.createElement('span');
+    block.className = 'toss-tag';
+    block.textContent = pos.block;
+    tags.appendChild(block);
+  }
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'toss-more';
+  more.setAttribute('aria-expanded', String(open));
+  more.setAttribute('aria-controls', 'tossBody-' + pos.symbol);
+  more.setAttribute('aria-label', `${pos.name || pos.symbol} 기준선 상세 ${open ? '접기' : '보기'}`);
+  const moreText = document.createElement('span');
+  moreText.textContent = '상세';
+  const moreChevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  moreChevron.setAttribute('viewBox', '0 0 24 24');
+  moreChevron.setAttribute('width', '12');
+  moreChevron.setAttribute('height', '12');
+  moreChevron.setAttribute('fill', 'none');
+  moreChevron.setAttribute('stroke', 'currentColor');
+  moreChevron.setAttribute('stroke-width', '2.8');
+  moreChevron.setAttribute('stroke-linecap', 'round');
+  moreChevron.setAttribute('stroke-linejoin', 'round');
+  moreChevron.setAttribute('aria-hidden', 'true');
+  moreChevron.innerHTML = '<path d="M6 9l6 6 6-6"/>';
+  more.append(moreText, moreChevron);
+  tags.appendChild(more);
+
+  const rows = pos.manual_lines || [];
+  const strip = document.createElement('div');
+  strip.className = 'toss-strip';
+  for (const row of rows) {
+    const cell = document.createElement('div');
+    cell.className = 'ts-cell' + (row.armed ? '' : ' is-dim');
+    const label = document.createElement('span');
+    label.className = 'ts-label';
+    label.textContent = row.label;
+    const level = document.createElement('strong');
+    level.className = 'ts-level';
+    level.textContent = row.level ? fmtPrice(row.level, cur) : '무장 전';
+    cell.append(label, level);
+    if (row.armed && row.gap_pct !== null && row.gap_pct !== undefined) {
+      const gap = document.createElement('small');
+      gap.className = Number(row.gap_pct) <= 0 ? 'gap-down' : 'gap-up';
+      gap.textContent = `${Number(row.gap_pct) > 0 ? '+' : ''}${Number(row.gap_pct).toFixed(1)}%`;
+      cell.appendChild(gap);
+    }
+    strip.appendChild(cell);
+  }
+
+  const table = document.createElement('table');
+  table.className = 'toss-tiers';
+  const thead = document.createElement('thead');
+  const hrow = document.createElement('tr');
+  for (const label of ['규칙', '기준', '발동가', '수량', '발동 시']) {
+    const th = document.createElement('th');
+    th.textContent = label;
+    hrow.appendChild(th);
+  }
+  thead.appendChild(hrow);
+  const tbody = document.createElement('tbody');
+  for (const row of rows) {
+    const tr = document.createElement('tr');
+    if (!row.armed) tr.className = 'is-dim';
+    const nameCell = document.createElement('td');
+    nameCell.textContent = row.label;
+    const basisCell = document.createElement('td');
+    basisCell.className = 'basis';
+    basisCell.textContent = row.basis || '';
+    const levelCell = document.createElement('td');
+    levelCell.className = 'num';
+    levelCell.textContent = row.level ? fmtPrice(row.level, cur) : '무장 전';
+    if (row.armed && row.gap_pct !== null && row.gap_pct !== undefined) {
+      const gap = document.createElement('small');
+      gap.className = Number(row.gap_pct) <= 0 ? 'gap-down' : 'gap-up';
+      gap.textContent = ` ${Number(row.gap_pct) > 0 ? '+' : ''}${Number(row.gap_pct).toFixed(1)}%`;
+      levelCell.appendChild(gap);
+    }
+    const qtyCell = document.createElement('td');
+    qtyCell.className = 'num';
+    qtyCell.textContent = `${row.qty}주`;
+    const modeCell = document.createElement('td');
+    modeCell.className = 'num amount';
+    modeCell.textContent = '시장가 전량';
+    tr.append(nameCell, basisCell, levelCell, qtyCell, modeCell);
+    tbody.appendChild(tr);
+  }
+  table.append(thead, tbody);
+  const tableWrap = document.createElement('div');
+  tableWrap.className = 'toss-tiers-wrap';
+  tableWrap.id = 'tossBody-' + pos.symbol;
+  tableWrap.appendChild(table);
+
+  const foot = document.createElement('p');
+  foot.className = 'toss-foot';
+  const total = document.createElement('b');
+  total.textContent = pos.manual_avg
+    ? `평단 ${fmtPrice(pos.manual_avg, cur)}${pos.manual_peak ? ` · 고점 ${fmtPrice(pos.manual_peak, cur)}` : ''}`
+    : '평단 확인 중';
+  foot.appendChild(total);
+  const noteTag = document.createElement('span');
+  noteTag.className = 'muted';
+  const peek = pos.manual_peak_pct !== null && pos.manual_peak_pct !== undefined
+    ? ` (${Number(pos.manual_peak_pct) > 0 ? '+' : ''}${Number(pos.manual_peak_pct).toFixed(2)}%)` : '';
+  noteTag.textContent = ` · 이평선 대신 % 트레일링 — 조건에 닿으면 잔여 정수주 전량 시장가${peek}`;
+  foot.appendChild(noteTag);
 
   more.addEventListener('click', () => {
     const nowOpen = !card.classList.contains('is-open');

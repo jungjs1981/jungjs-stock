@@ -300,16 +300,48 @@ def run(p, shots_only: bool) -> int:
             "Array.from(document.querySelectorAll('.toss-card table')).filter((t) => t.offsetParent !== null).length")
         strip_cells = page.evaluate(
             "Array.from(document.querySelectorAll('.toss-card .ts-cell')).filter((c) => c.offsetParent !== null).length")
+        manual_cards = page.locator(".toss-card.is-manual")
+        manual_tags = page.evaluate(
+            "Array.from(document.querySelectorAll('.toss-card.is-manual .toss-tag')).map((t) => t.textContent)")
+        manual_foot = page.evaluate(
+            "(document.querySelector('.toss-card.is-manual .toss-foot') || {}).textContent || ''")
+        manual_cells = page.evaluate(
+            "Array.from(document.querySelectorAll('.toss-card.is-manual .ts-label')).map((t) => t.textContent)")
+        manual_summary = page.evaluate(
+            "(document.querySelector('#tossSummary') || {}).textContent || ''")
         if not shots_only:
             check("토스 탭 가로 스크롤 없음(390)", no_h_overflow(page))
             # 2026-12-09 글자 크기 확대(이름 17px·예정가 14.5px·등락률 아랫줄)로 카드가 조금 높아져
-            # 5번째 종목은 살짝 스크롤해야 보인다. 4종목 이상을 첫 화면 기준으로 둔다.
-            check("토스 종목 4종목 이상 첫 화면에", toss_names_in_first >= len(TOSS_SYMBOLS) - 1,
+            # 카드 한 장이 더 늘어(직접 매수 카드) 첫 화면에는 3종목 이상만 보인다.
+            check("토스 종목 3종목 이상 첫 화면에", toss_names_in_first >= 3,
                   f"{toss_names_in_first}/{len(TOSS_SYMBOLS)}")
             check("토스 카드 표는 기본 접힘", open_tables == 0, str(open_tables))
-            check("토스 1·2·3차 예정가 15칸 노출", strip_cells == 3 * len(TOSS_SYMBOLS), str(strip_cells))
+            check("토스 예정가 칸 = 종목당 3칸", strip_cells == 3 * len(TOSS_SYMBOLS), str(strip_cells))
+            # 직접 매수 종목 카드 — 이평선 단계 대신 손절·본전 보호·트레일링 3줄
+            check("직접 매수 카드 1개", manual_cards.count() == 1, str(manual_cards.count()))
+            check("직접 매수 태그", "직접 매수 트레일링" in " ".join(manual_tags),
+                  json.dumps(manual_tags, ensure_ascii=False))
+            check("직접 매수 기준선 3줄", manual_cells == ["손절", "본전 보호", "트레일링"],
+                  json.dumps(manual_cells, ensure_ascii=False))
+            check("직접 매수 카드 평단 표시", "평단" in manual_foot, manual_foot[:60])
+            check("직접 매수 종목은 합계에서 안내", "직접 매수" in manual_summary and "% 트레일링" in manual_summary,
+                  manual_summary[:80])
         shoot(page, "62-auto-mobile-390-toss-top.png")
         shoot(page, "63-auto-mobile-390-toss-full.png", full=True)
+        # 직접 매수 카드 상세 펼치기 — 표에 손절·본전·트레일링 3줄, 발동 시 '시장가 전량'
+        if manual_cards.count():
+            manual_cards.first.locator(".toss-more").click()
+            page.wait_for_timeout(300)
+            rows = page.evaluate(
+                "Array.from(document.querySelectorAll('.toss-card.is-manual .toss-tiers tbody tr'))"
+                ".map((tr) => tr.textContent)")
+            if not shots_only:
+                check("직접 매수 상세 3줄", len(rows) == 3, str(len(rows)))
+                check("직접 매수 발동은 시장가 전량", all("시장가 전량" in r for r in rows),
+                      json.dumps(rows, ensure_ascii=False)[:120])
+            shoot(page, "62b-auto-mobile-390-toss-manual-open.png")
+            manual_cards.first.locator(".toss-more").click()
+            page.wait_for_timeout(200)
         toss_h = page.evaluate("document.documentElement.scrollHeight")
         print(f"  · 토스 페이지 높이 {toss_h}px")
 
@@ -415,9 +447,20 @@ def run(p, shots_only: bool) -> int:
         cfg_ai.locator('summary').click()
         page.wait_for_timeout(400)
         if not shots_only:
-            check("토스 항목 6개", cfg_toss.locator('.cfg-input-el').count() == 6)
+            check("토스 항목 9개", cfg_toss.locator('.cfg-input-el').count() == 9,
+                  str(cfg_toss.locator('.cfg-input-el').count()))
             check("토스 비상 손절 -15",
                   cfg_toss.locator('#cfg-toss-TOSS_EMERGENCY_STOP_PCT').input_value() == "-15")
+            check("토스 직접 매수 손절 -8",
+                  cfg_toss.locator('#cfg-toss-TOSS_MANUAL_STOP_PCT').input_value() == "-8")
+            check("토스 본전 무장 2",
+                  cfg_toss.locator('#cfg-toss-TOSS_MANUAL_BREAKEVEN_ARM_PCT').input_value() == "2")
+            check("토스 본전 보호선 0.6",
+                  cfg_toss.locator('#cfg-toss-TOSS_MANUAL_BREAKEVEN_FLOOR_PCT').input_value() == "0.6")
+            check("토스 트레일링 시작 3",
+                  cfg_toss.locator('#cfg-toss-TOSS_MANUAL_TRAILING_START_PCT').input_value() == "3")
+            check("토스 트레일링 하락폭 1.5",
+                  cfg_toss.locator('#cfg-toss-TOSS_MANUAL_TRAILING_DROP_PCT').input_value() == "1.5")
             check("빗썸 AI 1건 매수 5500",
                   cfg_ai.locator('#cfg-bithumb-ai-AI_TRADE_AMOUNT_KRW').input_value() == "5500")
             check("빗썸 AI 손절 -2",

@@ -68,6 +68,75 @@
    "bars_1d": 125
   },
   {
+   "symbol": "218410",
+   "name": "RFHIC",
+   "market": "KR",
+   "currency": "KRW",
+   "status": "watching",
+   "qty": "21.000000",
+   "int_qty": 21,
+   "price": "67500",
+   "price_at": "2026-12-10T15:00:00+09:00",
+   "hold_value": "1417500",
+   "base_qty": 21,
+   "sold_qty": 0,
+   "stage": null,
+   "stage_label": "직접 매수 트레일링",
+   "block": "정규장 아님 — 수익률 트레일링 판정은 정규장에서",
+   "floor_below": null,
+   "excluded": false,
+   "session": "afterMarket",
+   "tiers": [],
+   "total_amount": null,
+   "chart_error": null,
+   "ma_at": null,
+   "bars_1h": null,
+   "bars_1d": null,
+   "manual": true,
+   "manual_avg": "67300",
+   "manual_return_pct": "0.30",
+   "manual_peak": "68400",
+   "manual_peak_pct": "1.63",
+   "manual_breakeven_armed": false,
+   "manual_trailing_armed": false,
+   "manual_rules": {
+    "stop_pct": "8",
+    "breakeven_arm_pct": "2",
+    "breakeven_floor_pct": "0.6",
+    "trailing_start_pct": "3",
+    "trailing_drop_pct": "1.5"
+   },
+   "manual_lines": [
+    {
+     "key": "stop",
+     "label": "손절",
+     "basis": "평단 -8",
+     "level": "61916",
+     "armed": true,
+     "qty": 21,
+     "gap_pct": "-8.27"
+    },
+    {
+     "key": "breakeven",
+     "label": "본전 보호",
+     "basis": "+2 무장 → +0.6 이탈",
+     "level": "67703.8",
+     "armed": false,
+     "qty": 21,
+     "gap_pct": "0.3"
+    },
+    {
+     "key": "trailing",
+     "label": "트레일링",
+     "basis": "+3 무장 → 고점 -1.5",
+     "level": null,
+     "armed": false,
+     "qty": 21,
+     "gap_pct": null
+    }
+   ]
+  },
+  {
    "symbol": "AAPL",
    "name": "AAPL",
    "market": "US",
