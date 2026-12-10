@@ -3,12 +3,12 @@
  "defaults": [
   "000660.KS",
   "247540.KQ",
-  "AAPL",
   "032830.KS",
   "068270.KS",
   "034730.KS",
   "028260.KS",
-  "V"
+  "V",
+  "MA"
  ],
  "universe": [
   "000660.KS",
@@ -41,10 +41,7 @@
   "203650.KQ",
   "158430.KQ",
   "062970.KQ",
-  "AAPL",
-  "GOOGL",
   "META",
-  "INTC",
   "V",
   "MA",
   "WMT",
@@ -156,13 +153,29 @@
   "047050.KS"
  ],
  "_auto": {
-  "updatedAt": "2026-12-10T18:22:10+09:00",
+  "updatedAt": "2026-12-11T07:30:28+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 143,
+  "kept": 140,
   "addedCount": 0,
-  "removedCount": 0,
+  "removedCount": 3,
   "added": [],
-  "removed": [],
+  "removed": [
+   {
+    "symbol": "AAPL",
+    "name": "Apple Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 42.8 중립"
+   },
+   {
+    "symbol": "GOOGL",
+    "name": "Alphabet Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 38.5 중립"
+   },
+   {
+    "symbol": "INTC",
+    "name": "Intel Corporation",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 38.7 중립"
+   }
+  ],
   "floorKept": [],
   "noData": 0
  }
