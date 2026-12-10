@@ -51,7 +51,8 @@
   /* ─────────────────────────── 초기화 ─────────────────────────── */
   function init() {
     ['wHoldGrid', 'wWatchGrid', 'wSummary', 'wUpdated', 'wGuide', 'wHoldCount', 'wWatchCount',
-      'wHoldSection', 'wWatchSection', 'wLoading', 'wEmpty', 'watchlistLayout', 'wMarketSeg', 'wLive'].forEach((id) => { els[id] = $(id); });
+      'wHoldSection', 'wWatchSection', 'wLoading', 'wEmpty', 'watchlistLayout', 'wMarketSeg', 'wLive',
+      'wTossBar'].forEach((id) => { els[id] = $(id); });
     if (!els.wHoldGrid) return;
 
     state.market = savedMarket();
@@ -224,10 +225,91 @@
     fillSection(els.wWatchSection, els.wWatchGrid, els.wWatchCount, watching,
       state.market === 'all' ? '지켜보는 종목이 없습니다.' : `${MARKET_NAME[state.market]} 지켜보는 종목이 없습니다.`);
     if (els.wSummary) els.wSummary.innerHTML = summaryHtml(items, summarize(items));
+    if (els.wTossBar) {
+      const html = tossBarHtml(data.toss);
+      els.wTossBar.innerHTML = html;
+      els.wTossBar.hidden = !html;
+    }
     paintMarket(all);
     paintState(items);
     paintLive();
     requestLive();
+  }
+
+  /* ─────────────────── 내 토스 보유(평단·수량·평가손익) ───────────────────
+     토스증권 계좌에서 산 종목은 오라클 서버가 item.toss 에 값(숫자)을 담아 보낸다.
+     양자주 탭(quantum.js)의 보유 줄과 같은 모양으로 그린다. */
+  function moneyText(v, currency, signed) {
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    const abs = Math.abs(v);
+    const sign = v < 0 ? '−' : (signed && v > 0 ? '+' : '');
+    if (currency === 'KRW') return sign + Math.round(abs).toLocaleString('ko-KR') + '원';
+    const digits = signed ? 2 : (abs >= 1 ? 2 : 4);
+    return sign + '$' + abs.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+
+  /** 수량 — 107.165069 → '107.17주', 116 → '116주', 0.186634 → '0.1866주' */
+  function qtyText(v) {
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    const abs = Math.abs(v);
+    const digits = abs >= 1000 ? 0 : abs >= 1 ? 2 : 4;
+    return v.toLocaleString('ko-KR', { minimumFractionDigits: 0, maximumFractionDigits: digits }) + '주';
+  }
+
+  /** 카드의 '내 평단 · 평가손익' 줄 — 토스 값이 없으면 빈 문자열 */
+  function ownHtml(h) {
+    if (!h || (h.avgPrice == null && h.profit == null)) return '';
+    const rate = h.profitRate;
+    const profit = h.profit;
+    const cls = U.dirClass(profit);
+    const day = h.dayProfit == null ? ''
+      : ` · 오늘 ${moneyText(h.dayProfit, h.currency, true)}${h.dayRate == null ? '' : ' (' + U.fmtPercent(h.dayRate) + ')'}`;
+    const title = `토스증권 보유 · ${qtyText(h.qty)} · 평단 ${moneyText(h.avgPrice, h.currency, false)}`
+      + ` · 평가손익 ${moneyText(profit, h.currency, true)}${rate == null ? '' : ' (' + U.fmtPercent(rate) + ')'}`
+      + ' · 수수료·세금 차감 후' + day;
+    return `<div class="qown" title="${U.escapeHtml(title)}">
+        <div class="qown-top">
+          <span class="qown-k">내 평단</span>
+          <b>${moneyText(h.avgPrice, h.currency, false)}</b>
+          <span class="qown-qty">${qtyText(h.qty)}</span>
+        </div>
+        <div class="qown-pnl ${cls}">
+          <span class="qown-k">평가손익</span>
+          <b>${moneyText(profit, h.currency, true)}</b>
+          <em>${rate === null || rate === undefined ? '—' : U.fmtPercent(rate)}</em>
+        </div>
+      </div>`;
+  }
+
+  /** 'HH:MM' — 토스 응답 시각(ISO)을 짧게 */
+  function clockText(iso) {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    const p = (n) => String(n).padStart(2, '0');
+    return p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  /** 상단 토스 보유 합산 바 — 서버 payload.toss (로그인 + 보유가 있을 때만) */
+  function tossBarHtml(toss) {
+    if (!toss || !toss.available || !Number(toss.count)) return '';
+    const t = toss.totals || {};
+    const num = (v) => {
+      if (v === null || v === undefined || v === '') return null;
+      const n = Number(v);
+      return isFinite(n) ? n : null;
+    };
+    const bits = [`<span class="qtoss-head">💼 토스 보유 <b>${Number(toss.count)}</b>종목</span>`];
+    const krw = num(t.profit_loss_after_cost_krw) !== null ? num(t.profit_loss_after_cost_krw) : num(t.profit_loss_krw);
+    const usd = num(t.profit_loss_after_cost_usd) !== null ? num(t.profit_loss_after_cost_usd) : num(t.profit_loss_usd);
+    if (krw !== null) {
+      bits.push(`<span class="qtoss-pnl ${U.dirClass(krw)}"><span class="qtoss-k">평가손익</span>`
+        + `<b>${moneyText(krw, 'KRW', true)}</b></span>`);
+    }
+    if (usd !== null) {
+      bits.push(`<span class="qtoss-pnl ${U.dirClass(usd)}"><b>${moneyText(usd, 'USD', true)}</b></span>`);
+    }
+    if (toss.at) bits.push(`<span class="qtoss-at">${U.escapeHtml(clockText(toss.at))} 기준</span>`);
+    return bits.join('');
   }
 
   /** 요약 칩 숫자 — 서버 summary 와 같은 규칙을 지금 보이는 종목으로 다시 센다 */
@@ -405,12 +487,16 @@
     const s1 = item.support1 || {};
     const s2 = item.support2 || {};
     const hold = !!item.holding;
+    const own = item.tossHolding ? item.toss : null;
     const badges = [];
     if (hold) badges.push('<span class="qtag qtag-hold">보유</span>');
+    if (item.tossHolding) {
+      badges.push('<span class="qtag qtag-toss" title="토스증권 계좌에서 자동으로 들어온 종목 — 전량 매도하면 빠집니다">토스</span>');
+    }
     if (item.note) badges.push(`<span class="qtag qtag-note">${U.escapeHtml(item.note)}</span>`);
 
     return `<article class="qcard" role="listitem" tabindex="0" data-symbol="${U.escapeHtml(item.symbol)}"
-        data-tone="${tone}" data-holding="${hold ? 'true' : 'false'}"
+        data-tone="${tone}" data-holding="${hold ? 'true' : 'false'}" data-toss="${item.tossHolding ? 'true' : 'false'}"
         aria-label="${U.escapeHtml(item.name || item.symbol)} ${U.escapeHtml(item.symbol)} 상세 차트 열기">
       <div class="qcard-top">
         <div class="qid">
@@ -427,10 +513,11 @@
         <div class="qstatus tone-${tone}" title="${U.escapeHtml(st.hint || '')}">
           <span class="qdot" aria-hidden="true"></span>${U.escapeHtml(st.label || '—')}
         </div>
-        <button type="button" class="w-del" data-remove="${U.escapeHtml(item.symbol)}"
-          aria-label="${U.escapeHtml(item.name || item.symbol)} 관심종목에서 빼기" title="관심종목에서 빼기">×</button>
+        ${item.tossHolding ? '' : `<button type="button" class="w-del" data-remove="${U.escapeHtml(item.symbol)}"
+          aria-label="${U.escapeHtml(item.name || item.symbol)} 관심종목에서 빼기" title="관심종목에서 빼기">×</button>`}
       </div>
 
+      ${ownHtml(own)}
       ${item.pick ? `<p class="w-pick"><span class="w-pick-k">추천 사유</span>${U.escapeHtml(item.pick)}</p>` : ''}
       ${item.backtest ? U.backtestHtml(item.backtest, 'w-bt') : ''}
 

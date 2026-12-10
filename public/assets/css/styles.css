@@ -1078,6 +1078,7 @@ body[data-tab="quantum"] .topbar-main .topbar-right { margin-left: 0; }
   padding: 1px 6px; border-radius: 999px; white-space: nowrap;
 }
 .qtag-hold { color: #fff; background: linear-gradient(135deg, #4c8dff 0%, #8b5cf6 100%); }
+.qtag-toss { color: #fff; background: linear-gradient(135deg, #22b8a6 0%, #2f8be0 100%); }
 .qtag-note { color: var(--muted); background: var(--panel-2); border: 1px solid var(--border-soft); }
 
 .qquote { display: flex; flex-direction: column; align-items: flex-end; flex: 0 0 auto; }

@@ -356,7 +356,7 @@ def run(p) -> int:
 
         # ── 종수 관심종목 탭 ───────────────────────────────────
         page.click("#tabWatchlist")
-        page.wait_for_selector("#wHoldGrid .qcard", timeout=20000)
+        page.wait_for_selector("#wWatchGrid .qcard", timeout=20000)
         page.wait_for_timeout(900)
         check_overflow(page, "관심종목 탭")
         expect_sizes(page, "관심종목", [

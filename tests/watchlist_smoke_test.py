@@ -8,7 +8,9 @@ public/ 을 로컬로 띄워 Playwright(Chromium)로 종수 관심종목 탭을 
   · 상단 시장 필터(전체 / 🇰🇷 국내 / 🇺🇸 미국)가 보유·지켜보는 섹션과 요약 칩을 함께 거르는지
     — 기본 '전체 12', '국내 2'(두산에너빌리티·펩트론), '미국 10', 각 시장 안에서도 매수 타이밍 순인지
     — group 없는 종목(005930.KS·AAPL·currency KRW)도 심볼·통화로 국내/미국이 갈리는지
-  · 보유 1종목(두산에너빌리티 — 보유 배지·강조) / 지켜보는 11종목(펩트론 + 미국 바이오 4 + 미국 3테마 6)이 섞이지 않고 나뉘는지
+  · 정적 watchlist.json 에는 보유가 없다(2026-12-10 두산에너빌리티 전량 매도 — 보유는 토스 계좌에서 서버가 넣는다)
+    → 로그인 전에는 보유 섹션이 숨고, 지켜보는 12종목(두산에너빌리티 + 펩트론 + 미국 바이오 4 + 미국 3테마 6)만 보인다
+  · 두산에너빌리티 카드에 '정찰병 1주' 메모가 없고 보유 배지도 없는지
   · 미국 바이오 4종목(VRTX·GILD·LLY·CORT)과 미국 3테마 6종목 카드에 추천 사유 한 줄·테마 배지가 보이는지
   · 카드마다 현재가·등락률·상태 배지·1차 예상 저점/2차 바닥·MA5/MA20/RSI14·
     6개월 스파크라인이 있는지 (국내는 원, 미국은 달러 표기)
@@ -142,7 +144,11 @@ def main() -> int:
     items = data.get("items") or []
     by_sym = {i.get("symbol"): i for i in items}
     check("watchlist.json 에 12종목", data.get("count") == 12 and len(items) == 12, str(len(items)))
-    check("두산에너빌리티 034020.KS = 보유", bool(by_sym.get("034020.KS", {}).get("holding")))
+    check("두산에너빌리티 034020.KS = 미보유(전량 매도)", by_sym.get("034020.KS", {}).get("holding") is False)
+    check("두산에너빌리티 '정찰병 1주' 메모 제거", not by_sym.get("034020.KS", {}).get("note"),
+          str(by_sym.get("034020.KS", {}).get("note")))
+    check("정적 데이터에 보유 종목 없음(보유는 토스 서버가 넣는다)", not any(i.get("holding") for i in items),
+          json.dumps([i.get("symbol") for i in items if i.get("holding")]))
     check("펩트론 087010.KQ = 미보유", by_sym.get("087010.KQ", {}).get("holding") is False)
     check("미국 바이오 4종목(VRTX·GILD·LLY·CORT) = 미보유", all(
         by_sym.get(s, {}).get("holding") is False for s in BIO), json.dumps(
@@ -236,7 +242,7 @@ def main() -> int:
             == "stock,coin,quantum,watchlist")
 
         page.click("#tabWatchlist")
-        page.wait_for_selector("#wHoldGrid .qcard", timeout=8000)
+        page.wait_for_selector("#wWatchGrid .qcard", timeout=8000)
         page.wait_for_timeout(600)
         check("관심종목 탭 활성", page.locator("#tabWatchlist").get_attribute("aria-selected") == "true")
         check("관심종목 화면 보임", page.locator("#watchlistLayout").is_visible()
@@ -246,8 +252,9 @@ def main() -> int:
         # ── 2) 카드 구성 ──────────────────────────────────────────
         hold_syms = page.evaluate("Array.from(document.querySelectorAll('#wHoldGrid .qcard')).map(c=>c.dataset.symbol)")
         watch_syms = page.evaluate("Array.from(document.querySelectorAll('#wWatchGrid .qcard')).map(c=>c.dataset.symbol)")
-        check("보유 카드 = 두산에너빌리티", hold_syms == exp_hold, json.dumps(hold_syms))
-        check("지켜보는 카드 11종목(펩트론 + 미국 바이오 4 + 미국 3테마 6) 매수 타이밍 순",
+        check("보유 카드 = 없음(로그인 전 정적 목록)", hold_syms == exp_hold, json.dumps(hold_syms))
+        check("보유 섹션 숨김(정적 목록)", page.locator("#wHoldSection").is_hidden())
+        check("지켜보는 카드 12종목(두산에너빌리티 + 펩트론 + 미국 바이오 4 + 미국 3테마 6) 매수 타이밍 순",
               watch_syms == exp_watch, json.dumps(watch_syms))
         ranks = [tone_rank(by_sym.get(s)) for s in watch_syms]
         check("지켜보는 카드 — 상태 순서 buy → watch → wait → hot → avoid",
@@ -309,8 +316,7 @@ def main() -> int:
               theme_tags.count("미국 바이오") == 4 and theme_tags.count("방산·우주") == 2
               and theme_tags.count("AI 전력") == 2 and theme_tags.count("사이버보안") == 2,
               json.dumps(theme_tags, ensure_ascii=False))
-        check("보유 배지 = 보유 카드", page.locator("#wHoldGrid .qtag-hold").count() == len(exp_hold)
-              and page.locator("#wWatchGrid .qtag-hold").count() == 0)
+        check("정적 목록에는 보유 배지 0개(두산 포함)", page.locator("#watchlistLayout .qtag-hold").count() == 0)
         check("보유 카드 강조 표시", page.locator('#wHoldGrid .qcard[data-holding="true"]').count() == len(exp_hold))
 
         parts = page.evaluate("""() => {
@@ -382,11 +388,11 @@ def main() -> int:
         check("국내 필터 — 선택 표시·aria-pressed", page.evaluate(
             "document.querySelector('#wMarketSeg button[data-market=\\\"kr\\\"]').classList.contains('active')")
             and page.get_attribute('#wMarketSeg button[data-market="kr"]', 'aria-pressed') == "true")
-        check("국내 필터 — 보유 두산에너빌리티 · 지켜보는 펩트론만",
+        check("국내 필터 — 보유 없음 · 지켜보는 두산에너빌리티·펩트론",
               h_kr == exp_hold_kr and w_kr == exp_watch_kr,
               json.dumps({"hold": h_kr, "watch": w_kr}, ensure_ascii=False))
-        check("국내 필터 — 섹션 개수 1·1", page.locator("#wHoldCount").inner_text() == "1"
-              and page.locator("#wWatchCount").inner_text() == "1",
+        check("국내 필터 — 섹션 개수 0·2 · 보유 섹션 숨김", page.locator("#wHoldCount").inner_text() == "0"
+              and page.locator("#wWatchCount").inner_text() == "2" and page.locator("#wHoldSection").is_hidden(),
               f"{page.locator('#wHoldCount').inner_text()}·{page.locator('#wWatchCount').inner_text()}")
         check("국내 필터 — 요약 칩 총 2종목", "총 2 종목" in summary_text() or "총 2종목" in summary_text(), summary_text())
         kr_prices = page.evaluate("Array.from(document.querySelectorAll('#watchlistLayout .qprice')).map(e=>e.textContent.trim())")
@@ -434,10 +440,10 @@ def main() -> int:
         page.click('#wMarketSeg button[data-market="all"]')
         page.wait_for_timeout(400)
         h_all, w_all = visible_cards()
-        check("전체 필터 — 보유 1 + 지켜보는 11 복귀", h_all == exp_hold and w_all == exp_watch,
+        check("전체 필터 — 보유 0 + 지켜보는 12 복귀", h_all == exp_hold and w_all == exp_watch,
               json.dumps({"hold": h_all, "watch": w_all}, ensure_ascii=False))
-        check("전체 필터 — 두 섹션 다시 보이고 요약 총 12종목",
-              page.locator("#wHoldSection").is_visible() and page.locator("#wWatchSection").is_visible()
+        check("전체 필터 — 지켜보는 섹션 보이고(보유는 로그인 전 숨김) 요약 총 12종목",
+              page.locator("#wHoldSection").is_hidden() and page.locator("#wWatchSection").is_visible()
               and ("총 12 종목" in summary_text() or "총 12종목" in summary_text()), summary_text())
 
         # group 없는 종목도 심볼·통화로 국내/미국이 갈린다 (서버에서 직접 검색해 넣은 삼성전자 등)
@@ -489,7 +495,7 @@ def main() -> int:
             mp.goto(base, wait_until="networkidle")
             mp.wait_for_timeout(1500)
             mp.click("#tabWatchlist")
-            mp.wait_for_selector("#wHoldGrid .qcard", timeout=8000)
+            mp.wait_for_selector("#wWatchGrid .qcard", timeout=8000)
             mp.wait_for_timeout(500)
             overflow = mp.evaluate("document.documentElement.scrollWidth - window.innerWidth")
             check(f"모바일 {w}px 가로 오버플로 없음", overflow <= 1, f"overflow={overflow}")

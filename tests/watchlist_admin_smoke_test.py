@@ -187,7 +187,7 @@ def main() -> int:
         page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
         page.goto(base, wait_until="networkidle")
         page.click("#tabWatchlist")
-        page.wait_for_selector("#wHoldGrid .qcard")
+        page.wait_for_selector("#wWatchGrid .qcard")
         page.wait_for_timeout(800)
 
         check("검색창·검색 버튼 표시", page.locator("#wSearchInput").is_visible()
@@ -203,7 +203,7 @@ def main() -> int:
               and "구글 로그인" in page.locator("#wResults").inner_text(),
               page.locator("#wResults").inner_text())
 
-        first = page.locator("#wHoldGrid .qcard").first
+        first = page.locator("#wWatchGrid .qcard").first
         sym0 = first.get_attribute("data-symbol")
         first.locator(".w-del").click()
         page.wait_for_timeout(400)
@@ -211,7 +211,7 @@ def main() -> int:
               and "로그인" in page.locator("#wToast").inner_text(),
               page.locator("#wToast").inner_text())
         check("로그인 전 × → 카드 그대로·상세로 이동 안 함",
-              page.locator("#wHoldGrid .qcard").count() == 1 and page.evaluate("location.hash") == "",
+              page.locator("#wWatchGrid .qcard").count() == total and page.evaluate("location.hash") == "",
               page.evaluate("location.hash"))
         page.screenshot(path=os.path.join(SHOTS, "60-watchlist-admin-signedout.png"), full_page=True)
 

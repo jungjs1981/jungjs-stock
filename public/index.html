@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="preconnect" href="https://api.bithumb.com" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="assets/css/styles.css?v=20261210-7" />
+<link rel="stylesheet" href="assets/css/styles.css?v=20261210-8" />
 <script>
   // 첫 페인트 전에 테마를 정해 깜빡임을 막습니다.
   try {
@@ -450,7 +450,7 @@
     </section>
   </main>
 
-  <!-- ── 본문: ⭐ 종수 관심종목 탭 (두산에너빌리티·펩트론 저점·지지선 현황) ── -->
+  <!-- ── 본문: ⭐ 종수 관심종목 탭 (보유=토스 계좌 자동 + 지켜보는 종목의 저점·지지선 현황) ── -->
   <main class="layout watchlist-layout" id="watchlistLayout" role="tabpanel" aria-labelledby="tabWatchlist" hidden>
     <section class="main-panel" id="watchlistPanel" tabindex="-1">
       <header class="q-head">
@@ -489,10 +489,13 @@
 
       <div id="wSummary" class="q-summary" aria-label="관심종목 요약"></div>
 
+      <!-- 💼 토스 보유 합산 평가손익 (로그인 & 보유가 있을 때만) -->
+      <div id="wTossBar" class="qtoss" aria-label="토스 보유 종목 합산 평가손익" hidden></div>
+
       <section class="q-section" id="wHoldSection" aria-labelledby="wHoldTitle">
         <header class="q-section-head">
           <h2 id="wHoldTitle">💼 보유 종목<span id="wHoldCount" class="count">0</span></h2>
-          <p class="q-section-sub">들고 있는 종목 — 1차 예상 저점(20일선)까지 거리</p>
+          <p class="q-section-sub">토스증권에서 산 종목이 자동으로 뜹니다 — 1차 예상 저점(20일선)까지 거리</p>
         </header>
         <div id="wHoldGrid" class="q-grid" role="list"></div>
       </section>
@@ -509,8 +512,8 @@
       <p class="q-empty" id="wEmpty" hidden></p>
       <p class="q-note muted">
         지지선은 이동평균(20일)과 최근 저점으로 계산한 참고 값입니다. 카드를 누르면 그 종목의 상세 차트로 이동합니다.
-        위 검색창에서 종목을 찾아 <b>+ 추가</b>, 카드 오른쪽 <b>×</b> 로 빼면 구글 로그인 기준으로
-        폰·PC에 같이 저장됩니다.
+        <b>💼 보유 종목</b>은 토스증권 계좌에서 산 종목(양자주 제외)이 자동으로 들어오고, 전량 매도하면 빠집니다.
+        위 검색창에서 종목을 찾아 <b>+ 추가</b>, 카드 오른쪽 <b>×</b> 로 직접 넣고 뺄 수 있습니다(구글 로그인 기준 폰·PC 공통).
       </p>
 
       <div class="w-toast" id="wToast" role="status" aria-live="polite" hidden>
@@ -536,7 +539,7 @@
 <script src="assets/js/app.js?v=20261210-5"></script>
 <script src="assets/js/coinview.js?v=20261210-4"></script>
 <script src="assets/js/quantum.js?v=20261210-5"></script>
-<script src="assets/js/watchlist.js?v=20261210-6"></script>
+<script src="assets/js/watchlist.js?v=20261210-7"></script>
 <script src="assets/js/live.js?v=20261210-1"></script>
 <!-- 한투 보유 종목(로그인한 브라우저만) — 모듈이라 기존 스크립트 로딩을 막지 않는다 -->
 <script type="module" src="assets/js/holdings.js?v=20261209-3"></script>

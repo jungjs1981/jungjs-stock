@@ -628,7 +628,8 @@ def main() -> int:
               and page.locator("#stockLayout").is_hidden() and page.locator("#quantumLayout").is_hidden())
         w_hold = page.locator("#wHoldGrid .qcard").count()
         w_watch = page.locator("#wWatchGrid .qcard").count()
-        check("관심종목 보유 1 · 지켜보는 11", w_hold == 1 and w_watch == 11, f"{w_hold}/{w_watch}")
+        check("관심종목 보유 0(로그인 전 정적) · 지켜보는 12", w_hold == 0 and w_watch == 12, f"{w_hold}/{w_watch}")
+        check("관심종목 보유 섹션 숨김(정적 목록)", page.locator("#wHoldSection").is_hidden())
         check("관심종목 카드 심볼 — 보유 먼저, 각 섹션 매수 타이밍 순", page.evaluate(
             "Array.from(document.querySelectorAll('#watchlistLayout .qcard')).map(c=>c.dataset.symbol).join(',')")
             == ",".join(watchlist_timing_order()),
@@ -660,7 +661,8 @@ def main() -> int:
               && /MA5/.test(ind.textContent) && /MA20/.test(ind.textContent) && /RSI/.test(ind.textContent);
           });
         }"""))
-        check("관심종목 보유 배지 1개", page.locator("#watchlistLayout .qtag-hold").count() == 1)
+        check("관심종목 보유 배지 0개(정적 목록)", page.locator("#watchlistLayout .qtag-hold").count() == 0)
+        check("관심종목 토스 배지도 0개(로그인 전)", page.locator("#watchlistLayout .qtag-toss").count() == 0)
         page.screenshot(path=os.path.join(SHOTS, "10c-watchlist-tab.png"), full_page=True)
         page.click("#tabStock")
         page.wait_for_timeout(700)
