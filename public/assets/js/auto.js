@@ -593,6 +593,9 @@ function renderKisCard(h) {
     const stopUnit = document.createElement('span');
     stopUnit.className = 'kis-unit';
     stopUnit.textContent = '%';
+    // mousedown 기본동작을 막아 입력칸의 focus 를 유지한다 — blur 의 '양수→−' 보정과
+    // ± 클릭이 겹쳐 두 번 뒤집히는 일을 막는다.
+    sign.addEventListener('mousedown', (e) => e.preventDefault());
     sign.addEventListener('click', () => {
       const raw = cfgSignText(stopInput.value).trim();
       const num = Number(raw);
@@ -1055,13 +1058,13 @@ function renderCard(bot) {
 }
 
 /* ── 토스 종목 그리기 ───────────────────────────────────────── */
-function renderToss(data) {
+function renderToss(data, force = false) {
   const list = data.positions || [];
   lastDataToss = data;
   if (els.tossCount) els.tossCount.textContent = String(list.length);
   if (els.tabTossCount) els.tabTossCount.textContent = String(list.length);
   // 손절 규칙을 고치는 중이면 10초 갱신이 입력·펼침을 지우지 않게 그리지 않는다.
-  if (tossRuleEditing) return;
+  if (tossRuleEditing && !force) return;
   // 보유에서 빠진 종목의 펼침 상태는 버린다
   const held = new Set(list.map((p) => p.symbol));
   for (const sym of [...openToss]) if (!held.has(sym)) openToss.delete(sym);
@@ -1352,7 +1355,7 @@ function renderTossManualCard(pos) {
     ruleBtn.setAttribute('aria-expanded', String(tossRuleEditing === pos.symbol));
     ruleBtn.addEventListener('click', () => {
       tossRuleEditing = tossRuleEditing === pos.symbol ? '' : pos.symbol;
-      renderToss(lastDataToss || { positions: tossPositions });
+      renderToss(lastDataToss || { positions: tossPositions }, true);
       if (tossRuleEditing) {
         const next = els.tossGrid && els.tossGrid.querySelector(
           `.toss-card[data-symbol="${pos.symbol}"] .kis-stop`);
@@ -1520,6 +1523,8 @@ function tossRuleEditor(pos) {
   const unit = document.createElement('span');
   unit.className = 'kis-unit';
   unit.textContent = '%';
+  // ± 클릭이 blur 의 '양수→−' 보정과 겹쳐 두 번 뒤집히지 않게 focus 를 유지한다.
+  sign.addEventListener('mousedown', (e) => e.preventDefault());
   sign.addEventListener('click', () => {
     const raw = cfgSignText(input.value).trim();
     const num = Number(raw);
@@ -1562,7 +1567,7 @@ function tossRuleEditor(pos) {
   cancelBtn.textContent = '닫기';
   cancelBtn.addEventListener('click', () => {
     tossRuleEditing = '';
-    renderToss(lastDataToss || { positions: tossPositions });
+    renderToss(lastDataToss || { positions: tossPositions }, true);
   });
   actions.append(saveBtn, resetBtn, cancelBtn);
   editor.appendChild(actions);

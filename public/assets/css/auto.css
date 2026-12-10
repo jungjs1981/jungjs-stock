@@ -893,3 +893,16 @@
 .kis-edit.toss-rule-btn { margin-left: auto; }
 .toss-editor { margin-top: 2px; }
 .toss-editor[hidden] { display: none; }
+
+/* 탭 3개(봇 제어·한투 종목·토스 종목) — 390px 에서도 한 줄로 */
+.auto-tabsbar { flex-wrap: nowrap; }
+.auto-tab, .auto-tab-link { white-space: nowrap; }
+.auto-tab .tab-count { flex: 0 0 auto; }
+@media (max-width: 720px) {
+  .auto-tabsbar { gap: 3px; }
+  .auto-tab { padding: 0 7px; font-size: 14px; }
+  .auto-tab .tab-count { font-size: 12.5px; padding: 0 5px; }
+}
+@media (max-width: 390px) {
+  .auto-tab { padding: 0 5px; font-size: 13.5px; }
+}
