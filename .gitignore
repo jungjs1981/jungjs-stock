@@ -20,3 +20,4 @@ tests/fixtures/auto-bots.json
 tests/fixtures/auto-toss.json
 tests/fixtures/auto-order-config.json
 tests/fixtures/auto-bot-configs.json
+tests/fixtures/auto-kis.json
