@@ -1494,7 +1494,9 @@ function tossRuleEditor(pos) {
 
   const lead = document.createElement('p');
   lead.className = 'kis-lead';
-  lead.textContent = `지금 평단 ${rule.stop_label} (봇 기본 ${rule.default_label}) — 보유 기간 제한 없음`;
+  lead.textContent = (rule.is_overridden
+    ? `지금 평단 ${rule.stop_label} (봇 기본 ${rule.default_label})`
+    : `지금 봇 기본값 평단 ${rule.stop_label}`) + ' — 보유 기간 제한 없음';
   editor.appendChild(lead);
 
   const row = document.createElement('div');

@@ -889,7 +889,7 @@
   color: var(--accent); border-width: 2px;
   border-color: color-mix(in srgb, var(--accent) 40%, var(--border-soft));
 }
-.toss-tag small { font-size: inherit; font-weight: 600; color: var(--muted); }
+.toss-tag small { margin-left: 3px; font-size: inherit; font-weight: 600; color: var(--muted); }
 .kis-edit.toss-rule-btn { margin-left: auto; }
 .toss-editor { margin-top: 2px; }
 .toss-editor[hidden] { display: none; }
