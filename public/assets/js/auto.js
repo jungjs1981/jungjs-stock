@@ -987,6 +987,7 @@ function cfgNum(value) {
 }
 
 function cfgRangeText(f) {
+  if (f.kind === 'bool') return '켜기 · 끄기';
   const unit = f.unit || '';
   if (String(f.kind || '').startsWith('pct')) {
     return `${cfgNum(f.min)}% ~ ${cfgNum(f.max)}%`;
@@ -1058,7 +1059,62 @@ function cfgFlipSign(input, field) {
   input.focus();
 }
 
+/* 켜기/끄기 스위치 (kind === 'bool') — 숫자 칸 대신 미끄럼 스위치 하나.
+   토스 '양자주 자동 재매수' 처럼 실제 주문이 나가는 스위치도 여기다. */
+function renderCfgSwitch(bot, f) {
+  const id = `cfg-${bot.id}-${f.key}`;
+  const on = Number(f.value) >= 0.5;
+  const row = document.createElement('div');
+  row.className = 'cfg-field cfg-field-switch';
+
+  const label = document.createElement('label');
+  label.className = 'cfg-label';
+  label.setAttribute('for', id);
+  const name = document.createElement('span');
+  name.className = 'cfg-name';
+  name.textContent = f.label;
+  const range = document.createElement('span');
+  range.className = 'cfg-range';
+  range.textContent = cfgRangeText(f);
+  label.append(name, range);
+
+  const box = document.createElement('div');
+  box.className = 'cfg-switch-box' + (on ? ' is-on' : '');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.id = id;
+  input.className = 'cfg-input-el cfg-switch';
+  input.checked = on;
+  input.setAttribute('role', 'switch');
+  input.setAttribute('aria-checked', String(on));
+  input.setAttribute('aria-label', f.label);
+  input.dataset.key = f.key;
+  input.dataset.label = f.label;
+  input.dataset.kind = 'bool';
+  const text = document.createElement('span');
+  text.className = 'cfg-switch-text';
+  text.textContent = on ? '켜짐' : '꺼짐';
+  const sync = () => {
+    const now = Boolean(input.checked);
+    input.setAttribute('aria-checked', String(now));
+    box.classList.toggle('is-on', now);
+    text.textContent = now ? '켜짐' : '꺼짐';
+  };
+  input.addEventListener('change', sync);
+  box.append(input, text);
+  row.append(label, box);
+
+  if (f.note) {
+    const note = document.createElement('p');
+    note.className = 'cfg-note';
+    note.textContent = f.note;
+    row.appendChild(note);
+  }
+  return row;
+}
+
 function renderCfgField(bot, f) {
+  if (f.kind === 'bool') return renderCfgSwitch(bot, f);
   const row = document.createElement('div');
   row.className = 'cfg-field';
   const id = `cfg-${bot.id}-${f.key}`;
@@ -1225,6 +1281,11 @@ async function saveCfgBot(bot, body, saveBtn) {
   const inputs = Array.from(body.querySelectorAll('.cfg-input-el'));
   const values = {};
   for (const input of inputs) {
+    // 켜기/끄기 스위치는 참·거짓을 그대로 보낸다(서버 bot_configs 가 bool 로 받는다).
+    if (input.dataset.kind === 'bool') {
+      values[input.dataset.key] = Boolean(input.checked);
+      continue;
+    }
     // 음수 전용 손절 칸에 양수만(8 · 4.5) 쳐도 저장 전에 부호를 맞춘다 (안드로이드 − 키 없음).
     const raw = cfgFixSign(input);
     const num = Number(raw);

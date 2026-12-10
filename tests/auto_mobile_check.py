@@ -127,7 +127,9 @@ def configs_stub_response(body: dict, current: dict) -> dict:
             return {"ok": False, "code": "unknown_field", "message": f"바꿀 수 없는 항목입니다. ({key})"}
         value = float(raw)
         kind = f["kind"]
-        if kind in ("pct_frac_neg", "pct_num_neg"):
+        if kind == "bool":
+            value = 1.0 if value >= 0.5 else 0.0
+        elif kind in ("pct_frac_neg", "pct_num_neg"):
             value = -abs(value)
         elif kind in ("pct_frac_pos", "pct_num_pos"):
             value = abs(value)
@@ -135,8 +137,11 @@ def configs_stub_response(body: dict, current: dict) -> dict:
             return {"ok": False, "code": "out_of_range",
                     "message": f"{f['label']} 값은 {f['min']} ~ {f['max']} 사이에서 정할 수 있습니다."}
         f["value"] = value
-        f["text"] = (f"{value:.2f}".rstrip("0").rstrip(".") or "0") if kind.startswith(("pct_",)) \
-            else str(int(round(value)))
+        if kind == "bool":
+            f["text"] = "켜짐" if value >= 0.5 else "꺼짐"
+        else:
+            f["text"] = (f"{value:.2f}".rstrip("0").rstrip(".") or "0") if kind.startswith(("pct_",)) \
+                else str(int(round(value)))
         f["missing"] = False
     return {
         "ok": True, "bot": bot, "applied": "next_start",
@@ -531,7 +536,7 @@ def run(p, shots_only: bool) -> int:
         cfg_ai.locator('summary').click()
         page.wait_for_timeout(400)
         if not shots_only:
-            check("토스 항목 9개", cfg_toss.locator('.cfg-input-el').count() == 9,
+            check("토스 항목 11개", cfg_toss.locator('.cfg-input-el').count() == 11,
                   str(cfg_toss.locator('.cfg-input-el').count()))
             check("토스 비상 손절 -15",
                   cfg_toss.locator('#cfg-toss-TOSS_EMERGENCY_STOP_PCT').input_value() == "-15")
@@ -545,11 +550,67 @@ def run(p, shots_only: bool) -> int:
                   cfg_toss.locator('#cfg-toss-TOSS_MANUAL_TRAILING_START_PCT').input_value() == "3")
             check("토스 트레일링 하락폭 1.5",
                   cfg_toss.locator('#cfg-toss-TOSS_MANUAL_TRAILING_DROP_PCT').input_value() == "1.5")
+            # 양자주 자동 재매수 — 켜기/끄기 스위치 + 1회 비율 (2026-12-10 밤)
+            sw = cfg_toss.locator('#cfg-toss-TOSS_REBOUND_ENABLED')
+            ratio_in = cfg_toss.locator('#cfg-toss-TOSS_REENTRY_STAGE_RATIO')
+            check("토스 자동 재매수 스위치 있음", sw.count() == 1)
+            check("토스 자동 재매수 기본 꺼짐", sw.count() == 1 and not sw.is_checked())
+            check("토스 스위치 role=switch", sw.get_attribute('role') == 'switch')
+            check("토스 재매수 비율 50", ratio_in.input_value() == "50", ratio_in.input_value())
+            ratio_range = page.evaluate(
+                "() => { const el = document.getElementById('cfg-toss-TOSS_REENTRY_STAGE_RATIO');"
+                " return el && el.closest('.cfg-field') ? el.closest('.cfg-field').querySelector('.cfg-range').textContent : ''; }")
+            check("토스 재매수 범위 5% ~ 50%", "5% ~ 50%" in (ratio_range or ""), ratio_range)
+            rebound_title = page.evaluate(
+                "() => { const el = document.getElementById('cfg-toss-TOSS_REBOUND_ENABLED');"
+                " return el && el.closest('.cfg-group') ? el.closest('.cfg-group').querySelector('h4').textContent : ''; }")
+            check("토스 재매수 묶음 이름", rebound_title == "양자주 자동 재매수", rebound_title)
             check("빗썸 AI 1건 매수 5500",
                   cfg_ai.locator('#cfg-bithumb-ai-AI_TRADE_AMOUNT_KRW').input_value() == "5500")
             check("빗썸 AI 손절 -2",
                   cfg_ai.locator('#cfg-bithumb-ai-AI_STOP_LOSS_PCT').input_value() == "-2")
             check("설정 펼침 가로 스크롤 없음(390) 2", no_h_overflow(page))
+        # 스위치를 켜고 저장하면 참(true)이 그대로 POST 본문에 실린다
+        sw_text = page.evaluate(
+            "() => { const el = document.getElementById('cfg-toss-TOSS_REBOUND_ENABLED');"
+            " return el && el.parentElement ? el.parentElement.textContent.trim() : ''; }")
+        if not shots_only:
+            check("스위치 끄면 '꺼짐' 표시", sw_text == "꺼짐", sw_text)
+        cfg_toss.scroll_into_view_if_needed()
+        page.wait_for_timeout(200)
+        shoot(page, "66i-auto-mobile-390-config-toss-rebound.png")
+        CONFIGS_SAVES.clear()
+        sw_save = cfg_toss.locator('#cfg-toss-TOSS_REBOUND_ENABLED')
+        sw_save.click()
+        page.wait_for_timeout(250)
+        sw_text_on = page.evaluate(
+            "() => { const el = document.getElementById('cfg-toss-TOSS_REBOUND_ENABLED');"
+            " return el && el.parentElement ? el.parentElement.textContent.trim() : ''; }")
+        if not shots_only:
+            check("스위치 켜면 켜짐 표시", sw_save.is_checked() and sw_text_on == "켜짐", sw_text_on)
+            check("스위치 켜도 가로 스크롤 없음(390)", no_h_overflow(page))
+        cfg_toss.locator('.cfg-save').click()
+        page.wait_for_timeout(900)
+        saved_sw = [s for s in CONFIGS_SAVES if s.get("bot") == "toss"]
+        if not shots_only:
+            check("스위치 저장 → POST 에 true",
+                  bool(saved_sw) and saved_sw[-1]["values"].get("TOSS_REBOUND_ENABLED") is True,
+                  json.dumps(saved_sw[-1]["values"].get("TOSS_REBOUND_ENABLED") if saved_sw else None))
+            check("스위치 저장 → 재매수 비율 50",
+                  bool(saved_sw) and saved_sw[-1]["values"].get("TOSS_REENTRY_STAGE_RATIO") == 50)
+            check("저장 뒤에도 스위치 켜짐", sw_save.is_checked())
+        # 다시 끄고 저장 (다음 검사에 영향 없게)
+        CONFIGS_SAVES.clear()
+        sw2 = cfg_toss.locator('#cfg-toss-TOSS_REBOUND_ENABLED')
+        sw2.click()
+        page.wait_for_timeout(200)
+        cfg_toss.locator('.cfg-save').click()
+        page.wait_for_timeout(900)
+        saved_off = [s for s in CONFIGS_SAVES if s.get("bot") == "toss"]
+        if not shots_only:
+            check("스위치 끄고 저장 → POST 에 false",
+                  bool(saved_off) and saved_off[-1]["values"].get("TOSS_REBOUND_ENABLED") is False,
+                  json.dumps(saved_off[-1]["values"].get("TOSS_REBOUND_ENABLED") if saved_off else None))
         cfg_ai.scroll_into_view_if_needed()
         page.wait_for_timeout(200)
         shoot(page, "66g-auto-mobile-390-config-ai.png")
