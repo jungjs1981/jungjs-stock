@@ -239,6 +239,19 @@ def main() -> int:
             page.click("#tabWatchlist")
             page.wait_for_timeout(600)
 
+        # ── 경합: 정적 목록 응답이 로그인 목록보다 늦게 도착해도 토스 보유가 덮이지 않는지 ──
+        page.evaluate("""async (payload) => {
+          window.Watchlist.setRemoteMode(false);      // 정적 목록 모드로 되돌리면 load 가 시작된다
+          const pending = window.Watchlist.load(true);  // 정적 watchlist.json 요청(늦게 도착)
+          window.Watchlist.applyRemote(payload);        // 그 사이 서버 목록이 먼저 도착
+          await pending;
+        }""", body)
+        page.wait_for_timeout(600)
+        check("정적 목록이 늦게 도착해도 토스 보유 유지(경합 방지)",
+              page.locator("#wHoldGrid .qcard").count() == 4
+              and page.locator("#wTossBar").is_visible(),
+              f"hold={page.locator('#wHoldGrid .qcard').count()}")
+
         overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
         check("390px 가로 오버플로 없음", overflow <= 1, f"overflow={overflow}")
         wide = page.evaluate("""() => Array.from(document.querySelectorAll('#watchlistLayout .qcard, #wTossBar'))

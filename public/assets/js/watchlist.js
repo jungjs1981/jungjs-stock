@@ -39,6 +39,7 @@
     loading: false,
     error: null,
     remote: false,        // 로그인해 서버 목록(기본 − 뺀 것 + 넣은 것)을 쓰는 중인지
+    loadSeq: 0,           // 경합 방지 — 늦게 도착한 정적 목록이 서버 목록을 덮지 않게
     market: 'all',        // 전체 / kr / us — 지난번에 고른 값은 Store 설정에 남긴다
     live: Object.create(null),   // symbol -> 실시간 시세(live.js /api/live-quotes)
   };
@@ -171,15 +172,19 @@
     state.loading = true;
     state.error = null;
     paintState();
+    const seq = ++state.loadSeq;
     try {
       const res = await fetch(force ? `${DATA_URL}?_=${Date.now()}` : DATA_URL, { cache: force ? 'no-store' : 'default' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
+      // 응답을 기다리는 사이 로그인 목록(토스 보유 포함)이 먼저 도착했으면 이 정적 응답은 버린다.
+      if (state.remote || seq !== state.loadSeq) return state.meta;
       state.items = Array.isArray(data.items) ? data.items : [];
       state.meta = data;
       state.loaded = true;
       render();
     } catch (e) {
+      if (state.remote || seq !== state.loadSeq) return state.meta;
       state.error = e && e.message ? e.message : 'unknown';
       paintState();
     } finally {
@@ -580,6 +585,7 @@
   function applyRemote(payload) {
     if (!payload || !Array.isArray(payload.items)) return false;
     state.remote = true;
+    state.loadSeq += 1;            // 진행 중이던 정적 목록 요청은 무효로
     state.items = payload.items.filter((i) => i && i.symbol);
     state.meta = payload;
     state.loaded = true;
