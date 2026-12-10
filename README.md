@@ -602,7 +602,7 @@ python3 tests/analysis_smoke_test.py            # 스키마 + 390px 화면(4항�
   서버의 `GET/POST /api/kis-order-config` · `/api/kis-stop-config` 는 하위 호환으로 그대로 남겨 두었습니다.
 - 검사: `python3 tests/auto_mobile_check.py`(56개 — 묶음 접힘·6개 봇·24/6/12개 항목·값·범위·단위·저장 본문·
   범위 밖 차단·360/390 넘침 0), `python3 tests/typography_check.py`(128개), `python3 tests/ui_smoke_test.py`(145개),
-  `pytest`(104개), 서버 `/opt/auto-control` 전체 211개(신규 `test_bot_configs.py` 25개 포함).
+  `pytest`(104개), 서버 `/opt/auto-control` 전체 211개(신규 `test_bot_configs.py` 21개 포함).
 
 ---
 
