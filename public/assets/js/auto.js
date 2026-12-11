@@ -718,8 +718,11 @@ function renderKisCard(h) {
   if (rule) {
     const cardNote = document.createElement('p');
     cardNote.className = 'kis-hint kis-card-note';
-    cardNote.textContent = '손절 % = 평단에서 그만큼 떨어지면 시장가 매도 · 보유 '
-      + `${rule.hold_label}이 지나면 다음 장 시작에 청산 · 1차 절반 익절 뒤 남은 절반은 2차 ATR 트레일링`;
+    cardNote.textContent = '손절 % = 평단에서 그만큼 떨어지면 시장가 매도 · '
+      + (rule.hold_kind === 'hours'
+        ? `보유 ${rule.hold_label}이 지나면 청산`
+        : `보유 ${rule.hold_label}이 지나면 다음 장 시작에 청산`)
+      + ' · 1차 절반 익절 뒤 남은 절반은 2차 ATR 트레일링';
     card.appendChild(cardNote);
   }
 
