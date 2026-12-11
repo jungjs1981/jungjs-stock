@@ -48,7 +48,6 @@
   "DIS",
   "KO",
   "PLTR",
-  "SCHD",
   "069500.KS",
   "ARQQ",
   "IBM",
@@ -92,7 +91,6 @@
   "218410.KQ",
   "053800.KQ",
   "IONQ",
-  "RBRK",
   "071050.KS",
   "AKAM",
   "DOCU",
@@ -150,16 +148,46 @@
   "039490.KS",
   "047050.KS",
   "348340.KQ",
-  "005940.KS"
+  "005940.KS",
+  "SHOP",
+  "SPCX",
+  "FER"
  ],
  "_auto": {
-  "updatedAt": "2026-12-11T20:31:09+09:00",
+  "updatedAt": "2026-12-12T07:40:17+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 140,
-  "addedCount": 0,
-  "removedCount": 0,
-  "added": [],
-  "removed": [],
+  "kept": 138,
+  "addedCount": 3,
+  "removedCount": 2,
+  "added": [
+   {
+    "symbol": "SHOP",
+    "name": "Shopify Inc.",
+    "momentum20": 9.88
+   },
+   {
+    "symbol": "SPCX",
+    "name": "Space Exploration Technologies",
+    "momentum20": 3.44
+   },
+   {
+    "symbol": "FER",
+    "name": "Ferrovial N.V.",
+    "momentum20": -0.65
+   }
+  ],
+  "removed": [
+   {
+    "symbol": "SCHD",
+    "name": "Schwab U.S. Dividend Equity ETF",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 37.1 중립"
+   },
+   {
+    "symbol": "RBRK",
+    "name": "Rubrik, Inc.",
+    "reason": "5·20일 역배열 · 60일선 아래 · RSI 45.3 중립"
+   }
+  ],
   "floorKept": [],
   "noData": 0
  }
