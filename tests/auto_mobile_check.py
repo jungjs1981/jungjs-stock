@@ -210,15 +210,16 @@ def stub_routes(page) -> None:
                              else DIP_STATE_LABELS.get(item.get("state"), "대기 중")})
                 message = "저점 매수를 껐습니다." if want else "저점 매수를 다시 켰습니다."
             elif float(payload.get("target_price") or 0) == 0:
-                item.update({"enabled": False, "in_targets": False, "target_price": None,
+                item.update({"enabled": False, "in_targets": False, "active": False,
+                             "target_price": None,
                              "budget": None, "target_text": "", "budget_text": "",
                              "state": "unset", "state_label": "미설정", "can_reset": False})
                 message = "저점 매수를 해제했습니다."
             else:
                 target = float(payload["target_price"])
                 budget = float(payload["budget"])
-                item.update({"enabled": True, "in_targets": True, "target_price": target,
-                             "budget": budget, "target_text": str(target),
+                item.update({"enabled": True, "in_targets": True, "paused": False, "active": True,
+                             "target_price": target, "budget": budget, "target_text": str(target),
                              "budget_text": str(int(budget)), "state": "waiting",
                              "state_label": "대기 중",
                              "message": f"{item['name']} 저장"})
@@ -405,6 +406,11 @@ def run(p, shots_only: bool) -> int:
                   manual_cells == ["손절", "본전 보호", "트레일링"] * manual_cards.count(),
                   json.dumps(manual_cells, ensure_ascii=False))
             check("직접 매수 카드 평단 표시", "평단" in manual_foot, manual_foot[:60])
+            check("직접 매수 카드 한 줄 설명", "매도 감시선이 바로 바뀝니다" in page.evaluate(
+                "(document.querySelector('.toss-card.is-manual .toss-note') || {}).textContent || ''")
+                and "개장 유예" in page.evaluate(
+                "(document.querySelector('.toss-card.is-manual .toss-note') || {}).textContent || ''"),
+                page.evaluate("(document.querySelector('.toss-card.is-manual .toss-note') || {}).textContent || ''"))
             check("직접 매수 종목은 합계에서 안내", "직접 매수" in manual_summary and "% 트레일링" in manual_summary,
                   manual_summary[:80])
         shoot(page, "62-auto-mobile-390-toss-top.png")
@@ -436,6 +442,10 @@ def run(p, shots_only: bool) -> int:
             check("저점 매수 카드 7종목", dip_symbols == ["IONQ", "RGTI", "ARQQ", "QUBT", "LAES",
                                                     "QTEX", "QNT"],
                   json.dumps(dip_symbols))
+            dip_lead = page.evaluate("(document.getElementById('dipLead') || {}).textContent || ''")
+            check("저점 섹션 맨 위 안내(스위치를 끄면 감시만 쉼)",
+                  page.locator("#dipLead").is_visible() and "스위치를 끄면" in dip_lead
+                  and "지워지지 않고" in dip_lead and "감시만 쉽" in dip_lead, dip_lead[:120])
             check("퀀티넘 카드 기본 미설정",
                   qnt.locator(".dip-badge").text_content() == "미설정",
                   qnt.locator(".dip-badge").text_content())
@@ -476,8 +486,10 @@ def run(p, shots_only: bool) -> int:
         if not shots_only:
             check("저점 카드 7개 모두 켜기/끄기 스위치", len(switches) == 7, json.dumps(switches))
             check("IONQ 스위치 켜짐", next((s["on"] for s in switches if s["sym"] == "IONQ"), None) is True)
-            check("QNT 스위치 꺼짐", next((s["on"] for s in switches if s["sym"] == "QNT"), None) is False)
-        #   미설정 종목을 켜면 저장 없이 안내만
+            # 목표·금액을 저장하면 그 종목은 곷바로 켜진다(서버 active) — 카드 스위치도 켜짐
+            check("QNT 스위치 켜짐(저장하면 켜지는 종목)",
+                  next((s["on"] for s in switches if s["sym"] == "QNT"), None) is True)
+        #   미설정 종목을 켜면 저장 없이 안내만 — 입력칸이 비었을 때
         DIP_SAVES.clear()
         qubt = page.locator('#dipGrid .dip-card[data-symbol="QUBT"]')
         qubt.locator(".dip-switch input").click()
@@ -486,6 +498,45 @@ def run(p, shots_only: bool) -> int:
             check("미설정 종목 켜기 → 저장 없이 안내",
                   not DIP_SAVES and not qubt.locator(".dip-switch input").is_checked(),
                   json.dumps(DIP_SAVES, ensure_ascii=False))
+            # 카드 안 강조 안내 + 빈 칸 포카스 (2026-12-11)
+            alert_box = qubt.locator(".dip-alert")
+            check("빈 칸으로 켜면 카드 안에 안내 문구",
+                  alert_box.is_visible()
+                  and alert_box.text_content().strip()
+                  == "목표 저점($)과 매수 금액($)을 먼저 입력한 뒤 저장하거나 켜 주세요.",
+                  alert_box.text_content() if alert_box.count() else "안내 없음")
+            check("안내와 함께 빈 목표 칸에 포카스",
+                  page.evaluate("document.activeElement && document.activeElement.classList.contains('dip-target')")
+                  and page.evaluate(
+                      "document.activeElement && document.activeElement.closest('.dip-card').dataset.symbol") == "QUBT")
+            check("안내 글자 크기 14px", page.evaluate(
+                "parseFloat(getComputedStyle(document.querySelector('#dipGrid .dip-card[data-symbol=\"QUBT\"] .dip-alert')).fontSize)") >= 13.9)
+        shoot(page, "64d-auto-mobile-390-dip-need-input.png")
+
+        #   값을 넣으면 안내가 사라지고, 스위치 하나로 '저장 + 켜짐'
+        DIP_SAVES.clear()
+        qubt.locator(".dip-target").fill("5.5")
+        page.wait_for_timeout(200)
+        if not shots_only:
+            check("칸을 고치면 강조 안내 사라짐", not qubt.locator(".dip-alert").is_visible())
+        qubt.locator(".dip-budget").fill("200")
+        qubt.locator(".dip-switch input").click()
+        page.wait_for_timeout(300)
+        confirm_if_open(page)
+        page.wait_for_timeout(900)
+        qubt_saved = [s for s in DIP_SAVES if s["symbol"] == "QUBT"]
+        if not shots_only:
+            check("숫자 넣고 스위치 → POST target 5.5 · budget 200",
+                  bool(qubt_saved) and qubt_saved[-1]["body"].get("target_price") == 5.5
+                  and qubt_saved[-1]["body"].get("budget") == 200,
+                  json.dumps(qubt_saved[-1] if qubt_saved else None, ensure_ascii=False))
+            check("스위치 저장 뒤 켜짐(대기 중)",
+                  qubt.locator(".dip-switch input").is_checked()
+                  and qubt.locator(".dip-switch .cfg-switch-text").text_content() == "켜짐"
+                  and qubt.locator(".dip-badge").text_content() == "대기 중",
+                  qubt.locator(".dip-badge").text_content())
+            check("스위치 저장 뒤 카드 안 안내 남지 않음", not qubt.locator(".dip-alert").is_visible())
+        shoot(page, "64e-auto-mobile-390-dip-switch-save.png")
         #   RGTI 끄기 → POST paused true, 목표·금액 보존
         DIP_SAVES.clear()
         rgti = page.locator('#dipGrid .dip-card[data-symbol="RGTI"]')
@@ -909,6 +960,11 @@ def run(p, shots_only: bool) -> int:
         if not shots_only:
             check("한투 카드 규칙 안내에 개장 30분 유예", "개장 30분 유예" in lead_text, lead_text[:120])
             check("1차 전이면 절반 익절 안내", "1차 절반만" in lead_text, lead_text[:160])
+            kis_note = page.evaluate(
+                "Array.from(document.querySelectorAll('.kis-card .kis-card-note')).map((p) => p.textContent)")
+            check("한투 카드마다 한 줄 설명(손절 %·보유 기간·2차 ATR)",
+                  len(kis_note) == 2 and all("2차 ATR 트레일링" in t and "보유" in t for t in kis_note),
+                  json.dumps(kis_note, ensure_ascii=False)[:180])
             check("규칙 펼쳐도 가로 스크롤 없음(390)", no_h_overflow(page))
         shoot(page, "64c-auto-mobile-390-kis-stage-open.png")
         kis_cards.nth(1).locator(".kis-edit").click()

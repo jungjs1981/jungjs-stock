@@ -487,6 +487,7 @@ def run(p) -> int:
                 ("단계 이름", ".toss-strip .ts-label", 13),
                 ("예정가", ".toss-strip .ts-level", 15),
                 ("태그", ".toss-tag", 13),
+                ("직접 매수 한 줄 설명", ".toss-card.is-manual .toss-note", 13),
             ])
             ap.locator(".toss-more").first.click()
             ap.wait_for_timeout(400)
@@ -502,6 +503,7 @@ def run(p) -> int:
             ap.wait_for_timeout(300)
             expect_sizes(ap, "/auto 저점 매수", [
                 ("섹션 제목", ".dip-head h2", 18),
+                ("섹션 안내", ".dip-lead", 13.5),
                 ("종목명", ".dip-name h3", 18),
                 ("현재가", ".dip-price strong", 21),
                 ("상태 배지", ".dip-badge", 13.5),
@@ -511,8 +513,26 @@ def run(p) -> int:
             ])
             check_overflow(ap, "/auto 저점 매수")
             check_no_tiny_text(ap, "/auto 저점 매수")
+            # 빈 칸으로 스위치를 켜면 뜨는 카드 안 강조 안내도 같은 크기여야 한다
+            ap.locator('#dipGrid .dip-card[data-symbol="QUBT"] .dip-switch input').click()
+            ap.wait_for_timeout(400)
+            alert_px = ap.evaluate(
+                "() => { const el = document.querySelector('#dipGrid .dip-card[data-symbol=\"QUBT\"] .dip-alert');"
+                " if (!el || el.hidden) return null; return parseFloat(getComputedStyle(el).fontSize); }")
+            check("/auto 입력 안내 14px 이상", alert_px is not None and alert_px >= 13.9,
+                  "없음" if alert_px is None else f"{alert_px:g}px")
+            check_overflow(ap, "/auto 입력 안내")
             first_screen_shot(ap, "106b-mobile390-auto-dip.png")
             first_screen_shot(ap, "106-mobile390-auto-toss.png")
+            # 한투 카드 한 줄 설명
+            ap.locator("#tabKis").click()
+            ap.wait_for_selector(".kis-card", timeout=15000)
+            ap.wait_for_timeout(400)
+            expect_sizes(ap, "/auto 한투 종목", [
+                ("카드 한 줄 설명", ".kis-card-note", 13),
+            ])
+            check_overflow(ap, "/auto 한투 종목")
+            check_no_tiny_text(ap, "/auto 한투 종목")
             actx.close()
     finally:
         browser.close()

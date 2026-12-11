@@ -712,7 +712,18 @@ function renderKisCard(h) {
     editor.appendChild(actions);
   }
 
-  card.append(head, tags, editor);
+  card.append(head, tags);
+
+  // 카드마다 한 줄 설명 — 손절 %·보유 기간·2차 ATR 이 무슨 뜻인지 (2026-12-11)
+  if (rule) {
+    const cardNote = document.createElement('p');
+    cardNote.className = 'kis-hint kis-card-note';
+    cardNote.textContent = '손절 % = 평단에서 그만큼 떨어지면 시장가 매도 · 보유 '
+      + `${rule.hold_label}이 지나면 다음 장 시작에 청산 · 1차 절반 익절 뒤 남은 절반은 2차 ATR 트레일링`;
+    card.appendChild(cardNote);
+  }
+
+  card.append(editor);
   return card;
 }
 
@@ -859,6 +870,12 @@ function cfgSignature(list) {
   ]));
 }
 
+/* 설정 입력칸에 포커스가 있으면 다시 그리지 않는다 — 10초 갱신이 치던 값을 지우지 않게 */
+function cfgInputFocused() {
+  const el = document.activeElement;
+  return Boolean(el && el.classList && el.classList.contains('cfg-input-el'));
+}
+
 async function loadConfigs({ silent = true } = {}) {
   if (!authReady || !auth || !auth.currentUser) return;
   const el = els.configList;
@@ -869,11 +886,12 @@ async function loadConfigs({ silent = true } = {}) {
     const sig = cfgSignature(list);
     const changed = sig !== cfgSig;
     cfgBots = list;
-    cfgSig = sig;
+    const canDraw = !cfgInputFocused();
+    if (canDraw) cfgSig = sig;
     if (cfgError) {
       cfgError = '';
-      renderConfigs();
-    } else if (changed) {
+      if (canDraw) renderConfigs();
+    } else if (changed && canDraw) {
       renderConfigs();
     }
     setConfigMsg('');
@@ -1495,6 +1513,15 @@ function renderTossManualCard(pos) {
 
   const ruleEditor = tossRuleEditor(pos);
   card.append(head, tags, strip, tableWrap, foot);
+  // 직접 매수 카드 한 줄 설명 — 손절 %를 바꿔도 되는 이유와 본전·트레일링이 움직이는 때 (2026-12-11)
+  const cardNote = document.createElement('p');
+  cardNote.className = 'toss-note';
+  const mr = pos.manual_rules || {};
+  const beArm = mr.breakeven_arm_pct ? `+${mr.breakeven_arm_pct}%` : '+2%';
+  const beFloor = mr.breakeven_floor_pct ? `+${mr.breakeven_floor_pct}%` : '+0.6%';
+  cardNote.textContent = `손절 %를 바꾸면 매도 감시선이 바로 바뀝니다 · 본전 보호(${beArm} → ${beFloor}) · `
+    + '트레일링 익절은 개장 유예 시간이 지난 뒤 움직입니다';
+  card.appendChild(cardNote);
   if (ruleEditor) card.append(ruleEditor);
   return card;
 }
@@ -1727,6 +1754,7 @@ let dipLimits = { price_min: 0.0001, price_max: 100000, budget_min: 1, budget_ma
 let dipBusy = false;
 let dipSaving = '';
 const dipDirty = new Set();
+const dipAlerts = new Map();     // 심볼 → 카드 안 강조 안내(입력이 모자랄 때) — 다시 그려도 남는다
 
 function setDipMsg(message) {
   if (!els.dipMsg) return;
@@ -1859,10 +1887,6 @@ function renderDipCard(item) {
   const swText = document.createElement('span');
   swText.className = 'cfg-switch-text';
   swText.textContent = item.active ? '켜짐' : '꺼짐';
-  sw.addEventListener('change', () => {
-    swText.textContent = sw.checked ? '켜짐' : '꺼짐';
-    toggleDip(item, sw, swText);
-  });
   swBox.append(sw, swText);
   tags.appendChild(swBox);
   if (item.enabled) {
@@ -1881,6 +1905,22 @@ function renderDipCard(item) {
     dipField('목표 저점', '$', 'dip-target', item.target_text, item.name || item.symbol),
     dipField('매수 금액', '$', 'dip-budget', item.budget_text, item.name || item.symbol),
   );
+
+  // 카드 안 강조 안내 — 목표·금액이 비었거나 0 일 때 스위치를 누르면 입력칸 바로 아래에 띄운다
+  const alert = document.createElement('p');
+  alert.className = 'dip-alert';
+  alert.setAttribute('role', 'alert');
+  const alertText = dipAlerts.get(item.symbol);
+  alert.hidden = !alertText;
+  if (alertText) alert.textContent = alertText;
+
+  // 스위치 하나로 '저장 + 켜기'까지 — 카드의 입력칸 값과 안내 영역을 넘긴다 (2026-12-11)
+  sw.addEventListener('change', () => {
+    swText.textContent = sw.checked ? '켜짐' : '꺼짐';
+    sw.setAttribute('aria-checked', String(sw.checked));
+    toggleDip(item, sw, swText, form.querySelector('.dip-target'),
+      form.querySelector('.dip-budget'), alert);
+  });
 
   const actions = document.createElement('div');
   actions.className = 'kis-actions dip-actions';
@@ -1913,7 +1953,7 @@ function renderDipCard(item) {
     actions.appendChild(resetBtn);
   }
 
-  card.append(head, tags, form, actions);
+  card.append(head, tags, form, alert, actions);
 
   // 지금 봇이 보는 기준 — 최저가·터치 시각·체결 결과·반등 폭
   const notes = [];
@@ -1955,6 +1995,7 @@ function dipField(label, unit, cls, value, name) {
   input.addEventListener('input', () => {
     const symbol = row.closest('.dip-card').dataset.symbol;
     dipDirty.add(symbol);
+    setDipAlert(symbol, '');          // 값을 고치기 시작하면 강조 안내를 지운다
   });
   // 입력칸에서 손을 떼었을 때 서버 값과 같아졌으면 '수정 중' 표시를 풀어 10초 갱신을 다시 켠다
   input.addEventListener('blur', () => {
@@ -2018,38 +2059,71 @@ async function postDip(item, body, btn, busyText) {
   }
 }
 
-async function saveDip(item, card, btn) {
-  if (dipSaving) return;
-  const targetInput = card.querySelector('.dip-target');
-  const budgetInput = card.querySelector('.dip-budget');
-  const rawTarget = String(targetInput.value || '').trim().replace(/,/g, '');
-  const rawBudget = String(budgetInput.value || '').trim().replace(/,/g, '');
+/* 카드 안 강조 안내 — 비었거나 0 인 입력칸을 알려 준다(값을 고치면 지운다) */
+function setDipAlert(symbol, message) {
+  if (!symbol) return;
+  if (message) dipAlerts.set(symbol, message);
+  else dipAlerts.delete(symbol);
+  const card = els.dipGrid
+    && els.dipGrid.querySelector(`.dip-card[data-symbol="${symbol}"]`);
+  const el = card && card.querySelector('.dip-alert');
+  if (!el) return;
+  el.hidden = !message;
+  el.textContent = message || '';
+}
+
+/* 입력칸 값 검사 — 저장과 스위치 켜기가 같은 규칙을 본다.
+   모자란 값을 만나면 그 칸에 포커스를 주고, 카드 안에 무엇을 넣어야 하는지 알린다. */
+function dipValidate(card) {
+  const tIn = card && card.querySelector('.dip-target');
+  const bIn = card && card.querySelector('.dip-budget');
+  const rawTarget = String((tIn && tIn.value) || '').trim().replace(/,/g, '');
+  const rawBudget = String((bIn && bIn.value) || '').trim().replace(/,/g, '');
   const target = Number(rawTarget);
   const budget = Number(rawBudget);
-  if (!rawTarget || !Number.isFinite(target) || target <= 0) {
-    toast('목표 저점($)을 숫자로 넣어 주세요. 잠시 끄려면 카드 위 스위치를 끄세요.');
-    targetInput.focus();
-    return;
-  }
-  if (!rawBudget || !Number.isFinite(budget) || budget <= 0) {
-    toast('매수 금액($)을 숫자로 넣어 주세요.');
-    budgetInput.focus();
-    return;
+  const targetOk = Boolean(rawTarget) && Number.isFinite(target) && target > 0;
+  const budgetOk = Boolean(rawBudget) && Number.isFinite(budget) && budget > 0;
+  if (!targetOk || !budgetOk) {
+    const what = !targetOk && !budgetOk ? 'both' : (targetOk ? 'budget' : 'target');
+    return {
+      ok: false,
+      focus: targetOk ? bIn : tIn,
+      message: what === 'both'
+        ? '목표 저점($)과 매수 금액($)을 먼저 입력한 뒤 저장하거나 켜 주세요.'
+        : (what === 'target'
+          ? '목표 저점($)을 먼저 입력한 뒤 저장하거나 켜 주세요.'
+          : '매수 금액($)을 먼저 입력한 뒤 저장하거나 켜 주세요.'),
+    };
   }
   const pLo = Number(dipLimits.price_min);
   const pHi = Number(dipLimits.price_max);
   if (target < pLo || target > pHi) {
-    toast(`목표 저점은 $${pLo} ~ $${pHi.toLocaleString('ko-KR')} 사이에서 정할 수 있습니다.`);
-    targetInput.focus();
-    return;
+    return {
+      ok: false, focus: tIn,
+      message: `목표 저점은 $${pLo} ~ $${pHi.toLocaleString('ko-KR')} 사이에서 정할 수 있습니다.`,
+    };
   }
   const bLo = Number(dipLimits.budget_min);
   const bHi = Number(dipLimits.budget_max);
   if (budget < bLo || budget > bHi) {
-    toast(`매수 금액은 $${bLo} ~ $${bHi.toLocaleString('ko-KR')} 사이에서 정할 수 있습니다.`);
-    budgetInput.focus();
+    return {
+      ok: false, focus: bIn,
+      message: `매수 금액은 $${bLo} ~ $${bHi.toLocaleString('ko-KR')} 사이에서 정할 수 있습니다.`,
+    };
+  }
+  return { ok: true, target, budget };
+}
+
+async function saveDip(item, card, btn) {
+  if (dipSaving) return;
+  const check = dipValidate(card);
+  if (!check.ok) {
+    setDipAlert(item.symbol, check.message);
+    toast(check.message);
+    if (check.focus) check.focus.focus();
     return;
   }
+  const { target, budget } = check;
   const ok = await confirmIfRunning(
     item,
     `${item.name || item.symbol} 저점 매수 저장`,
@@ -2058,20 +2132,57 @@ async function saveDip(item, card, btn) {
     '저장·재시작',
   );
   if (!ok) return;
+  setDipAlert(item.symbol, '');
   await postDip(item, { target_price: target, budget }, btn, '저장 중…');
 }
 
-async function toggleDip(item, input, swText) {
+async function toggleDip(item, input, swText, tIn, bIn, noteEl) {
+  const put = (on) => {
+    input.checked = on;
+    swText.textContent = on ? '켜짐' : '꺼짐';
+    input.setAttribute('aria-checked', String(on));
+  };
   if (dipSaving) {
-    input.checked = !input.checked;
-    swText.textContent = input.checked ? '켜짐' : '꺼짐';
+    put(!input.checked);
     return;
   }
+  // 카드 안 안내 영역(noteEl)에 바로 쓰고, 다시 그려도 남도록 심볼별로도 기억한다
+  const showAlert = (message) => {
+    if (noteEl) {
+      noteEl.hidden = !message;
+      noteEl.textContent = message || '';
+    }
+    setDipAlert(item.symbol, message);
+  };
   const on = Boolean(input.checked);
+  if (!on) {
+    showAlert('');
+  }
   if (on && !item.in_targets) {
-    input.checked = false;
-    swText.textContent = '꺼짐';
-    toast('먼저 목표 저점과 매수 금액을 입력해 주세요.');
+    // 아직 설정이 없는 종목 — 카드에 숫자가 이미 들어 있으면 저장과 켜기를 한 번에 한다.
+    const check = dipValidate(tIn && tIn.closest('.dip-card'));
+    if (!check.ok) {
+      put(false);
+      showAlert(check.message);
+      toast(check.message);
+      if (check.focus) check.focus.focus();
+      return;
+    }
+    const name = item.name || item.symbol;
+    const okSave = await confirmIfRunning(
+      item,
+      `${name} 저점 매수 저장·켜기`,
+      `목표 저점 $${check.target} · 매수 금액 $${check.budget} 로 저장하고 감시를 켭니다. `
+        + '지금 토스 봇이 실행 중이라 잠시 멈췄다 다시 켜서 바로 반영합니다. 진행할까요?',
+      '저장·켜기',
+    );
+    if (!okSave) {
+      put(false);
+      return;
+    }
+    showAlert('');
+    const saved = await postDip(item, { target_price: check.target, budget: check.budget }, null, '');
+    if (!saved) put(false);
     return;
   }
   const name = item.name || item.symbol;
@@ -2086,15 +2197,12 @@ async function toggleDip(item, input, swText) {
     on ? '켜기' : '끄기',
   );
   if (!ok) {
-    input.checked = !on;
-    swText.textContent = input.checked ? '켜짐' : '꺼짐';
+    put(!on);
     return;
   }
+  showAlert('');
   const saved = await postDip(item, { paused: !on }, null, '');
-  if (!saved) {
-    input.checked = !on;
-    swText.textContent = input.checked ? '켜짐' : '꺼짐';
-  }
+  if (!saved) put(!on);
 }
 
 async function disableDip(item, btn) {

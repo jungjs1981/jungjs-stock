@@ -969,6 +969,24 @@
 .dip-actions { gap: 8px; }
 .dip-note { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
 .dip-note.is-warn { color: var(--up); }
+/* 섹션 맨 위 한 줄 안내 — 무엇을 넣으면 어떻게 되는지 */
+.dip-lead {
+  margin: 0 0 10px; padding: 10px 12px;
+  font-size: 12px; line-height: 1.6; color: var(--text-dim);
+  background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 10px;
+}
+.dip-lead b { color: var(--text); }
+/* 카드 안 강조 안내 — 목표·금액이 비었거나 0 일 때 입력칸 바로 아래 */
+.dip-alert {
+  margin: 0; padding: 9px 11px;
+  font-size: 12.5px; line-height: 1.5; font-weight: 700;
+  color: var(--up); background: var(--up-bg);
+  border: 1px solid rgba(240, 68, 82, 0.42); border-radius: 10px;
+}
+.dip-alert:focus { outline: none; }
+/* 카드 안 한 줄 설명 — 손절 %·보유 기간·본전·트레일링이 언제 움직이는지 */
+.kis-card-note { margin: 1px 0 0; }
+.toss-note { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--muted); }
 .dip-foot { margin: 12px 0 0; font-size: 11.5px; line-height: 1.6; }
 .dip-foot b { color: var(--text); }
 
@@ -987,7 +1005,13 @@
   .dip-badge, .dip-tag { height: 26px; font-size: 13.5px; padding: 0 10px; }
   .dip-field .kis-input input { width: 112px; }
   .dip-note { font-size: 13.5px; line-height: 1.55; }
+  .dip-lead { padding: 11px 13px; font-size: 13.5px; line-height: 1.62; }
+  .dip-alert { padding: 11px 13px; font-size: 14px; line-height: 1.55; }
   .dip-foot { font-size: 13.5px; line-height: 1.68; }
+}
+@media (max-width: 720px) {
+  .kis-card-note { font-size: 13px; }
+  .toss-note { font-size: 13px; line-height: 1.55; }
 }
 @media (max-width: 374px) {
   .dip-field .kis-input input { width: 96px; }
