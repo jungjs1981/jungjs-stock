@@ -159,7 +159,7 @@ def main() -> int:
         served = page.evaluate(
             "() => { const s = Array.from(document.scripts).map((x) => x.src).find((u) => u.includes('auto.js'));"
             " return s || ''; }")
-        check("라이브 auto.js 캐시 버전 20261211-7", "20261211-7" in served, served)
+        check("라이브 auto.js 캐시 버전 20261211-8", "20261211-8" in served, served)
 
         # ── 토스 탭: 직접 매수 카드 한 줄 설명 ─────────────────────
         page.locator("#tabToss").click()
