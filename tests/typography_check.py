@@ -497,6 +497,21 @@ def run(p) -> int:
                 ("기준", ".toss-card.is-open .toss-tiers th", 13),
             ])
             check_no_tiny_text(ap, "/auto 토스 상세 펼침")
+            # ⚛️ 양자주 저점 반등 매수 (2026-12-11) — 토스 탭 아래 섹션
+            ap.locator("#dipSection").scroll_into_view_if_needed()
+            ap.wait_for_timeout(300)
+            expect_sizes(ap, "/auto 저점 매수", [
+                ("섹션 제목", ".dip-head h2", 18),
+                ("종목명", ".dip-name h3", 18),
+                ("현재가", ".dip-price strong", 21),
+                ("상태 배지", ".dip-badge", 13.5),
+                ("안내 문구", ".dip-note", 13.5),
+                ("목표가 입력칸", ".dip-target", 18),
+                ("저장 버튼", ".dip-save", 15.5),
+            ])
+            check_overflow(ap, "/auto 저점 매수")
+            check_no_tiny_text(ap, "/auto 저점 매수")
+            first_screen_shot(ap, "106b-mobile390-auto-dip.png")
             first_screen_shot(ap, "106-mobile390-auto-toss.png")
             actx.close()
     finally:

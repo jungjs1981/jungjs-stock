@@ -10,7 +10,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="assets/css/styles.css?v=20261211-2" />
-<link rel="stylesheet" href="assets/css/auto.css?v=20261211-3" />
+<link rel="stylesheet" href="assets/css/auto.css?v=20261211-4" />
 <script>
   try {
     var t = localStorage.getItem('sajong.theme') || 'dark';
@@ -201,6 +201,31 @@
 
         <div id="tossGrid" class="toss-grid" aria-live="polite"></div>
 
+        <!-- ⚛️ 양자주 저점 반등 매수 — 종목별 목표 저점·매수 금액(.env TOSS_DIP_BUY_TARGETS) -->
+        <section id="dipSection" class="dip-section" aria-labelledby="dipTitle">
+          <div class="dip-head">
+            <div class="dip-head-text">
+              <h2 id="dipTitle">⚛️ 양자주 저점 반등 매수</h2>
+              <p id="dipSummary" class="muted">불러오는 중…</p>
+            </div>
+            <button id="dipRefreshBtn" class="ghost-btn refresh-btn" type="button"
+                    title="저점 매수 설정 새로고침" aria-label="저점 매수 설정 새로고침">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              <span class="btn-label">새로고침</span>
+            </button>
+          </div>
+
+          <p id="dipMsg" class="auto-banner" hidden></p>
+
+          <div id="dipGrid" class="dip-grid" aria-live="polite"></div>
+
+          <p class="dip-foot muted">
+            · 종목별로 <b>목표 저점($)</b>과 <b>매수 금액($)</b>을 정합니다. 정규장에서 현재가가 목표 저점 이하로 내려오면 최저가를 추적하고, <b>최저가 +1.5% 반등</b>하고 목표가 +3% 이내일 때 정해진 금액만큼 <b>1회</b> 삽니다.<br />
+            · <b>해제(끄기)</b>는 그 종목의 목표만 지웁니다(이미 접수된 주문은 그대로 두고 봇이 계속 감시). <b>다시 대기</b>는 터치·최저가 기록을 지워 처음부터 다시 보게 합니다 — 1회 매수가 끝난 종목을 다시 사고 싶을 때 누르세요.<br />
+            · 저장하면 실행 중인 토스 봇을 <b>잠시 멈췄다 다시 켜서</b> 바로 반영합니다(매수 주문이 접수된 종목은 상태를 잠가 둡니다). 화면은 10초마다 자동 갱신됩니다.
+          </p>
+        </section>
+
         <p class="auto-foot muted">
           · 토스 봇(toss-trailing-bot)이 들고 있는 종목만 보입니다. 아래는 봇이 정규장에서 실제로 쓰는 매도 기준입니다.<br />
           · 1차 1시간봉 MA10 이탈 → 기준 정수주의 30% · 2차 1시간봉 MA15 이탈 → 추가 30% · 3차 일봉 MA20 이탈 → 남은 정수주 전량<br />          · 직접 매수 종목은 이평선 대신 % 트레일링이고, <b>규칙 수정</b>으로 그 종목만 <b>손절(%)</b>을 바꿀 수 있습니다(토스는 보유 기간 제한 없음). 양수로 넣어도 −로 저장됩니다.<br />
@@ -225,6 +250,6 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="assets/js/config.js?v=20261203-2"></script>
-<script type="module" src="assets/js/auto.js?v=20261211-3"></script>
+<script type="module" src="assets/js/auto.js?v=20261211-4"></script>
 </body>
 </html>

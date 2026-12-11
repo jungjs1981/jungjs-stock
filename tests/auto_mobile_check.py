@@ -65,6 +65,7 @@ BOTS = load_fixture("bots")
 TOSS = load_fixture("toss")
 CONFIGS = load_fixture("bot-configs")
 KIS = load_fixture("kis-stage")
+DIP = load_fixture("dip-buy")
 
 checks: list[tuple[str, bool, str]] = []
 
@@ -179,11 +180,53 @@ def stub_routes(page) -> None:
 
     page.route("**/api/bot-configs", configs_handler)
 
+    def dip_handler(route):
+        """/api/toss/dip-buy — 조회는 목업, POST 는 저장된 값을 그대로 돌려준다(테스트 확인용)."""
+        request = route.request
+        payload = json.loads(request.post_data) if request.post_data else {}
+        if request.method == "POST":
+            symbol = request.url.rstrip("/").rsplit("/", 1)[-1]
+            DIP_SAVES.append({"symbol": symbol, "body": payload})
+            item = next((i for i in DIP["items"] if i["symbol"] == symbol), None)
+            if item is None:
+                route.fulfill(status=404, content_type="application/json", headers=CORS,
+                              body=json.dumps({"ok": False, "code": "unknown_symbol",
+                                               "message": "없는 종목입니다."}, ensure_ascii=False))
+                return
+            if payload.get("reset"):
+                item.update({"state": "waiting", "state_label": "대기 중", "low_price": None,
+                             "low_text": "", "touched": False, "can_reset": False})
+                message = "다시 대기로 되돌렸습니다."
+            elif float(payload.get("target_price") or 0) == 0:
+                item.update({"enabled": False, "in_targets": False, "target_price": None,
+                             "budget": None, "target_text": "", "budget_text": "",
+                             "state": "unset", "state_label": "미설정", "can_reset": False})
+                message = "저점 매수를 해제했습니다."
+            else:
+                target = float(payload["target_price"])
+                budget = float(payload["budget"])
+                item.update({"enabled": True, "in_targets": True, "target_price": target,
+                             "budget": budget, "target_text": str(target),
+                             "budget_text": str(int(budget)), "state": "waiting",
+                             "state_label": "대기 중",
+                             "message": f"{item['name']} 저장"})
+                message = f"{item['name']} 목표 저점 저장했습니다."
+            route.fulfill(status=200, content_type="application/json", headers=CORS,
+                          body=json.dumps({"ok": True, "symbol": symbol, "item": item,
+                                           "applied": "restarted", "changed": payload,
+                                           "notes": [], "message": message}, ensure_ascii=False))
+            return
+        route.fulfill(status=200, content_type="application/json", headers=CORS,
+                      body=json.dumps(DIP, ensure_ascii=False))
+
+    page.route("**/api/toss/dip-buy**", dip_handler)
+
 
 ACTIVE = [b for b in BOTS["bots"] if b["enabled"]]
 STOPPED = [b for b in BOTS["bots"] if not b["enabled"]]
 TOSS_SYMBOLS = [p["name"] for p in TOSS["positions"]]
 CONFIGS_SAVES: list[dict] = []    # /api/bot-configs POST 로 실제 보낸 본문(테스트 확인용)
+DIP_SAVES: list[dict] = []        # /api/toss/dip-buy POST 로 실제 보낸 본문(테스트 확인용)
 
 
 def family_of(bot_id: str) -> int:
@@ -327,10 +370,12 @@ def run(p, shots_only: bool) -> int:
             check("토스 카드 표는 기본 접힘", open_tables == 0, str(open_tables))
             check("토스 예정가 칸 = 종목당 3칸", strip_cells == 3 * len(TOSS_SYMBOLS), str(strip_cells))
             # 직접 매수 종목 카드 — 이평선 단계 대신 손절·본전 보호·트레일링 3줄
-            check("직접 매수 카드 1개", manual_cards.count() == 1, str(manual_cards.count()))
+            # 직접 매수 종목 수는 계좌에 따라 달라진다(사용자가 앱에서 사면 늘어난다) — 1장 이상이면 된다
+            check("직접 매수 카드 1개 이상", manual_cards.count() >= 1, str(manual_cards.count()))
             check("직접 매수 태그", "직접 매수 트레일링" in " ".join(manual_tags),
                   json.dumps(manual_tags, ensure_ascii=False))
-            check("직접 매수 기준선 3줄", manual_cells == ["손절", "본전 보호", "트레일링"],
+            check("직접 매수 카드마다 기준선 3줄",
+                  manual_cells == ["손절", "본전 보호", "트레일링"] * manual_cards.count(),
                   json.dumps(manual_cells, ensure_ascii=False))
             check("직접 매수 카드 평단 표시", "평단" in manual_foot, manual_foot[:60])
             check("직접 매수 종목은 합계에서 안내", "직접 매수" in manual_summary and "% 트레일링" in manual_summary,
@@ -342,7 +387,7 @@ def run(p, shots_only: bool) -> int:
             manual_cards.first.locator(".toss-more").click()
             page.wait_for_timeout(300)
             rows = page.evaluate(
-                "Array.from(document.querySelectorAll('.toss-card.is-manual .toss-tiers tbody tr'))"
+                "Array.from(document.querySelectorAll('.toss-card.is-manual.is-open .toss-tiers tbody tr'))"
                 ".map((tr) => tr.textContent)")
             if not shots_only:
                 check("직접 매수 상세 3줄", len(rows) == 3, str(len(rows)))
@@ -353,6 +398,70 @@ def run(p, shots_only: bool) -> int:
             page.wait_for_timeout(200)
         toss_h = page.evaluate("document.documentElement.scrollHeight")
         print(f"  · 토스 페이지 높이 {toss_h}px")
+
+        # ── ⚛️ 양자주 저점 반등 매수 (📱 토스 탭 안, 2026-12-11) ──────
+        page.locator("#dipSection").scroll_into_view_if_needed()
+        page.wait_for_timeout(300)
+        dip_symbols = page.evaluate(
+            "Array.from(document.querySelectorAll('#dipGrid .dip-card')).map((c) => c.dataset.symbol)")
+        qnt = page.locator('#dipGrid .dip-card[data-symbol="QNT"]')
+        if not shots_only:
+            check("저점 매수 카드 7종목", dip_symbols == ["IONQ", "RGTI", "ARQQ", "QUBT", "LAES",
+                                                    "QTEX", "QNT"],
+                  json.dumps(dip_symbols))
+            check("퀀티넘 카드 기본 미설정",
+                  qnt.locator(".dip-badge").text_content() == "미설정",
+                  qnt.locator(".dip-badge").text_content())
+            check("퀀티넘 목표·금액 입력칸 비어 있음",
+                  qnt.locator(".dip-target").input_value() == ""
+                  and qnt.locator(".dip-budget").input_value() == "")
+            check("퀀티넘 현재가 표시", "$50.04" in qnt.locator(".dip-price strong").text_content(),
+                  qnt.locator(".dip-price strong").text_content())
+            check("최저가 추적 카드에 다시 대기 버튼",
+                  page.locator('#dipGrid .dip-card[data-symbol="RGTI"] .dip-reset').count() == 1)
+            check("저점 매수 가로 스크롤 없음(390)", no_h_overflow(page))
+        shoot(page, "64-auto-mobile-390-dip.png")
+
+        # 저장 — 목표·금액을 넣고 저장하면 서버로 그 값이 그대로 간다
+        DIP_SAVES.clear()
+        qnt.locator(".dip-target").fill("44.5")
+        qnt.locator(".dip-budget").fill("300")
+        qnt.locator(".dip-save").click()
+        page.wait_for_timeout(400)
+        if page.locator("#confirmDialog").is_visible():
+            page.locator("#confirmOk").click()
+            page.wait_for_timeout(1000)
+        saved = [s for s in DIP_SAVES if s["symbol"] == "QNT"]
+        if not shots_only:
+            check("퀀티넘 저장 → POST target 44.5 · budget 300",
+                  bool(saved) and saved[-1]["body"].get("target_price") == 44.5
+                  and saved[-1]["body"].get("budget") == 300,
+                  json.dumps(saved[-1] if saved else None, ensure_ascii=False))
+            check("저장 뒤 카드 상태 '대기 중'", qnt.locator(".dip-badge").text_content() == "대기 중",
+                  qnt.locator(".dip-badge").text_content())
+        shoot(page, "64b-auto-mobile-390-dip-saved.png")
+
+        # 잘못된 값(0)은 저장하지 않고 안내만
+        DIP_SAVES.clear()
+        qnt.locator(".dip-target").fill("0")
+        qnt.locator(".dip-save").click()
+        page.wait_for_timeout(300)
+        if not shots_only:
+            check("목표 저점 0은 저장하지 않음", not DIP_SAVES, json.dumps(DIP_SAVES, ensure_ascii=False))
+
+        # 해제(끄기) — 확인 뒤 target_price 0 으로 보낸다
+        DIP_SAVES.clear()
+        ionq_off = page.locator('#dipGrid .dip-card[data-symbol="IONQ"] .dip-off')
+        ionq_off.click()
+        page.wait_for_timeout(400)
+        if page.locator("#confirmDialog").is_visible():
+            page.locator("#confirmOk").click()
+            page.wait_for_timeout(900)
+        off = [s for s in DIP_SAVES if s["symbol"] == "IONQ"]
+        if not shots_only:
+            check("해제 → POST target_price 0",
+                  bool(off) and off[-1]["body"].get("target_price") == 0,
+                  json.dumps(off[-1] if off else None, ensure_ascii=False))
 
         # ── 360px (갤럭시 소형) ─────────────────────────────────
         page.set_viewport_size({"width": 360, "height": 780})

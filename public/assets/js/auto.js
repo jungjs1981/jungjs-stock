@@ -35,6 +35,9 @@ const els = {
   kisMsg: $('kisMsg'), kisRefreshBtn: $('kisRefreshBtn'),
   tossGrid: $('tossGrid'), tossSummary: $('tossSummary'), tossCount: $('tossCount'),
   tossMsg: $('tossMsg'), tossRefreshBtn: $('tossRefreshBtn'),
+  // ⚛️ 양자주 저점 반등 매수
+  dipSection: $('dipSection'), dipGrid: $('dipGrid'), dipSummary: $('dipSummary'),
+  dipMsg: $('dipMsg'), dipRefreshBtn: $('dipRefreshBtn'),
   // ⚙️ 전체 봇 세부 수치 설정
   configFold: $('configFold'), configList: $('configList'), configMsg: $('configMsg'),
   configCount: $('configCount'),
@@ -241,6 +244,13 @@ function initAuth() {
       setKisMsg('');
       if (els.tossSummary) els.tossSummary.textContent = '—';
       setTossMsg('');
+      dipItems = [];
+      dipMeta = null;
+      dipSaving = '';
+      dipDirty.clear();
+      if (els.dipGrid) els.dipGrid.replaceChildren();
+      if (els.dipSummary) els.dipSummary.textContent = '—';
+      setDipMsg('');
       show('gate');
     }
   });
@@ -330,7 +340,10 @@ function selectTab(name) {
   if (els.botsPanel) els.botsPanel.hidden = activeTab !== 'bots';
   if (els.kisPanel) els.kisPanel.hidden = !isKis;
   if (els.tossPanel) els.tossPanel.hidden = !isToss;
-  if (isToss) loadToss();
+  if (isToss) {
+    loadToss();
+    loadDip();
+  }
   if (isKis) loadKis();
 }
 
@@ -892,7 +905,10 @@ function startPolling() {
     if (document.hidden) return;
     loadBots({ silent: true });
     loadConfigs();
-    if (activeTab === 'toss') loadToss({ silent: true });
+    if (activeTab === 'toss') {
+      loadToss({ silent: true });
+      loadDip({ silent: true });
+    }
     if (activeTab === 'kis') loadKis({ silent: true });
   }, REFRESH_MS);
 }
@@ -1698,6 +1714,336 @@ async function resetTossRule(pos, resetBtn) {
   }
 }
 
+/* ── ⚛️ 양자주 저점 반등 매수 (/api/toss/dip-buy) ───────────────────
+   서버(auto-control)가 `.env` TOSS_DIP_BUY_TARGETS 와 state.json `dip_buy` 를 읽어 종목별
+   목표 저점·매수 금액·진행 상태를 내려 준다. 저장은 POST /api/toss/dip-buy/<심볼> 이고,
+   봇이 실행 중이면 서버가 **잠시 멈췄다 다시 켜서** 바로 반영한다.
+   · 입력 중인 카드가 있으면(dipDirty) 10초 갱신이 입력을 지우지 않는다.
+   · 목표가를 0/빈 값으로 보내면 그 종목 해제, reset=true 면 터치·최저가를 지워 다시 대기.
+*/
+let dipItems = [];
+let dipMeta = null;
+let dipLimits = { price_min: 0.0001, price_max: 100000, budget_min: 1, budget_max: 100000 };
+let dipBusy = false;
+let dipSaving = '';
+const dipDirty = new Set();
+
+function setDipMsg(message) {
+  if (!els.dipMsg) return;
+  if (!message) {
+    els.dipMsg.hidden = true;
+    els.dipMsg.textContent = '';
+    return;
+  }
+  els.dipMsg.hidden = false;
+  els.dipMsg.textContent = message;
+}
+
+async function loadDip({ silent = false } = {}) {
+  if (!authReady || !auth || !auth.currentUser) return;
+  if (dipBusy) return;
+  dipBusy = true;
+  try {
+    const data = await apiFetch('/api/toss/dip-buy');
+    dipItems = data.items || [];
+    dipMeta = data;
+    if (data.limits) dipLimits = Object.assign({}, dipLimits, data.limits);
+    if (!silent) setDipMsg('');
+    renderDip();
+  } catch (err) {
+    const message = err instanceof ApiError && err.status === 0
+      ? '제어 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      : (err && err.message) || '저점 반등 매수 설정을 불러오지 못했습니다.';
+    setDipMsg(message);
+    if (!silent) toast(message);
+  } finally {
+    dipBusy = false;
+  }
+}
+
+function dipBadgeClass(state) {
+  if (state === 'touched') return 'is-touch';
+  if (state === 'completed') return 'is-done';
+  if (state === 'placing' || state === 'ordered' || state === 'unconfirmed') return 'is-order';
+  if (state === 'canceled' || state === 'failed') return 'is-warn';
+  if (state === 'waiting') return 'is-wait';
+  return 'is-off';
+}
+
+function renderDip() {
+  if (!els.dipGrid) return;
+  // 저장 중이거나 입력 중인 카드가 있으면 다시 그리지 않는다(입력값 보호)
+  if (dipSaving || dipDirty.size) return;
+  const items = dipItems || [];
+  if (els.dipSummary) {
+    const set = items.filter((i) => i.enabled).length;
+    const counts = {};
+    for (const item of items) {
+      if (!item.enabled) continue;
+      counts[item.state] = (counts[item.state] || 0) + 1;
+    }
+    const parts = [`설정 ${set}/${items.length}종목`];
+    if (counts.waiting) parts.push(`대기 ${counts.waiting}`);
+    if (counts.touched) parts.push(`최저가 추적 ${counts.touched}`);
+    if (counts.completed) parts.push(`매수 완료 ${counts.completed}`);
+    const pending = (counts.placing || 0) + (counts.ordered || 0) + (counts.unconfirmed || 0);
+    if (pending) parts.push(`주문 접수 ${pending}`);
+    if (dipMeta && dipMeta.dip_enabled === false) parts.push('저점 자동매수 꺼짐');
+    if (dipMeta && dipMeta.active === false) parts.push('봇 꺼짐 · 다음 기동 반영');
+    els.dipSummary.textContent = parts.join(' · ');
+  }
+  const frag = document.createDocumentFragment();
+  for (const item of items) frag.appendChild(renderDipCard(item));
+  els.dipGrid.replaceChildren(frag);
+}
+
+function dipSmall(text, cls) {
+  const node = document.createElement('p');
+  node.className = 'dip-note' + (cls ? ' ' + cls : '');
+  node.textContent = text;
+  return node;
+}
+
+function renderDipCard(item) {
+  const cur = 'USD';
+  const card = document.createElement('article');
+  card.className = 'dip-card' + (item.enabled ? ' is-on' : ' is-off');
+  card.dataset.symbol = item.symbol;
+  card.dataset.state = item.state;
+
+  const head = document.createElement('header');
+  head.className = 'dip-top';
+  const nameBox = document.createElement('div');
+  nameBox.className = 'dip-name';
+  const h3 = document.createElement('h3');
+  h3.textContent = item.name || item.symbol;
+  const ticker = document.createElement('span');
+  ticker.className = 'dip-ticker mono';
+  ticker.textContent = item.symbol;
+  nameBox.append(h3, ticker);
+
+  const priceBox = document.createElement('div');
+  priceBox.className = 'dip-price';
+  const price = document.createElement('strong');
+  price.textContent = item.current_price ? fmtPrice(item.current_price, cur) : '—';
+  const change = document.createElement('span');
+  const pct = item.change_pct === null || item.change_pct === undefined ? null : Number(item.change_pct);
+  change.textContent = pct === null || !Number.isFinite(pct)
+    ? '현재가'
+    : `현재가 · ${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`;
+  if (pct !== null && Number.isFinite(pct)) change.className = pct < 0 ? 'is-down' : 'is-up';
+  priceBox.append(price, change);
+  head.append(nameBox, priceBox);
+
+  const tags = document.createElement('div');
+  tags.className = 'dip-tags';
+  const badge = document.createElement('span');
+  badge.className = 'dip-badge ' + dipBadgeClass(item.state);
+  badge.textContent = item.state_label || '미설정';
+  tags.appendChild(badge);
+  if (item.enabled) {
+    const targetTag = document.createElement('span');
+    targetTag.className = 'dip-tag';
+    targetTag.textContent = `목표 ${fmtPrice(item.target_price, cur)}`;
+    const budgetTag = document.createElement('span');
+    budgetTag.className = 'dip-tag';
+    budgetTag.textContent = `매수 ${fmtMoney(item.budget, cur)}`;
+    tags.append(targetTag, budgetTag);
+  }
+
+  const form = document.createElement('div');
+  form.className = 'dip-form';
+  form.append(
+    dipField('목표 저점', '$', 'dip-target', item.target_text, item.name || item.symbol),
+    dipField('매수 금액', '$', 'dip-budget', item.budget_text, item.name || item.symbol),
+  );
+
+  const actions = document.createElement('div');
+  actions.className = 'kis-actions dip-actions';
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'kis-save dip-save';
+  saveBtn.textContent = '저장';
+  saveBtn.addEventListener('click', () => saveDip(item, card, saveBtn));
+  actions.appendChild(saveBtn);
+  if (item.in_targets) {
+    const offBtn = document.createElement('button');
+    offBtn.type = 'button';
+    offBtn.className = 'kis-reset dip-off';
+    offBtn.textContent = '해제(끄기)';
+    offBtn.disabled = Boolean(item.pending);
+    offBtn.title = item.pending
+      ? '매수 주문이 접수·확인 중이라 해제할 수 없습니다. 주문 결과가 확정된 뒤 다시 시도해 주세요.'
+      : '이 종목의 목표 저점을 지워 저점 매수를 끕니다';
+    offBtn.addEventListener('click', () => disableDip(item, offBtn));
+    actions.appendChild(offBtn);
+  }
+  if (item.can_reset) {
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'kis-reset dip-reset';
+    resetBtn.textContent = '다시 대기';
+    resetBtn.title = '터치·최저가 기록을 지워 처음부터 다시 봅니다';
+    resetBtn.addEventListener('click', () => resetDip(item, resetBtn));
+    actions.appendChild(resetBtn);
+  }
+
+  card.append(head, tags, form, actions);
+
+  // 지금 봇이 보는 기준 — 최저가·터치 시각·체결 결과·반등 폭
+  const notes = [];
+  if (item.low_price) {
+    notes.push(`최저가 ${fmtPrice(item.low_price, cur)}${item.touched_at ? ` (${fmtTime(item.touched_at)} 터치)` : ''}`);
+  }
+  if (item.state === 'completed' && item.filled_qty) {
+    notes.push(`체결 ${fmtQty(item.filled_qty)}주 · 평균 ${fmtPrice(item.filled_price, cur)}${item.filled_at ? ` (${fmtTime(item.filled_at)})` : ''}`);
+  } else if (item.order_id && (item.state === 'ordered' || item.state === 'placing')) {
+    notes.push(`주문 접수 ${item.ordered_at ? fmtTime(item.ordered_at) : ''} — 체결되면 3단계 매도 감시로 넘어갑니다`);
+  }
+  notes.push(`반등 확인 ${item.rebound_text} · 추격 상한 ${item.ceiling_text}`);
+  card.appendChild(dipSmall(notes.join(' · ')));
+  if (item.error) card.appendChild(dipSmall(String(item.error), 'is-warn'));
+  return card;
+}
+
+function dipField(label, unit, cls, value, name) {
+  const row = document.createElement('label');
+  row.className = 'kis-field dip-field';
+  const text = document.createElement('span');
+  text.className = 'kis-label';
+  text.textContent = label;
+  const small = document.createElement('small');
+  small.textContent = `(${unit})`;
+  text.appendChild(small);
+  const box = document.createElement('span');
+  box.className = 'kis-input';
+  const input = document.createElement('input');
+  input.className = cls;
+  input.type = 'text';
+  input.inputMode = 'decimal';
+  input.autocomplete = 'off';
+  input.value = value || '';
+  input.placeholder = '0.00';
+  input.setAttribute('aria-label', `${name} ${label} 입력`);
+  input.addEventListener('input', () => {
+    const symbol = row.closest('.dip-card').dataset.symbol;
+    dipDirty.add(symbol);
+  });
+  const unitNode = document.createElement('span');
+  unitNode.className = 'kis-unit';
+  unitNode.textContent = unit;
+  box.append(input, unitNode);
+  row.append(text, box);
+  return row;
+}
+
+async function confirmIfRunning(item, title, body, okLabel) {
+  const bot = (bots || []).find((b) => b.id === 'toss');
+  if (!bot || bot.state !== 'running') return true;
+  return askConfirm(title, body, okLabel);
+}
+
+async function postDip(item, body, btn, busyText) {
+  dipSaving = item.symbol;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = busyText || '저장 중…';
+  }
+  setDipMsg('');
+  try {
+    const res = await apiFetch('/api/toss/dip-buy/' + encodeURIComponent(item.symbol),
+      { method: 'POST', body });
+    dipDirty.delete(item.symbol);
+    dipSaving = '';
+    toast((res && res.message) || '저장했습니다.');
+    const notes = (res && res.notes) || [];
+    if (notes.length) setDipMsg(notes.join(' '));
+    await loadDip({ silent: true });
+    return true;
+  } catch (err) {
+    const message = (err && err.message) || '저장하지 못했습니다.';
+    setDipMsg(message);
+    toast(message);
+    return false;
+  } finally {
+    dipSaving = '';
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = btn.classList.contains('dip-save') ? '저장'
+        : (btn.classList.contains('dip-off') ? '해제(끄기)' : '다시 대기');
+    }
+  }
+}
+
+async function saveDip(item, card, btn) {
+  if (dipSaving) return;
+  const targetInput = card.querySelector('.dip-target');
+  const budgetInput = card.querySelector('.dip-budget');
+  const rawTarget = String(targetInput.value || '').trim().replace(/,/g, '');
+  const rawBudget = String(budgetInput.value || '').trim().replace(/,/g, '');
+  const target = Number(rawTarget);
+  const budget = Number(rawBudget);
+  if (!rawTarget || !Number.isFinite(target) || target <= 0) {
+    toast('목표 저점($)을 숫자로 넣어 주세요. 끄려면 해제(끄기)를 누르세요.');
+    targetInput.focus();
+    return;
+  }
+  if (!rawBudget || !Number.isFinite(budget) || budget <= 0) {
+    toast('매수 금액($)을 숫자로 넣어 주세요.');
+    budgetInput.focus();
+    return;
+  }
+  const pLo = Number(dipLimits.price_min);
+  const pHi = Number(dipLimits.price_max);
+  if (target < pLo || target > pHi) {
+    toast(`목표 저점은 $${pLo} ~ $${pHi.toLocaleString('ko-KR')} 사이에서 정할 수 있습니다.`);
+    targetInput.focus();
+    return;
+  }
+  const bLo = Number(dipLimits.budget_min);
+  const bHi = Number(dipLimits.budget_max);
+  if (budget < bLo || budget > bHi) {
+    toast(`매수 금액은 $${bLo} ~ $${bHi.toLocaleString('ko-KR')} 사이에서 정할 수 있습니다.`);
+    budgetInput.focus();
+    return;
+  }
+  const ok = await confirmIfRunning(
+    item,
+    `${item.name || item.symbol} 저점 매수 저장`,
+    `목표 저점 $${target} · 매수 금액 $${budget} 로 저장합니다. `
+      + '지금 토스 봇이 실행 중이라 잠시 멈췄다 다시 켜서 바로 반영합니다. 진행할까요?',
+    '저장·재시작',
+  );
+  if (!ok) return;
+  await postDip(item, { target_price: target, budget }, btn, '저장 중…');
+}
+
+async function disableDip(item, btn) {
+  if (dipSaving) return;
+  const ok = await confirmIfRunning(
+    item,
+    `${item.name || item.symbol} 저점 매수 해제`,
+    '이 종목의 목표 저점·매수 금액을 지워 저점 자동매수를 끕니다. '
+      + '이미 접수된 매수 주문은 그대로 두고 봇이 계속 감시합니다. 진행할까요?',
+    '해제',
+  );
+  if (!ok) return;
+  await postDip(item, { target_price: 0 }, btn, '해제 중…');
+}
+
+async function resetDip(item, btn) {
+  if (dipSaving) return;
+  const ok = await confirmIfRunning(
+    item,
+    `${item.name || item.symbol} 다시 대기`,
+    '터치·최저가 기록을 지워 처음부터 다시 봅니다(목표 저점·매수 금액은 그대로). '
+      + '1회 매수가 끝난 종목을 다시 사고 싶을 때 누르세요. 진행할까요?',
+    '다시 대기',
+  );
+  if (!ok) return;
+  await postDip(item, { reset: true }, btn, '되돌리는 중…');
+}
+
 /* ── ⚙️ 전체 봇 세부 수치 설정 그리기 ──────────────────────── */
 function cfgNum(value) {
   const n = Number(value);
@@ -2126,6 +2472,7 @@ function boot() {
   show('loading');
   if (els.refreshBtn) els.refreshBtn.addEventListener('click', () => loadBots());
   if (els.tossRefreshBtn) els.tossRefreshBtn.addEventListener('click', () => loadToss());
+  if (els.dipRefreshBtn) els.dipRefreshBtn.addEventListener('click', () => loadDip());
   if (els.kisRefreshBtn) els.kisRefreshBtn.addEventListener('click', () => loadKis());
   if (els.tabBots) els.tabBots.addEventListener('click', () => selectTab('bots'));
   if (els.tabKis) els.tabKis.addEventListener('click', () => selectTab('kis'));
@@ -2134,7 +2481,10 @@ function boot() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && auth && auth.currentUser) {
       loadBots({ silent: true });
-      if (activeTab === 'toss') loadToss({ silent: true });
+      if (activeTab === 'toss') {
+        loadToss({ silent: true });
+        loadDip({ silent: true });
+      }
       if (activeTab === 'kis') loadKis({ silent: true });
     }
   });
@@ -2142,8 +2492,10 @@ function boot() {
     const t = e.target;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
     if (!typing && (e.key === 'r' || e.key === 'R')) {
-      if (activeTab === 'toss') loadToss();
-      else if (activeTab === 'kis') loadKis();
+      if (activeTab === 'toss') {
+        loadToss();
+        loadDip();
+      } else if (activeTab === 'kis') loadKis();
       else loadBots();
     }
     if (!typing && (e.key === 't' || e.key === 'T')) els.themeBtn && els.themeBtn.click();
