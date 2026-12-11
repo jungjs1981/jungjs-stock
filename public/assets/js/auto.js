@@ -1929,6 +1929,22 @@ function dipField(label, unit, cls, value, name) {
     const symbol = row.closest('.dip-card').dataset.symbol;
     dipDirty.add(symbol);
   });
+  // 입력칸에서 손을 떼었을 때 서버 값과 같아졌으면 '수정 중' 표시를 풀어 10초 갱신을 다시 켠다
+  input.addEventListener('blur', () => {
+    const card = row.closest('.dip-card');
+    if (!card) return;
+    const symbol = card.dataset.symbol;
+    if (!dipDirty.has(symbol)) return;
+    const item = (dipItems || []).find((i) => i.symbol === symbol) || {};
+    const t = card.querySelector('.dip-target');
+    const b = card.querySelector('.dip-budget');
+    const same = String(t ? t.value : '').trim() === String(item.target_text || '')
+      && String(b ? b.value : '').trim() === String(item.budget_text || '');
+    if (same) {
+      dipDirty.delete(symbol);
+      renderDip();
+    }
+  });
   const unitNode = document.createElement('span');
   unitNode.className = 'kis-unit';
   unitNode.textContent = unit;
