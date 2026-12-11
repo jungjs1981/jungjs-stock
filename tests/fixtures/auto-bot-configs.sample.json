@@ -1398,6 +1398,40 @@
    "summary": "10,000원 · -4%",
    "groups": [
     {
+     "id": "order",
+     "title": "매수 주문",
+     "fields": [
+      {
+       "key": "SWING_BUY_ORDER_OFFSET_PCT",
+       "label": "매수 지정가 할인",
+       "kind": "pct_frac_neg",
+       "unit": "%",
+       "min": -10,
+       "max": 0,
+       "step": 0.1,
+       "note": "현재가에서 이만큼 낮게 지정가로 삼 (0 = 시장가 그대로)",
+       "value": -2.0,
+       "text": "-2",
+       "default": 0.0,
+       "missing": false
+      },
+      {
+       "key": "SWING_BUY_LIMIT_TIMEOUT_SEC",
+       "label": "미체결 취소",
+       "kind": "seconds",
+       "unit": "초",
+       "min": 60,
+       "max": 1800,
+       "step": 1,
+       "note": "지정가가 이 시간 안에 안 채워지면 주문을 취소합니다",
+       "value": 300.0,
+       "text": "300",
+       "default": 300,
+       "missing": false
+      }
+     ]
+    },
+    {
      "id": "swing",
      "title": "매수·자금",
      "fields": [
@@ -1654,7 +1688,7 @@
      ]
     }
    ],
-   "field_count": 17,
+   "field_count": 19,
    "error": null
   },
   {
@@ -1668,6 +1702,40 @@
    "applied": "next_start",
    "summary": "10,000원 · -4%",
    "groups": [
+    {
+     "id": "order",
+     "title": "매수 주문",
+     "fields": [
+      {
+       "key": "SWING_BUY_ORDER_OFFSET_PCT",
+       "label": "매수 지정가 할인",
+       "kind": "pct_frac_neg",
+       "unit": "%",
+       "min": -10,
+       "max": 0,
+       "step": 0.1,
+       "note": "현재가에서 이만큼 낮게 지정가로 삼 (0 = 시장가 그대로)",
+       "value": -2.0,
+       "text": "-2",
+       "default": 0.0,
+       "missing": false
+      },
+      {
+       "key": "SWING_BUY_LIMIT_TIMEOUT_SEC",
+       "label": "미체결 취소",
+       "kind": "seconds",
+       "unit": "초",
+       "min": 60,
+       "max": 1800,
+       "step": 1,
+       "note": "지정가가 이 시간 안에 안 채워지면 주문을 취소합니다",
+       "value": 300.0,
+       "text": "300",
+       "default": 300,
+       "missing": false
+      }
+     ]
+    },
     {
      "id": "swing",
      "title": "매수·자금",
@@ -1925,7 +1993,7 @@
      ]
     }
    ],
-   "field_count": 17,
+   "field_count": 19,
    "error": null
   }
  ]

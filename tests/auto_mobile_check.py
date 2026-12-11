@@ -566,6 +566,28 @@ def run(p, shots_only: bool) -> int:
         if not shots_only:
             check("토스 항목 16개", cfg_toss.locator('.cfg-input-el').count() == 16,
                   str(cfg_toss.locator('.cfg-input-el').count()))
+            # 코인 스윙 '매수 주문' — 지정가 할인·미체결 취소 (2026-12-11)
+            cfg_coin = page.locator('#configList .cfg-bot[data-id="bithumb-swing"]')
+            cfg_coin.locator('summary').click()
+            page.wait_for_timeout(400)
+            coin_offset = cfg_coin.locator('#cfg-bithumb-swing-SWING_BUY_ORDER_OFFSET_PCT')
+            coin_timeout = cfg_coin.locator('#cfg-bithumb-swing-SWING_BUY_LIMIT_TIMEOUT_SEC')
+            check("코인 매수 지정가 -2", coin_offset.count() == 1 and coin_offset.input_value() == "-2",
+                  coin_offset.input_value() if coin_offset.count() else "없음")
+            check("코인 미체결 취소 300초",
+                  coin_timeout.count() == 1 and coin_timeout.input_value() == "300",
+                  coin_timeout.input_value() if coin_timeout.count() else "없음")
+            check("코인 매수 주문 묶음 이름", page.evaluate(
+                "() => { const el = document.getElementById('cfg-bithumb-swing-SWING_BUY_ORDER_OFFSET_PCT');"
+                " return el && el.closest('.cfg-group') ? el.closest('.cfg-group').querySelector('h4').textContent : ''; }") == "매수 주문")
+            check("코인 매수 지정가 범위 -10% ~ 0%", page.evaluate(
+                "() => { const el = document.getElementById('cfg-bithumb-swing-SWING_BUY_ORDER_OFFSET_PCT');"
+                " return el && el.closest('.cfg-field') ? el.closest('.cfg-field').querySelector('.cfg-range').textContent : ''; }").endswith("-10% ~ 0%"))
+            cfg_coin.locator('#cfg-bithumb-swing-SWING_BUY_ORDER_OFFSET_PCT').scroll_into_view_if_needed()
+            page.wait_for_timeout(200)
+            shoot(page, "66j-auto-mobile-390-config-coin-buy.png")
+            cfg_coin.locator('summary').click()
+            page.wait_for_timeout(200)
             check("토스 비상 손절 -15",
                   cfg_toss.locator('#cfg-toss-TOSS_EMERGENCY_STOP_PCT').input_value() == "-15")
             check("토스 직접 매수 손절 -8",
