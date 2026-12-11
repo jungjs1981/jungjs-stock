@@ -1900,7 +1900,9 @@ function renderDipCard(item) {
   } else if (item.order_id && (item.state === 'ordered' || item.state === 'placing')) {
     notes.push(`주문 접수 ${item.ordered_at ? fmtTime(item.ordered_at) : ''} — 체결되면 3단계 매도 감시로 넘어갑니다`);
   }
-  notes.push(`반등 확인 ${item.rebound_text} · 추격 상한 ${item.ceiling_text}`);
+  notes.push(`반등 확인 ${item.rebound_text} · 추격 상한 ${item.ceiling_text}`
+    + (item.limit_offset_text ? ` · 지정가 ${item.limit_offset_text}` : '')
+    + (item.limit_timeout_sec ? ` · 미체결 ${item.limit_timeout_sec}초 취소` : ''));
   card.appendChild(dipSmall(notes.join(' · ')));
   if (item.error) card.appendChild(dipSmall(String(item.error), 'is-warn'));
   return card;

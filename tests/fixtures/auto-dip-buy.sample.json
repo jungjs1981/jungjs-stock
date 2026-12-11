@@ -59,7 +59,10 @@
    "current_price": 29.29,
    "change_pct": -1.2,
    "quote_ts": "2026-12-11T17:09:40+09:00",
-   "quote_stale": false
+   "quote_stale": false,
+   "limit_offset_pct": -1.0,
+   "limit_offset_text": "-1%",
+   "limit_timeout_sec": 300
   },
   {
    "symbol": "RGTI",
@@ -95,7 +98,10 @@
    "current_price": 9.42,
    "change_pct": 0.85,
    "quote_ts": "2026-12-11T17:09:40+09:00",
-   "quote_stale": false
+   "quote_stale": false,
+   "limit_offset_pct": -1.0,
+   "limit_offset_text": "-1%",
+   "limit_timeout_sec": 300
   },
   {
    "symbol": "ARQQ",
@@ -131,7 +137,10 @@
    "current_price": 16.1,
    "change_pct": 2.4,
    "quote_ts": "2026-12-11T17:09:40+09:00",
-   "quote_stale": false
+   "quote_stale": false,
+   "limit_offset_pct": -1.0,
+   "limit_offset_text": "-1%",
+   "limit_timeout_sec": 300
   },
   {
    "symbol": "QUBT",
@@ -167,7 +176,10 @@
    "current_price": 5.49,
    "change_pct": -0.8,
    "quote_ts": "2026-12-11T17:09:40+09:00",
-   "quote_stale": false
+   "quote_stale": false,
+   "limit_offset_pct": -1.0,
+   "limit_offset_text": "-1%",
+   "limit_timeout_sec": 300
   },
   {
    "symbol": "LAES",
@@ -203,7 +215,10 @@
    "current_price": 2.67,
    "change_pct": -3.1,
    "quote_ts": "2026-12-11T17:09:40+09:00",
-   "quote_stale": false
+   "quote_stale": false,
+   "limit_offset_pct": -1.0,
+   "limit_offset_text": "-1%",
+   "limit_timeout_sec": 300
   },
   {
    "symbol": "QTEX",
@@ -239,7 +254,10 @@
    "current_price": 0.7767,
    "change_pct": 4.2,
    "quote_ts": "2026-12-11T17:09:40+09:00",
-   "quote_stale": false
+   "quote_stale": false,
+   "limit_offset_pct": -1.0,
+   "limit_offset_text": "-1%",
+   "limit_timeout_sec": 300
   },
   {
    "symbol": "QNT",
@@ -275,7 +293,13 @@
    "current_price": 50.04,
    "change_pct": -8.82,
    "quote_ts": "2026-12-11T17:09:40+09:00",
-   "quote_stale": false
+   "quote_stale": false,
+   "limit_offset_pct": -1.0,
+   "limit_offset_text": "-1%",
+   "limit_timeout_sec": 300
   }
- ]
+ ],
+ "limit_offset_pct": -1.0,
+ "limit_offset_text": "-1%",
+ "limit_timeout_sec": 300
 }

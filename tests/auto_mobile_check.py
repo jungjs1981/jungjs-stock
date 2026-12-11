@@ -673,7 +673,7 @@ def run(p, shots_only: bool) -> int:
         cfg_ai.locator('summary').click()
         page.wait_for_timeout(400)
         if not shots_only:
-            check("토스 항목 16개", cfg_toss.locator('.cfg-input-el').count() == 16,
+            check("토스 항목 18개", cfg_toss.locator('.cfg-input-el').count() == 18,
                   str(cfg_toss.locator('.cfg-input-el').count()))
             # 코인 스윙 '매수 주문' — 지정가 할인·미체결 취소 (2026-12-11)
             cfg_coin = page.locator('#configList .cfg-bot[data-id="bithumb-swing"]')
@@ -709,6 +709,18 @@ def run(p, shots_only: bool) -> int:
                   cfg_toss.locator('#cfg-toss-TOSS_MANUAL_TRAILING_START_PCT').input_value() == "3")
             check("토스 트레일링 하락폭 1.5",
                   cfg_toss.locator('#cfg-toss-TOSS_MANUAL_TRAILING_DROP_PCT').input_value() == "1.5")
+            # 저점 반등 자동매수 — 지정가 오프셋·미체결 취소 (2026-12-11)
+            offset_in = cfg_toss.locator('#cfg-toss-TOSS_DIP_BUY_LIMIT_OFFSET_PCT')
+            timeout_in = cfg_toss.locator('#cfg-toss-TOSS_DIP_BUY_LIMIT_TIMEOUT_SEC')
+            check("토스 저점 지정가 오프셋 -1",
+                  offset_in.count() == 1 and offset_in.input_value() == "-1",
+                  offset_in.input_value() if offset_in.count() else "없음")
+            check("토스 저점 미체결 취소 300초",
+                  timeout_in.count() == 1 and timeout_in.input_value() == "300",
+                  timeout_in.input_value() if timeout_in.count() else "없음")
+            check("토스 저점 지정가 범위 -5% ~ 0.5%", page.evaluate(
+                "() => { const el = document.getElementById('cfg-toss-TOSS_DIP_BUY_LIMIT_OFFSET_PCT');"
+                " return el && el.closest('.cfg-field') ? el.closest('.cfg-field').querySelector('.cfg-range').textContent : ''; }").endswith("-5% ~ 0.5%"))
             # 양자주 자동 재매수 — 켜기/끄기 스위치 + 1회 비율 (2026-12-10 밤)
             sw = cfg_toss.locator('#cfg-toss-TOSS_REBOUND_ENABLED')
             ratio_in = cfg_toss.locator('#cfg-toss-TOSS_REENTRY_STAGE_RATIO')
@@ -763,6 +775,10 @@ def run(p, shots_only: bool) -> int:
         sw2 = cfg_toss.locator('#cfg-toss-TOSS_REBOUND_ENABLED')
         sw2.click()
         page.wait_for_timeout(200)
+        if sw2.is_checked():
+            # 10초 주기 갱신이 사이에 다시 그려 스위치가 되돌아간 경우 한 번 더 끈다
+            sw2.click()
+            page.wait_for_timeout(200)
         cfg_toss.locator('.cfg-save').click()
         page.wait_for_timeout(900)
         saved_off = [s for s in CONFIGS_SAVES if s.get("bot") == "toss"]
