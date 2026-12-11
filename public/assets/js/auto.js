@@ -1777,12 +1777,14 @@ function renderDip() {
   const items = dipItems || [];
   if (els.dipSummary) {
     const set = items.filter((i) => i.enabled).length;
+    const off = items.filter((i) => i.paused).length;
     const counts = {};
     for (const item of items) {
       if (!item.enabled) continue;
       counts[item.state] = (counts[item.state] || 0) + 1;
     }
     const parts = [`설정 ${set}/${items.length}종목`];
+    if (off) parts.push(`꺼짐 ${off}`);
     if (counts.waiting) parts.push(`대기 ${counts.waiting}`);
     if (counts.touched) parts.push(`최저가 추적 ${counts.touched}`);
     if (counts.completed) parts.push(`매수 완료 ${counts.completed}`);
@@ -1807,7 +1809,7 @@ function dipSmall(text, cls) {
 function renderDipCard(item) {
   const cur = 'USD';
   const card = document.createElement('article');
-  card.className = 'dip-card' + (item.enabled ? ' is-on' : ' is-off');
+  card.className = 'dip-card' + (item.active ? ' is-on' : ' is-off');
   card.dataset.symbol = item.symbol;
   card.dataset.state = item.state;
 
@@ -1838,9 +1840,31 @@ function renderDipCard(item) {
   const tags = document.createElement('div');
   tags.className = 'dip-tags';
   const badge = document.createElement('span');
-  badge.className = 'dip-badge ' + dipBadgeClass(item.state);
+  badge.className = 'dip-badge ' + dipBadgeClass(item.paused ? 'paused' : item.state);
   badge.textContent = item.state_label || '미설정';
   tags.appendChild(badge);
+
+  // 켜기/끄기 스위치 — 7종목 카드 모두. 끄면 목표·금액은 그대로 두고 감시만 쉰다.
+  const swBox = document.createElement('label');
+  swBox.className = 'dip-switch';
+  const sw = document.createElement('input');
+  sw.type = 'checkbox';
+  sw.className = 'cfg-switch';
+  sw.setAttribute('role', 'switch');
+  sw.setAttribute('aria-checked', String(Boolean(item.active)));
+  sw.setAttribute('aria-label', `${item.name || item.symbol} 저점 매수 켜기/끄기`);
+  sw.checked = Boolean(item.active);
+  sw.disabled = Boolean(item.pending);
+  if (item.pending) sw.title = '매수 주문이 접수·확인 중이라 바꿀 수 없습니다';
+  const swText = document.createElement('span');
+  swText.className = 'cfg-switch-text';
+  swText.textContent = item.active ? '켜짐' : '꺼짐';
+  sw.addEventListener('change', () => {
+    swText.textContent = sw.checked ? '켜짐' : '꺼짐';
+    toggleDip(item, sw, swText);
+  });
+  swBox.append(sw, swText);
+  tags.appendChild(swBox);
   if (item.enabled) {
     const targetTag = document.createElement('span');
     targetTag.className = 'dip-tag';
@@ -1870,11 +1894,12 @@ function renderDipCard(item) {
     const offBtn = document.createElement('button');
     offBtn.type = 'button';
     offBtn.className = 'kis-reset dip-off';
-    offBtn.textContent = '해제(끄기)';
+    offBtn.textContent = '설정 지우기';
     offBtn.disabled = Boolean(item.pending);
     offBtn.title = item.pending
       ? '매수 주문이 접수·확인 중이라 해제할 수 없습니다. 주문 결과가 확정된 뒤 다시 시도해 주세요.'
-      : '이 종목의 목표 저점을 지워 저점 매수를 끕니다';
+      : '이 종목의 목표 저점·매수 금액을 지웁니다(잠시 끄려면 스위치를 끄세요)';
+
     offBtn.addEventListener('click', () => disableDip(item, offBtn));
     actions.appendChild(offBtn);
   }
@@ -1988,7 +2013,7 @@ async function postDip(item, body, btn, busyText) {
     if (btn) {
       btn.disabled = false;
       btn.textContent = btn.classList.contains('dip-save') ? '저장'
-        : (btn.classList.contains('dip-off') ? '해제(끄기)' : '다시 대기');
+        : (btn.classList.contains('dip-off') ? '설정 지우기' : '다시 대기');
     }
   }
 }
@@ -2002,7 +2027,7 @@ async function saveDip(item, card, btn) {
   const target = Number(rawTarget);
   const budget = Number(rawBudget);
   if (!rawTarget || !Number.isFinite(target) || target <= 0) {
-    toast('목표 저점($)을 숫자로 넣어 주세요. 끄려면 해제(끄기)를 누르세요.');
+    toast('목표 저점($)을 숫자로 넣어 주세요. 잠시 끄려면 카드 위 스위치를 끄세요.');
     targetInput.focus();
     return;
   }
@@ -2034,6 +2059,42 @@ async function saveDip(item, card, btn) {
   );
   if (!ok) return;
   await postDip(item, { target_price: target, budget }, btn, '저장 중…');
+}
+
+async function toggleDip(item, input, swText) {
+  if (dipSaving) {
+    input.checked = !input.checked;
+    swText.textContent = input.checked ? '켜짐' : '꺼짐';
+    return;
+  }
+  const on = Boolean(input.checked);
+  if (on && !item.in_targets) {
+    input.checked = false;
+    swText.textContent = '꺼짐';
+    toast('먼저 목표 저점과 매수 금액을 입력해 주세요.');
+    return;
+  }
+  const name = item.name || item.symbol;
+  const ok = await confirmIfRunning(
+    item,
+    `${name} 저점 매수 ${on ? '켜기' : '끄기'}`,
+    on
+      ? '저장해 둔 목표 저점·매수 금액 그대로 다시 감시합니다. 지금 토스 봇이 실행 중이라 '
+        + '잠시 멈췄다 다시 켜서 바로 반영합니다. 진행할까요?'
+      : '이 종목만 봇 감시에서 뺍니다. 목표 저점·매수 금액은 지우지 않아 다시 켜면 그대로 '
+        + '돌아옵니다. 진행할까요?',
+    on ? '켜기' : '끄기',
+  );
+  if (!ok) {
+    input.checked = !on;
+    swText.textContent = input.checked ? '켜짐' : '꺼짐';
+    return;
+  }
+  const saved = await postDip(item, { paused: !on }, null, '');
+  if (!saved) {
+    input.checked = !on;
+    swText.textContent = input.checked ? '켜짐' : '꺼짐';
+  }
 }
 
 async function disableDip(item, btn) {

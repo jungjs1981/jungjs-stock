@@ -22,7 +22,8 @@
   "set": 4,
   "waiting": 3,
   "touched": 1,
-  "completed": 0
+  "completed": 0,
+  "paused": 0
  },
  "items": [
   {
@@ -62,7 +63,10 @@
    "quote_stale": false,
    "limit_offset_pct": -1.0,
    "limit_offset_text": "-1%",
-   "limit_timeout_sec": 300
+   "limit_timeout_sec": 300,
+   "paused": false,
+   "active": true,
+   "can_toggle": true
   },
   {
    "symbol": "RGTI",
@@ -101,7 +105,10 @@
    "quote_stale": false,
    "limit_offset_pct": -1.0,
    "limit_offset_text": "-1%",
-   "limit_timeout_sec": 300
+   "limit_timeout_sec": 300,
+   "paused": false,
+   "active": true,
+   "can_toggle": true
   },
   {
    "symbol": "ARQQ",
@@ -140,7 +147,10 @@
    "quote_stale": false,
    "limit_offset_pct": -1.0,
    "limit_offset_text": "-1%",
-   "limit_timeout_sec": 300
+   "limit_timeout_sec": 300,
+   "paused": false,
+   "active": true,
+   "can_toggle": true
   },
   {
    "symbol": "QUBT",
@@ -179,7 +189,10 @@
    "quote_stale": false,
    "limit_offset_pct": -1.0,
    "limit_offset_text": "-1%",
-   "limit_timeout_sec": 300
+   "limit_timeout_sec": 300,
+   "paused": false,
+   "active": false,
+   "can_toggle": false
   },
   {
    "symbol": "LAES",
@@ -218,7 +231,10 @@
    "quote_stale": false,
    "limit_offset_pct": -1.0,
    "limit_offset_text": "-1%",
-   "limit_timeout_sec": 300
+   "limit_timeout_sec": 300,
+   "paused": false,
+   "active": true,
+   "can_toggle": true
   },
   {
    "symbol": "QTEX",
@@ -257,7 +273,10 @@
    "quote_stale": false,
    "limit_offset_pct": -1.0,
    "limit_offset_text": "-1%",
-   "limit_timeout_sec": 300
+   "limit_timeout_sec": 300,
+   "paused": false,
+   "active": false,
+   "can_toggle": false
   },
   {
    "symbol": "QNT",
@@ -296,10 +315,14 @@
    "quote_stale": false,
    "limit_offset_pct": -1.0,
    "limit_offset_text": "-1%",
-   "limit_timeout_sec": 300
+   "limit_timeout_sec": 300,
+   "paused": false,
+   "active": false,
+   "can_toggle": false
   }
  ],
  "limit_offset_pct": -1.0,
  "limit_offset_text": "-1%",
- "limit_timeout_sec": 300
+ "limit_timeout_sec": 300,
+ "paused": []
 }

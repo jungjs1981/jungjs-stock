@@ -197,6 +197,18 @@ def stub_routes(page) -> None:
                 item.update({"state": "waiting", "state_label": "대기 중", "low_price": None,
                              "low_text": "", "touched": False, "can_reset": False})
                 message = "다시 대기로 되돌렸습니다."
+            elif "paused" in payload or "enabled" in payload:
+                if not item.get("in_targets"):
+                    route.fulfill(status=400, content_type="application/json", headers=CORS,
+                                  body=json.dumps({"ok": False, "code": "need_target",
+                                                   "message": "먼저 목표 저점과 매수 금액을 입력해 주세요."},
+                                                  ensure_ascii=False))
+                    return
+                want = bool(payload.get("paused", not payload.get("enabled")))
+                item.update({"paused": want, "active": not want,
+                             "state_label": "꺼짐" if want
+                             else DIP_STATE_LABELS.get(item.get("state"), "대기 중")})
+                message = "저점 매수를 껐습니다." if want else "저점 매수를 다시 켰습니다."
             elif float(payload.get("target_price") or 0) == 0:
                 item.update({"enabled": False, "in_targets": False, "target_price": None,
                              "budget": None, "target_text": "", "budget_text": "",
@@ -225,6 +237,8 @@ def stub_routes(page) -> None:
 ACTIVE = [b for b in BOTS["bots"] if b["enabled"]]
 STOPPED = [b for b in BOTS["bots"] if not b["enabled"]]
 TOSS_SYMBOLS = [p["name"] for p in TOSS["positions"]]
+DIP_STATE_LABELS = {"waiting": "대기 중", "touched": "최저가 추적 중",
+                    "completed": "매수 완료"}
 CONFIGS_SAVES: list[dict] = []    # /api/bot-configs POST 로 실제 보낸 본문(테스트 확인용)
 DIP_SAVES: list[dict] = []        # /api/toss/dip-buy POST 로 실제 보낸 본문(테스트 확인용)
 
@@ -271,6 +285,19 @@ def shoot(page, name: str, full: bool = False) -> str:
     path = os.path.join(SHOTS, name)
     page.screenshot(path=path, full_page=full)
     return path
+
+
+def confirm_if_open(page, timeout_ms: int = 2500) -> bool:
+    """확인 대화상자가 늦게 떠도(봇 실행 중 확인) 기다렸다가 OK 를 누른다."""
+    waited = 0
+    while waited < timeout_ms:
+        if page.locator("#confirmDialog").is_visible():
+            page.locator("#confirmOk").click()
+            page.wait_for_timeout(600)
+            return True
+        page.wait_for_timeout(100)
+        waited += 100
+    return False
 
 
 def run(p, shots_only: bool) -> int:
@@ -440,6 +467,55 @@ def run(p, shots_only: bool) -> int:
             check("저장 뒤 카드 상태 '대기 중'", qnt.locator(".dip-badge").text_content() == "대기 중",
                   qnt.locator(".dip-badge").text_content())
         shoot(page, "64b-auto-mobile-390-dip-saved.png")
+
+        # 켜기/끄기 스위치 — 7종목 카드 모두 (2026-12-11 #25099)
+        DIP_SAVES.clear()
+        switches = page.evaluate(
+            "Array.from(document.querySelectorAll('#dipGrid .dip-card .dip-switch input'))"
+            ".map((el) => ({sym: el.closest('.dip-card').dataset.symbol, on: el.checked}))")
+        if not shots_only:
+            check("저점 카드 7개 모두 켜기/끄기 스위치", len(switches) == 7, json.dumps(switches))
+            check("IONQ 스위치 켜짐", next((s["on"] for s in switches if s["sym"] == "IONQ"), None) is True)
+            check("QNT 스위치 꺼짐", next((s["on"] for s in switches if s["sym"] == "QNT"), None) is False)
+        #   미설정 종목을 켜면 저장 없이 안내만
+        DIP_SAVES.clear()
+        qubt = page.locator('#dipGrid .dip-card[data-symbol="QUBT"]')
+        qubt.locator(".dip-switch input").click()
+        page.wait_for_timeout(450)
+        if not shots_only:
+            check("미설정 종목 켜기 → 저장 없이 안내",
+                  not DIP_SAVES and not qubt.locator(".dip-switch input").is_checked(),
+                  json.dumps(DIP_SAVES, ensure_ascii=False))
+        #   RGTI 끄기 → POST paused true, 목표·금액 보존
+        DIP_SAVES.clear()
+        rgti = page.locator('#dipGrid .dip-card[data-symbol="RGTI"]')
+        rgti_target_before = rgti.locator(".dip-target").input_value()
+        rgti.locator(".dip-switch input").click()
+        confirm_if_open(page)
+        page.wait_for_timeout(600)
+        rgti_off = [s for s in DIP_SAVES if s["symbol"] == "RGTI"]
+        if not shots_only:
+            check("켜기/끄기 → POST paused true",
+                  bool(rgti_off) and rgti_off[-1]["body"].get("paused") is True,
+                  json.dumps(rgti_off[-1] if rgti_off else None, ensure_ascii=False))
+            check("끈 뒤 배지 '꺼짐'", rgti.locator(".dip-badge").text_content() == "꺼짐",
+                  rgti.locator(".dip-badge").text_content())
+            check("끈 뒤에도 목표·금액 보존",
+                  rgti.locator(".dip-target").input_value() == rgti_target_before
+                  and rgti_target_before not in ("", None), rgti_target_before)
+        #   다시 켜기 → POST paused false, 저장해 둔 상태로 복귀
+        DIP_SAVES.clear()
+        rgti.locator(".dip-switch input").click()
+        confirm_if_open(page)
+        page.wait_for_timeout(600)
+        rgti_on = [s for s in DIP_SAVES if s["symbol"] == "RGTI"]
+        if not shots_only:
+            check("다시 켜기 → POST paused false",
+                  bool(rgti_on) and rgti_on[-1]["body"].get("paused") is False,
+                  json.dumps(rgti_on[-1] if rgti_on else None, ensure_ascii=False))
+            check("켠 뒤 배지 '최저가 추적 중'", rgti.locator(".dip-badge").text_content() == "최저가 추적 중",
+                  rgti.locator(".dip-badge").text_content())
+        shoot(page, "64c-auto-mobile-390-dip-switch.png")
 
         # 잘못된 값(0)은 저장하지 않고 안내만
         DIP_SAVES.clear()

@@ -944,6 +944,14 @@
 .dip-price span.is-up { color: var(--up); }
 .dip-price span.is-down { color: var(--down); }
 .dip-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+/* 저점 매수 카드 켜기/끄기 스위치 — 설정 화면 스위치와 같은 모양, 오른쪽 끝 */
+.dip-switch {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
+  height: 26px; -webkit-tap-highlight-color: transparent; cursor: pointer;
+}
+.dip-switch .cfg-switch-text { font-size: 12.5px; }
+.dip-card.is-off .dip-switch .cfg-switch-text { color: var(--muted); }
+.dip-card.is-on .dip-switch .cfg-switch-text { color: var(--accent); }
 .dip-badge, .dip-tag {
   display: inline-flex; align-items: center; height: 22px; padding: 0 9px;
   border-radius: 999px; border: 1px solid var(--border-soft);
@@ -971,6 +979,8 @@
   .dip-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .dip-card { padding: 12px 13px 11px; gap: 8px; border-radius: 12px; }
   .dip-name h3 { font-size: 18px; }
+  .dip-switch { height: 30px; gap: 7px; }
+  .dip-switch .cfg-switch-text { font-size: 13.5px; }
   .dip-ticker { font-size: 13px; }
   .dip-price strong { font-size: 21px; }
   .dip-price span { font-size: 13.5px; }
