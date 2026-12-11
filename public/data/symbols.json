@@ -153,35 +153,13 @@
   "005940.KS"
  ],
  "_auto": {
-  "updatedAt": "2026-12-11T14:54:12+09:00",
+  "updatedAt": "2026-12-11T17:37:16+09:00",
   "rule": "상승 추세(5일선>20일선 정배열 & 현재가>60일선 & RSI<70) 종목만 편입, 하락 추세(5일선<20일선 역배열 & 현재가<60일선) 종목은 예외 없이 제외",
-  "kept": 138,
-  "addedCount": 2,
-  "removedCount": 2,
-  "added": [
-   {
-    "symbol": "348340.KQ",
-    "name": "뉴로메카",
-    "momentum20": 32.93
-   },
-   {
-    "symbol": "005940.KS",
-    "name": "NH투자증권",
-    "momentum20": 8.08
-   }
-  ],
-  "removed": [
-   {
-    "symbol": "240810.KQ",
-    "name": "원익IPS",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 41.6 중립"
-   },
-   {
-    "symbol": "128940.KS",
-    "name": "한미약품",
-    "reason": "5·20일 역배열 · 60일선 아래 · RSI 47.9 중립"
-   }
-  ],
+  "kept": 140,
+  "addedCount": 0,
+  "removedCount": 0,
+  "added": [],
+  "removed": [],
   "floorKept": [],
   "noData": 0
  }
