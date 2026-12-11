@@ -521,6 +521,20 @@ function renderKisCard(h) {
     holdTag.textContent = `보유 ${rule.hold_label}`;
     tags.appendChild(holdTag);
 
+    // 1차(절반) 익절 뒤 남은 절반의 2차 기준 — 봇이 적어 둔 ATR 폭(없으면 설정 범위)
+    if (rule.partial_done && rule.stage_label) {
+      const stageTag = document.createElement('span');
+      stageTag.className = 'kis-tag is-stage';
+      stageTag.textContent = rule.stage_label;
+      if (rule.stage_floor_price) {
+        const line = document.createElement('small');
+        line.className = 'mono';
+        line.textContent = fmtPrice(rule.stage_floor_price, cur);
+        stageTag.append(' ', line);
+      }
+      tags.appendChild(stageTag);
+    }
+
     if (rule.is_overridden) {
       const ind = document.createElement('span');
       ind.className = 'kis-tag is-ind';
@@ -565,6 +579,17 @@ function renderKisCard(h) {
     lead.textContent = `지금 ${rule.swing_label} ${rule.stop_label} · ${rule.hold_label}`
       + ` (봇 기본 ${rule.default_label})`;
     editor.appendChild(lead);
+
+    // 개장 유예 · 분할 트레일링 상태 (2026-12-11 추가)
+    const extra = document.createElement('p');
+    extra.className = 'kis-lead';
+    extra.textContent = [
+      rule.open_grace_label,
+      rule.partial_done
+        ? (rule.stage_label || rule.second_range_label)
+        : (rule.second_note || rule.second_range_label),
+    ].filter(Boolean).join(' · ');
+    if (extra.textContent) editor.appendChild(extra);
 
     // 손절 (%)
     const stopRow = document.createElement('div');

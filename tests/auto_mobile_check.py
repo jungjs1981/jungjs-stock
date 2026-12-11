@@ -64,6 +64,7 @@ def load_fixture(name: str) -> dict:
 BOTS = load_fixture("bots")
 TOSS = load_fixture("toss")
 CONFIGS = load_fixture("bot-configs")
+KIS = load_fixture("kis-stage")
 
 checks: list[tuple[str, bool, str]] = []
 
@@ -163,6 +164,9 @@ def stub_routes(page) -> None:
     page.route("**/api/toss/positions", lambda r: r.fulfill(
         status=200, content_type="application/json", headers=CORS,
         body=json.dumps(TOSS, ensure_ascii=False)))
+    page.route("**/api/kis-holdings", lambda r: r.fulfill(
+        status=200, content_type="application/json", headers=CORS,
+        body=json.dumps(KIS, ensure_ascii=False)))
 
     def configs_handler(route):
         request = route.request
@@ -397,7 +401,7 @@ def run(p, shots_only: bool) -> int:
         cfg_kr.locator('summary').click()
         page.wait_for_timeout(400)
         if not shots_only:
-            check("한투 국내 항목 24개", cfg_kr.locator('.cfg-input-el').count() == 24,
+            check("한투 국내 항목 29개", cfg_kr.locator('.cfg-input-el').count() == 29,
                   str(cfg_kr.locator('.cfg-input-el').count()))
             check("손절 입력값 -4.5",
                   cfg_kr.locator('#cfg-kis-swing-SHORT_STOP_LOSS_PCT').input_value() == "-4.5",
@@ -418,7 +422,31 @@ def run(p, shots_only: bool) -> int:
                   cfg_kr.locator('.cfg-name').first.text_content())
             check("항목 설명(안내 문구) 있음", cfg_kr.locator('.cfg-note').count() > 5,
                   str(cfg_kr.locator('.cfg-note').count()))
+            # 개장 유예 · 분할/ATR 트레일링 (2026-12-11 신규)
+            check("한투 국내 개장 유예 30분",
+                  cfg_kr.locator('#cfg-kis-swing-OPEN_GRACE_MINUTES').input_value() == "30",
+                  cfg_kr.locator('#cfg-kis-swing-OPEN_GRACE_MINUTES').input_value())
+            check("한투 국내 분할 트레일링 스위치 켜짐",
+                  cfg_kr.locator('#cfg-kis-swing-SPLIT_TRAILING_ENABLED').is_checked())
+            check("한투 국내 2차 ATR 폭 2.5 / 4",
+                  cfg_kr.locator('#cfg-kis-swing-ATR_DROP_MIN_PCT').input_value() == "2.5"
+                  and cfg_kr.locator('#cfg-kis-swing-ATR_DROP_MAX_PCT').input_value() == "4",
+                  f"{cfg_kr.locator('#cfg-kis-swing-ATR_DROP_MIN_PCT').input_value()}"
+                  f"/{cfg_kr.locator('#cfg-kis-swing-ATR_DROP_MAX_PCT').input_value()}")
+            check("한투 국내 ATR 기간 14일",
+                  cfg_kr.locator('#cfg-kis-swing-ATR_PERIOD').input_value() == "14")
+            grace_title = page.evaluate(
+                "() => { const el = document.getElementById('cfg-kis-swing-OPEN_GRACE_MINUTES');"
+                " return el && el.closest('.cfg-group') ? el.closest('.cfg-group').querySelector('h4').textContent : ''; }")
+            check("개장 유예 묶음 이름", grace_title == "개장 유예 · 분할 트레일링", grace_title)
+            grace_range = page.evaluate(
+                "() => { const el = document.getElementById('cfg-kis-swing-OPEN_GRACE_MINUTES');"
+                " return el && el.closest('.cfg-field') ? el.closest('.cfg-field').querySelector('.cfg-range').textContent : ''; }")
+            check("개장 유예 범위 0 ~ 60분", "0 ~ 60분" in (grace_range or ""), grace_range)
             check("설정 펼침 가로 스크롤 없음(390)", no_h_overflow(page))
+        cfg_kr.locator('#cfg-kis-swing-OPEN_GRACE_MINUTES').scroll_into_view_if_needed()
+        page.wait_for_timeout(200)
+        shoot(page, "66f2-auto-mobile-390-config-grace.png")
         cfg_kr.scroll_into_view_if_needed()
         page.wait_for_timeout(200)
         shoot(page, "66f-auto-mobile-390-config-kis.png")
@@ -429,7 +457,7 @@ def run(p, shots_only: bool) -> int:
         page.wait_for_timeout(1000)
         saved = [s for s in CONFIGS_SAVES if s.get("bot") == "kis-swing"]
         if not shots_only:
-            check("저장 → POST 본문에 24개 값", bool(saved) and len(saved[-1].get("values", {})) == 24,
+            check("저장 → POST 본문에 29개 값", bool(saved) and len(saved[-1].get("values", {})) == 29,
                   json.dumps(list(saved[-1].get("values", {}).items())[:2], ensure_ascii=False) if saved else "없음")
             check("저장 본문 손절 -6", bool(saved) and saved[-1]["values"].get("SHORT_STOP_LOSS_PCT") == -6)
             check("저장 본문 종목당 금액 250000",
@@ -536,7 +564,7 @@ def run(p, shots_only: bool) -> int:
         cfg_ai.locator('summary').click()
         page.wait_for_timeout(400)
         if not shots_only:
-            check("토스 항목 11개", cfg_toss.locator('.cfg-input-el').count() == 11,
+            check("토스 항목 16개", cfg_toss.locator('.cfg-input-el').count() == 16,
                   str(cfg_toss.locator('.cfg-input-el').count()))
             check("토스 비상 손절 -15",
                   cfg_toss.locator('#cfg-toss-TOSS_EMERGENCY_STOP_PCT').input_value() == "-15")
@@ -629,6 +657,41 @@ def run(p, shots_only: bool) -> int:
         page.wait_for_timeout(200)
         fold.locator('summary').first.click()
         page.wait_for_timeout(300)
+
+        # ── 한투 종목 탭 — 1차(절반)/2차(ATR) 분할 상태 (2026-12-11) ──
+        page.locator("#tabKis").click()
+        page.wait_for_selector(".kis-card", timeout=8000)
+        page.wait_for_timeout(500)
+        stage_tags = page.evaluate(
+            "Array.from(document.querySelectorAll('.kis-card .kis-tag.is-stage'))"
+            ".map((t) => t.textContent.trim())")
+        if not shots_only:
+            check("한투 종목 카드 2개", page.locator(".kis-card").count() == 2,
+                  str(page.locator(".kis-card").count()))
+            check("2차 ATR 기준 태그 1개",
+                  len(stage_tags) == 1 and "1차(절반) 완료" in stage_tags[0]
+                  and "2차 고점 -3.12%" in stage_tags[0],
+                  json.dumps(stage_tags, ensure_ascii=False))
+            check("2차 기준가(₩51,405) 함께 표시",
+                  bool(stage_tags) and "51,405" in stage_tags[0],
+                  stage_tags[0] if stage_tags else "")
+            check("한투 탭 가로 스크롤 없음(390)", no_h_overflow(page))
+        shoot(page, "64b-auto-mobile-390-kis-stage.png")
+        # 규칙 수정을 펼치면 개장 유예·분할 트레일링 안내가 보인다
+        kis_cards = page.locator(".kis-card")
+        us_card = kis_cards.nth(1)          # 1차 전(절반 익절 전) 미국 종목
+        us_card.locator(".kis-edit").click()
+        page.wait_for_timeout(300)
+        lead_text = " ".join(kis_cards.nth(1).locator(".kis-lead").all_text_contents())
+        if not shots_only:
+            check("한투 카드 규칙 안내에 개장 30분 유예", "개장 30분 유예" in lead_text, lead_text[:120])
+            check("1차 전이면 절반 익절 안내", "1차 절반만" in lead_text, lead_text[:160])
+            check("규칙 펼쳐도 가로 스크롤 없음(390)", no_h_overflow(page))
+        shoot(page, "64c-auto-mobile-390-kis-stage-open.png")
+        kis_cards.nth(1).locator(".kis-edit").click()
+        page.wait_for_timeout(200)
+        page.locator("#tabBots").click()
+        page.wait_for_timeout(200)
 
         # ── 꺼진 봇 접힘/펼침 ────────────────────────────────────
         stopped = page.locator("#stoppedWrap")

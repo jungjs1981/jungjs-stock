@@ -801,6 +801,7 @@
 .kis-tag.is-hold { color: #4c8dff; border-color: rgba(76, 141, 255, 0.32); background: rgba(76, 141, 255, 0.1); }
 .kis-tag.is-own { border-width: 2px; }
 .kis-tag.is-ind { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 38%, var(--border)); }
+.kis-tag.is-stage { color: #c9a227; border-color: rgba(201, 162, 39, 0.35); background: rgba(201, 162, 39, 0.1); }
 .kis-edit {
   margin-left: auto; flex: 0 0 auto; height: 30px; padding: 0 12px;
   border: 1px solid var(--border); border-radius: 9px; background: var(--panel-2);
