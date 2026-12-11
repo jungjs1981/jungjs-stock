@@ -1160,9 +1160,9 @@
        "max": 10,
        "step": 0.1,
        "note": "저점에서 이만큼 반등하면 산다",
-       "value": 1.5,
-       "text": "1.5",
-       "default": 1.5,
+       "value": 3.0,
+       "text": "3",
+       "default": 3.0,
        "missing": false
       },
       {
@@ -1174,9 +1174,9 @@
        "max": 15,
        "step": 0.1,
        "note": "목표가보다 이만큼 위면 사지 않는다",
-       "value": 3.0,
-       "text": "3",
-       "default": 3.0,
+       "value": 6.0,
+       "text": "6",
+       "default": 6.0,
        "missing": false
       },
       {
